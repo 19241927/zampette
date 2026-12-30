@@ -1,0 +1,35 @@
+plugins { id 'com.android.application' }
+
+def build = (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
+
+android {
+    namespace 'it.zampette.gioco'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'it.zampette.gioco'
+        minSdk 26
+        targetSdk 35
+        // Il numero della build è anche il tag della release: serve agli aggiornamenti.
+        versionCode build
+        versionName "1.$build"
+        buildConfigField 'String', 'REPO', "\"${System.getenv('UPDATE_REPO') ?: ''}\""
+        // Impronta della cartella android/: se cambia, serve un nuovo APK.
+        buildConfigField 'String', 'SHELL', "\"${System.getenv('SHELL_ID') ?: 'locale'}\""
+    }
+    buildFeatures { buildConfig true }
+    // Chiave da hobby, pubblica di proposito: non usarla per il Play Store.
+    // Non va cambiata, altrimenti gli aggiornamenti non si installano più.
+    signingConfigs { hobby {
+        storeFile file('../hobby.keystore'); storePassword 'android'; keyAlias 'hobby'; keyPassword 'android'
+    } }
+    buildTypes { release { signingConfig signingConfigs.hobby; minifyEnabled false } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+
+// Copia nell'app il gioco costruito in game/dist.
+tasks.register('copyGame', Copy) {
+    from '../../game/dist'
+    into 'src/main/assets'
+    doFirst { if (!file('../../game/dist/game.js').exists()) throw new GradleException('Prima esegui: npm run build in game/') }
+}
+preBuild.dependsOn copyGame

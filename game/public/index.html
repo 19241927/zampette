@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Zampette</title>
+<link rel="stylesheet" href="game.css">
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div id="fx"></div>
+<div id="hand" hidden></div>
+
+<section id="kennel" class="layer" hidden>
+  <h1>Zampette</h1>
+  <p class="lead">Al canile c'è qualcuno che ti aspetta.</p>
+  <div class="sheet">
+    <div class="pick">
+      <button id="prev" class="round" aria-label="Cane precedente"></button>
+      <div><h2 id="kname"></h2><div id="dots"></div></div>
+      <button id="next" class="round" aria-label="Cane successivo"></button>
+    </div>
+    <p id="ktext"></p>
+    <button id="adopt" class="main">Portalo a casa</button>
+  </div>
+</section>
+
+<section id="home" class="layer" hidden>
+  <header>
+    <div class="id">
+      <div><b id="name"></b><span id="age"></span></div>
+      <div id="grow"><i></i></div>
+    </div>
+    <button id="menu" class="round" aria-label="Menu"></button>
+  </header>
+  <div id="needs"></div>
+  <p id="say" aria-live="polite"></p>
+  <button id="back" class="pill" hidden>Allontanati</button>
+  <div id="tricks" hidden></div>
+  <button id="bravo" class="main" hidden>Bravo!</button>
+  <nav id="tools"></nav>
+</section>
+
+<div id="modal" class="layer" hidden><div class="card"></div></div>
+<script src="game.js"></script>
+</body>
+</html>

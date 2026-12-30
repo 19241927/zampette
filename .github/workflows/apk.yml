@@ -1,0 +1,64 @@
+name: APK e sito
+# A ogni modifica: test, nuovo APK, nuova release e (da main) sito aggiornato.
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+concurrency:
+  group: apk
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: game/package-lock.json }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: 8.11.1 }
+      - name: Test e build del gioco
+        working-directory: game
+        run: npm ci && npm test && npm run build
+      - name: Build dell'APK
+        working-directory: android
+        run: UPDATE_REPO="$GITHUB_REPOSITORY" SHELL_ID="$(git rev-parse HEAD:android)" gradle --no-daemon assembleRelease
+      - name: Verifica della firma
+        run: |
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs "$APK"
+          cp "$APK" zampette.apk
+      - name: Pacchetto per l'aggiornamento automatico
+        run: |
+          (cd game/dist && zip -qr ../../game.zip .)
+          printf '{"build":%s,"shell":"%s","sha256":"%s"}\n' "$GITHUB_RUN_NUMBER" \
+            "$(git rev-parse HEAD:android)" "$(sha256sum game.zip | cut -d' ' -f1)" | tee update.json
+      - name: Pubblica la release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "v$GITHUB_RUN_NUMBER" zampette.apk game.zip update.json --target "$GITHUB_SHA" --latest --title "Zampette 1.$GITHUB_RUN_NUMBER" --generate-notes
+
+  # Versione da browser: con il piano gratuito GitHub Pages richiede un repository pubblico.
+  pages:
+    if: github.ref == 'refs/heads/main' && !github.event.repository.private
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: game/package-lock.json }
+      - name: Test e build del gioco
+        working-directory: game
+        run: npm ci && npm test && npm run build
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: game/dist }
+      - id: deploy
+        uses: actions/deploy-pages@v4
