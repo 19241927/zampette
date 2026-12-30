@@ -39,9 +39,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "v$GITHUB_RUN_NUMBER" zampette.apk game.zip update.json --target "$GITHUB_SHA" --latest --title "Zampette 1.$GITHUB_RUN_NUMBER" --generate-notes
 
-  # Versione da browser: con il piano gratuito GitHub Pages richiede un repository pubblico.
+  # Versione da browser: solo se GitHub Pages è attivo nelle impostazioni del repository.
   pages:
-    if: github.ref == 'refs/heads/main' && !github.event.repository.private
+    if: github.ref == 'refs/heads/main' && github.event.repository.has_pages
     runs-on: ubuntu-latest
     permissions:
       contents: read
