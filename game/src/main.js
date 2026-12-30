@@ -836,7 +836,7 @@ function openHome(care, first, greet) {
       } else {
         if (press && press.at) { const m = innerWidth * 0.14, x = press.at[0], side = x < m ? 1 : x > innerWidth - m ? -1 : 0; if (side) { panTo = Math.max(-0.75, Math.min(0.75, panTo + side * dt * 0.7)); dragToy(press.toy, { clientX: x, clientY: press.at[1] }); } }
         pan += (panTo - pan) * Math.min(1, dt * 8);
-        const follow = sees() ? (here === 'sotto' ? 0.02 : here === 'corridoio' ? 0.1 : 0.085) + Math.atan2(p.x - base.x, base.z - p.z) * (brain.climbing ? 0.62 : 0.16) : here === 'sotto' ? 0 : here === 'corridoio' ? 0.1 : 0.06, a = follow - pan;
+        const follow = sees() ? (here === 'sotto' ? 0.05 : here === 'corridoio' ? 0.1 : 0.085) + Math.atan2(p.x - base.x, base.z - p.z) * (brain.climbing ? 0.62 : 0.16) : here === 'sotto' ? 0.035 : here === 'corridoio' ? 0.1 : 0.06, a = follow - pan;
         aim(base, new THREE.Vector3(base.x + Math.sin(a) * 3.7, 0.7, base.z - Math.cos(a) * 3.7), 44, dt, 3.2, 80);
         if (!press) panTo *= Math.exp(-dt * 0.25);
       }

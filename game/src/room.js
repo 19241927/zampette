@@ -4,14 +4,14 @@ import { box, cyl, ball, mesh, group, mat } from './shapes.js';
 import { FOODS, RECIPES, dishOf } from './kitchen.js';
 
 // Misure della stanza: mezza larghezza, parete di fondo, altezza, e la portafinestra sulla parete destra.
-const WX = 1.6, XL = -2.4, B = -2.9, TOP = 2.75, DZ = 1.3, DW = 1.3, DH = 2.1;
+const WX = 1.6, XL = -2.4, B = -2.9, TOP = 2.75, DZ = 1.42, DW = 1.3, DH = 2.1;
 export const DOOR = { x: WX, z0: DZ - DW / 2, z1: DZ + DW / 2, h: DH };
 // Dove può camminare il cane, dentro e fuori, e dove sono le sue cose.
 export const AREA = { x0: -1.55, x1: 1.05, z0: -0.7, z1: 2.7 };
 export const YARD = { x0: WX + 0.9, x1: WX + 3.6, z0: DZ - 1.5, z1: DZ + 1.4 };
-export const SPOTS = { bowl: [-0.45, -0.85], bed: [0.66, 2.66], crate: [-2.09, 2.05], door: [WX, DZ], garden: [WX + 1.9, DZ + 0.2], front: [-0.4, 1.7] };
+export const SPOTS = { bowl: [-0.4, 0.02], bed: [0.32, 2.25], crate: [-2.09, 2.05], door: [WX, DZ], garden: [WX + 1.9, DZ + 0.2], front: [-0.4, 1.7] };
 /** Cose da aggirare: [x, z, raggio]. */
-export const SOLID = [[...SPOTS.crate, 0.4], [WX + 3.3, DZ + 0.95, 0.4]];
+export const SOLID = [[...SPOTS.crate, 0.4], [0.62, -0.5, 0.42], [1.2, -0.5, 0.42], [0.66, 0, 0.17], [1.24, 0, 0.17], [-0.4, 0.02, 0.15], [0.04, 0.02, 0.15], [WX + 3.3, DZ + 0.95, 0.4]];
 /** Le stanze: dove si cammina, che cosa si aggira, da dove si entra. */
 export const PLACES = {
   sotto: { name: 'Soggiorno', where: 'in soggiorno', area: AREA, solid: SOLID, way: [-1.95, -0.3] },
@@ -26,8 +26,8 @@ export const rise = (z) => Math.max(0, Math.min(2.4, -0.62 - z));
 /** Cose da toccare: [zona a cui ti avvicini con due tocchi, angolo minimo, angolo massimo]. */
 export const THINGS = {
   porta: ['porta', [-1.54, 0, B - 0.1], [-0.75, 2.06, B + 0.12]], fornelli: ['cucina', [-0.74, 0, B], [0.92, 1.4, B + 0.62]], frigo: ['cucina', [0.92, 0, B], [1.6, 1.82, B + 0.72]],
-  bancone: ['cucina', [0.3, 0, -1.6], [1.6, 1.12, -0.6]], ciotola: ['ciotola', [-0.73, 0, -1.28], [-0.17, 0.24, -0.58]], giochi: ['giochi', [-2.4, 0, 1.7], [-1.86, 0.62, 2.4]],
-  cuccia: ['cuccia', [0.12, 0, 2.12], [1.2, 0.28, 3.2]], finestra: ['finestra', [WX - 0.12, 0, DOOR.z0], [WX + 0.1, DH, DOOR.z1]],
+  bancone: ['cucina', [0.3, 0, -0.88], [1.6, 1.08, 0.18]], ciotola: ['ciotola', [-0.62, 0, -0.2], [0.26, 0.24, 0.24]], giochi: ['giochi', [-2.4, 0, 1.7], [-1.86, 0.62, 2.4]],
+  cuccia: ['cuccia', [-0.22, 0, 1.71], [0.86, 0.28, 2.79]], finestra: ['finestra', [WX - 0.12, 0, DOOR.z0], [WX + 0.1, DH, DOOR.z1]],
   scale: ['scale', [-2.36, 0, -3.1], [-1.56, 2.6, -0.55]],
   letto: ['letto', [0.08, 0, -2.4], [1.36, 1, -0.45], 'camera'], uscita: ['uscita', [-1.52, 0, -2.5], [-0.76, 2.06, -2.28], 'camera'],
   vasca: ['vasca', [-0.33, 0, -2.05], [1.22, 0.62, -1.18], 'bagno'], uscita2: ['uscita', [-1.52, 0, -2.5], [-0.76, 2.06, -2.28], 'bagno'],
@@ -35,15 +35,15 @@ export const THINGS = {
 };
 /** Da dove si guarda una zona: occhio, punto guardato, larghezza in gradi. */
 export const ZOOM = {
-  cucina: [[0.38, 1.7, 0.45], [0.44, 0.86, -2.6], 50], pentola: [[0.2, 1.72, -1.75], [0.22, 0.98, -2.58], 34], tagliere: [[-0.44, 1.72, -2.0], [-0.44, 0.86, -2.6], 33], ciotola: [[-0.31, 0.95, 0.75], [-0.44, -0.2, -0.85], 32],
-  cuccia: [[0.46, 1.3, 4.39], [0.64, -0.28, 2.66], 40], porta: [[-0.8, 1.45, -0.4], [-1.14, 0.95, -2.9], 34], giochi: [[-1.12, 1.15, 2.5], [-2.14, 0.16, 2.03], 38],
+  cucina: [[0.3, 2.0, 0.95], [0.42, 0.72, -2.6], 48], pentola: [[0.2, 1.72, -1.75], [0.22, 0.98, -2.58], 34], tagliere: [[-0.44, 1.72, -2.0], [-0.44, 0.86, -2.6], 33], ciotola: [[-0.06, 1.05, 1.72], [-0.2, -0.2, 0.02], 34],
+  cuccia: [[0.12, 1.3, 3.98], [0.3, -0.28, 2.25], 40], porta: [[-0.8, 1.45, -0.4], [-1.14, 0.95, -2.9], 34], giochi: [[-1.12, 1.15, 2.5], [-2.14, 0.16, 2.03], 38],
   versoCamera: [[-0.4, 1.5, -0.5], [-0.56, 1.0, -2.8], 38], versoBagno: [[0.05, 1.5, 0.1], [1.75, 0.95, -2.1], 38], giu: [[-0.75, 1.6, -1.9], [-1.03, -0.5, 0.2], 40],
   scale: [[-1.35, 1.5, 2.1], [-1.93, 0.8, -1.5], 36], uscita: [[-0.8, 1.45, 0.3], [-1.14, 0.95, -2.4], 36], letto: [[-0.15, 1.75, 1.35], [0.62, 0.4, -1.3], 46], vasca: [[0.4, 1.4, 0.75], [0.45, 0.42, -1.62], 38],
 };
 export const COLORS = { corallo: '#d98a70', sole: '#ecbd5a', bosco: '#7fa377', mare: '#7ba0b5', lavanda: '#a68fbd', sabbia: '#c4b199', menta: '#8fc7b0', rosa: '#e3a0b2', notte: '#56618a' };
 export const SHAPES = { ciambella: 'Ciambella', cuscino: 'Cuscino', cesta: 'Cesta' };
 /** Da dove guardi: in casa e affacciato sul giardino. */
-export const EYE = { sotto: [-0.45, 1.95, 4.8], corridoio: [-0.35, 1.72, 2.75], camera: [-0.2, 1.85, 3.75], bagno: [-0.2, 1.85, 3.75], yard: [WX + 0.05, 1.5, DZ] };
+export const EYE = { sotto: [-0.45, 2.12, 4.8], corridoio: [-0.35, 1.72, 2.75], camera: [-0.2, 1.85, 3.75], bagno: [-0.2, 1.85, 3.75], yard: [WX + 0.05, 1.5, DZ] };
 export const SUN = new THREE.Vector3(-1.7, 3.9, 4.2);
 
 // I colori di casa, un gruppo per ogni cosa: qui si aggancerà «Decora».
@@ -139,8 +139,8 @@ export function makeRoom(style = STYLE) {
   const sunOrb = mesh(g, new THREE.CircleGeometry(0.7, 20), new THREE.MeshBasicMaterial({ color: '#fff3b8' }), -2.2, 6.2, -14); sunOrb.castShadow = false;
 
   // Bancone della cucina
-  const cw = 1.2, cx = 0.98, cz = -1.28, cn = parts.counter = group(scene, cx, 0, cz), C = style.counter;
-  box(cn, cw, 0.84, 0.42, C.body, 0, 0.45, -0.03); flatOn(cn, cw - 0.06, 0.06, 0.36, '#8d7a66', 0, 0.03, -0.03);
+  const cw = 1.2, cx = 0.98, cz = -0.55, cn = parts.counter = group(scene, cx, 0, cz), C = style.counter;
+  cn.scale.y = 0.95; box(cn, cw, 0.84, 0.42, C.body, 0, 0.45, -0.03); flatOn(cn, cw - 0.06, 0.06, 0.36, '#8d7a66', 0, 0.03, -0.03);
   for (let i = 0; i < 3; i++) flatOn(cn, cw / 3 - 0.06, 0.66, 0.02, C.panel, (i - 1) * cw / 3, 0.46, 0.185);
   box(cn, cw + 0.1, 0.06, 0.62, C.top, 0, 0.9, 0.03);
   cyl(cn, 0.15, 0.09, 0.08, 16, '#fffaf0', -0.42, 0.97, 0); ball(cn, 0.06, '#e2705a', -0.46, 1.03, 0.02); ball(cn, 0.06, '#f0b64a', -0.37, 1.03, -0.02); ball(cn, 0.055, '#8bb95e', -0.42, 1.04, 0.07);
@@ -263,11 +263,12 @@ export function makeRoom(style = STYLE) {
 
   // Ciotole accanto al bancone: davanti il cibo, dietro l'acqua
   const bowl = parts.bowls = group(scene, SPOTS.bowl[0], 0, SPOTS.bowl[1] - 0.18), W = style.bowls;
-  flatOn(bowl, 0.46, 0.012, 0.8, '#e9dcc3', 0, 0.006, 0);
+  flatOn(bowl, 0.92, 0.012, 0.46, '#e9dcc3', 0.22, 0.006, 0.18);
   const dye = [];
-  for (const [z, c, inside] of [[0.18, W.food, W.foodIn], [-0.2, W.water, W.waterIn]]) {
-    const a = cyl(bowl, 0.15, 0.19, 0.11, 18, c, 0, 0.07, z), b = cyl(bowl, 0.135, 0.135, 0.01, 18, inside, 0, 0.122, z);
-    const d = mesh(bowl, new THREE.TorusGeometry(0.143, 0.017, 6, 20), c, 0, 0.126, z); d.rotation.x = Math.PI / 2; if (z > 0) dye.push(a, d, b);
+  for (const [x, c, inside] of [[0, W.food, W.foodIn], [0.44, W.water, W.waterIn]]) {
+    const z = 0.18;
+    const a = cyl(bowl, 0.15, 0.19, 0.11, 18, c, x, 0.07, z), b = cyl(bowl, 0.135, 0.135, 0.01, 18, inside, x, 0.122, z);
+    const d = mesh(bowl, new THREE.TorusGeometry(0.143, 0.017, 6, 20), c, x, 0.126, z); d.rotation.x = Math.PI / 2; if (!x) dye.push(a, d, b);
   }
   // Il cibo: tanti pezzetti che cadono dal sacchetto e riempiono la ciotola
   const N = 44, dishes = {};
