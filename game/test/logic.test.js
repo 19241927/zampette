@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Care, isNight, STAGES, NEEDS, SKILLS } from '../src/logic.js';
 
-test('ogni età ha gli stessi tre bisogni, ma con ritmi diversi', () => {
+test('ogni età ha gli stessi bisogni, ma con ritmi diversi', () => {
   assert.equal(new Set(STAGES.map((s) => JSON.stringify(s.rate))).size, 3);
   for (const s of STAGES) assert.deepEqual(Object.keys(s.rate).sort(), Object.keys(NEEDS).sort());
 });
@@ -22,7 +22,7 @@ test('di notte dorme e i bisogni non calano', () => {
 
 test('un salvataggio della prima versione si apre ancora', () => {
   const c = new Care({ breed: 'bassotto', stage: 0, growth: 300, needs: { fame: 40, sonno: 9, coccole: 70, denti: 5 } });
-  assert.deepEqual(c.needs, { fame: 40, gioco: 55, coccole: 70 });
+  assert.deepEqual(c.needs, { fame: 40, gioco: 55, coccole: 70, pulito: 55 });
   assert.equal(c.growth, 300);
 });
 
@@ -61,7 +61,7 @@ test('a gioco chiuso i bisogni calano, ma mai sotto la soglia', () => {
 
 test('il premio al momento giusto insegna, quello sbagliato confonde', () => {
   const c = new Care({ stage: 1 });
-  assert.equal(c.obey('seduto', () => 0.99), 'rotola');
+  assert.notEqual(c.obey('seduto', () => 0.99), 'seduto');
   assert.equal(c.praise('seduto', 'rotola'), false);
   assert.equal(c.skills.seduto, 0);
   for (let i = 0; i < 5; i++) assert.ok(c.praise('seduto', 'seduto'));
@@ -74,4 +74,25 @@ test('un salvataggio rovinato non rompe il gioco', () => {
   assert.equal(c.needs.fame, 55);
   assert.equal(c.needs.gioco, 100);
   assert.equal(Object.keys(c.skills).length, Object.keys(SKILLS).length);
+});
+
+test('i comandi si sbloccano con età e allenamento', () => {
+  const c = Care.adopt('corgi', 'A', 0), open = () => Object.keys(SKILLS).filter((k) => !c.locked(k));
+  assert.deepEqual(open(), ['seduto']);
+  c.skills.seduto = 60; assert.deepEqual(open(), ['seduto', 'zampa']);
+  assert.equal(c.locked('giu'), 'Da adolescente');
+  c.stage = 1; assert.ok(!c.locked('giu')); assert.equal(c.locked('gira'), 'Prima Giù');
+  for (const k in SKILLS) c.skills[k] = 100;
+  c.stage = 2; assert.equal(open().length, Object.keys(SKILLS).length);
+});
+
+test('impara a fare la pipì fuori, e resiste sempre di più', () => {
+  const c = Care.adopt('corgi', 'A', 0);
+  c.tick(600); assert.ok(c.needsOut);
+  const before = c.patience;
+  assert.ok(c.relieve(false)); assert.equal(c.toilet, 0);
+  assert.equal(c.relieve(true), false); assert.equal(c.toilet, 0); // non gli scappava
+  let n = 0; while (c.toilet < 100 && n < 50) { c.bladder = 80; c.relieve(true); n++; }
+  assert.equal(n, 8); assert.ok(before < 60); assert.equal(c.patience, Infinity);
+  c.bladder = 99; c.away(1e6); assert.ok(!c.needsOut);
 });

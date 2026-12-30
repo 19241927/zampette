@@ -22,6 +22,11 @@ function noise(len, vol, freq, at = 0, q = 1) {
 export function play(name, pitch = 1) {
   if (!sound.on || !ctx || ctx.state !== 'running') return;
   if (name === 'bark') for (const at of [0, 0.22]) { tone('sawtooth', [[0, 330 * pitch], [0.25, 620 * pitch], [1, 210 * pitch]], 0.14, 0.35, at, 1900); noise(0.09, 0.3, 1100 * pitch, at); }
+  else if (name === 'yip') { tone('sawtooth', [[0, 420 * pitch], [0.3, 700 * pitch], [1, 340 * pitch]], 0.09, 0.2, 0, 2200); noise(0.06, 0.12, 1400 * pitch); }
+  else if (name === 'wuf') { tone('triangle', [[0, 240 * pitch], [0.3, 330 * pitch], [1, 180 * pitch]], 0.13, 0.26, 0, 900); noise(0.08, 0.14, 600 * pitch); }
+  else if (name === 'shake') for (let i = 0; i < 4; i++) noise(0.035, 0.35, 1700 + Math.random() * 1500, i * 0.025, 4);
+  else if (name === 'pee') for (let i = 0; i < 16; i++) noise(0.14, 0.05, 2600 + Math.random() * 500, i * 0.11, 2);
+  else if (name === 'door') { noise(0.12, 0.16, 500); tone('sine', [[0, 180], [1, 90]], 0.12, 0.25, 0.05); }
   else if (name === 'whine') tone('triangle', [[0, 700 * pitch], [0.4, 980 * pitch], [1, 620 * pitch]], 0.55, 0.16);
   else if (name === 'munch') noise(0.07, 0.35, 900 + Math.random() * 700, 0, 2);
   else if (name === 'pour') for (let i = 0; i < 12; i++) noise(0.04, 0.3, 1800 + Math.random() * 1600, i * 0.04, 4);

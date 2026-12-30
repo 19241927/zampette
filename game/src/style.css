@@ -50,18 +50,26 @@ header { display: flex; align-items: center; justify-content: space-between; pad
 #pick span { display: block; width: 36px; height: 36px; margin: 0 auto 3px; color: var(--deep); } #pick [aria-disabled=true] span, #pick .on span { color: inherit; }
 #pick small { display: block; font-size: 13px; font-weight: 500; }
 #home.open #say { bottom: calc(var(--b) + 226px); }
-#home.trick #say { bottom: calc(var(--b) + 258px); }
+#home.trick #say { bottom: calc(var(--b) + 316px); }
+#home.out #say { bottom: calc(var(--b) + 190px); }
+#out { position: absolute; left: 50%; transform: translateX(-50%); width: max-content; bottom: calc(var(--b) + 122px); }
+#out:active { transform: translate(-50%, 3px); }
+#home.open #out, #home.trick #out { display: none; }
+#bubble { position: absolute; left: 0; top: 0; width: 58px; height: 58px; margin: -66px 0 0 14px; padding: 12px; background: #fff; border-radius: 50% 50% 50% 12%; box-shadow: 0 3px 0 #43302b2e; }
 #tools { position: absolute; left: 0; right: 0; bottom: calc(var(--b) + 16px); display: flex; justify-content: center; gap: 10px; padding: 0 12px; }
 .tool { flex: 1; max-width: 112px; background: var(--paper); border-radius: 22px; padding: 9px 2px 7px; font-size: 15px; font-weight: 700; line-height: 1.1; box-shadow: 0 4px 0 #43302b2e; }
 .tool span { display: block; width: 36px; height: 36px; margin: 0 auto 3px; color: var(--deep); }
 .tool:active { transform: translateY(3px); box-shadow: 0 1px 0 #43302b2e; }
 .tool.on { background: var(--sun); } .tool.on span { color: var(--ink); }
 #back { position: absolute; right: 14px; top: calc(var(--t) + 13px); }
-#tricks { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(var(--b) + 122px); display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; width: min(94vw, 400px); }
-#tricks button { background: var(--paper); border-radius: 18px; padding: 8px 8px 10px; min-height: 52px; font-weight: 700; text-align: center; box-shadow: 0 3px 0 #43302b2e; }
+#tricks { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(var(--b) + 122px); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; width: min(94vw, 400px); }
+#tricks > * { background: var(--paper); border-radius: 16px; padding: 6px 6px 8px; min-height: 54px; font-size: 16px; line-height: 1.15; font-weight: 700; text-align: center; box-shadow: 0 3px 0 #43302b2e; }
 #tricks button:disabled { opacity: .6; }
+#tricks .no { background: #75605a; color: #fff; }
+#tricks small { display: block; font-size: 13px; font-weight: 500; }
+#tricks .pee { background: #fdeeb4; }
 #tricks i { display: block; height: 6px; margin-top: 4px; border-radius: 3px; background: linear-gradient(var(--teal), var(--teal)) no-repeat 0 0 / calc(var(--v) * 1%) 100%, var(--line); }
-#bravo { position: absolute; left: 50%; margin-left: -80px; width: 160px; bottom: calc(var(--b) + 190px); font-size: 24px; animation: pop .25s; }
+#bravo { position: absolute; left: 50%; margin-left: -80px; width: 160px; bottom: calc(var(--b) + 250px); font-size: 24px; animation: pop .25s; }
 @keyframes pop { from { transform: scale(.6); } }
 
 #hand { position: fixed; left: 0; top: 0; width: 74px; height: 74px; margin: -22px 0 0 -30px; pointer-events: none; will-change: transform; }

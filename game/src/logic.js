@@ -1,24 +1,33 @@
 // Regole del gioco, senza grafica: bisogni, crescita, addestramento.
-export const NEEDS = { fame: 'Pappa', gioco: 'Gioco', coccole: 'Coccole' };
+export const NEEDS = { fame: 'Pappa', gioco: 'Gioco', coccole: 'Coccole', pulito: 'Pulizia' };
 
 // `rate`: quanto in fretta cala ogni bisogno a quell'età. `grow`: quanta cura serve per passare alla successiva.
 export const STAGES = [
-  { name: 'Cucciolo', rate: { fame: 1.2, gioco: 0.8, coccole: 1.3 }, grow: 550,
-    intro: 'È piccolo: mangia spesso, vuole tante coccole e ogni tanto fa un pisolino.' },
-  { name: 'Adolescente', rate: { fame: 1, gioco: 1.6, coccole: 0.8 }, grow: 1300,
-    intro: 'Ha energia da vendere e ruba i calzini. In «Gioca» hai sbloccato i comandi!' },
-  { name: 'Adulto', rate: { fame: 0.8, gioco: 0.8, coccole: 0.9 }, grow: Infinity,
-    intro: 'È diventato grande e più tranquillo. In «Coccole» hai sbloccato la spazzola!' },
+  { name: 'Cucciolo', rate: { fame: 1.2, gioco: 0.8, coccole: 1.3, pulito: 0.8 }, grow: 750,
+    intro: 'È piccolo: mangia spesso, vuole tante coccole e deve ancora imparare a fare la pipì in giardino.' },
+  { name: 'Adolescente', rate: { fame: 1, gioco: 1.6, coccole: 0.8, pulito: 1.1 }, grow: 1700,
+    intro: 'Ha energia da vendere e ruba i calzini. Ora può imparare comandi nuovi!' },
+  { name: 'Adulto', rate: { fame: 0.8, gioco: 0.8, coccole: 0.9, pulito: 0.8 }, grow: Infinity,
+    intro: 'È diventato grande e più tranquillo. È pronto per i comandi più difficili!' },
 ];
 
-// Menu «Pappa» e «Gioca». `stage`: età in cui si sblocca. Per aggiungere un gioco si parte da qui.
-export const FOODS = { crocchette: 'Crocchette', umido: 'Bocconcini', pollo: 'Pollo e riso', verdure: 'Verdurine' };
-export const GAMES = { palla: { name: 'Pallina', stage: 0 }, comandi: { name: 'Comandi', stage: 1 } };
+// Voci dei menu. `later`: si vede solo un punto interrogativo, il modo per sbloccarle è ancora da decidere.
+export const MENUS = {
+  pappa: { crocchette: { name: 'Crocchette' }, umido: { name: 'Bocconcini', later: true }, pollo: { name: 'Pollo e riso', later: true }, verdure: { name: 'Verdurine', later: true } },
+  gioca: { palla: { name: 'Pallina' }, comandi: { name: 'Comandi' }, altro: { name: 'Altro', later: true } },
+  pulisci: { spazzola: { name: 'Spazzola' }, bagno: { name: 'Bagnetto', later: true } },
+};
+
+// Comandi. `stage`: età minima; `after`: comando da sapere già abbastanza bene.
+export const SKILLS = {
+  seduto: { name: 'Seduto', stage: 0 }, zampa: { name: 'Zampa', stage: 0, after: 'seduto' },
+  giu: { name: 'Giù', stage: 1 }, parla: { name: 'Parla', stage: 1, after: 'zampa' }, gira: { name: 'Gira', stage: 1, after: 'giu' },
+  rotola: { name: 'Rotola', stage: 2, after: 'giu' }, bang: { name: 'Bang!', stage: 2, after: 'rotola' },
+};
+const ENOUGH = 60;
 
 /** Di notte dorme, secondo l'ora vera. I cuccioli vanno a letto prima. */
 export const isNight = (hour, stage) => hour < 7 || hour >= (stage === 0 ? 21 : 22);
-
-export const SKILLS = { seduto: 'Seduto', zampa: 'Zampa', giu: 'Giù', rotola: 'Rotola' };
 
 const OPEN = 100 / (14 * 60);      // a gioco aperto un bisogno si svuota in 14 minuti
 const CLOSED = 100 / (12 * 3600);  // a gioco chiuso in 12 ore
@@ -27,9 +36,10 @@ const clamp = (v) => Math.max(0, Math.min(100, v));
 
 export class Care {
   constructor(data) {
-    Object.assign(this, { breed: 'corgi', name: 'Fido', stage: 0, growth: 0, needs: {}, skills: {}, born: 0, last: 0 }, data);
+    Object.assign(this, { breed: 'corgi', name: 'Fido', stage: 0, growth: 0, needs: {}, skills: {}, bladder: 20, toilet: 0, puddle: null, born: 0, last: 0 }, data);
     const old = this.needs; this.needs = {};
     for (const k in NEEDS) this.needs[k] = Number.isFinite(old[k]) ? clamp(old[k]) : 55;
+    for (const k of ['bladder', 'toilet']) this[k] = Number.isFinite(this[k]) ? clamp(this[k]) : 0;
     for (const k in SKILLS) this.skills[k] = Number.isFinite(this.skills[k]) ? clamp(this.skills[k]) : 0;
     this.stage = Math.max(0, Math.min(STAGES.length - 1, this.stage | 0));
   }
@@ -51,6 +61,7 @@ export class Care {
 
   tick(dt, asleep = false) {
     if (asleep) return;
+    this.bladder = clamp(this.bladder + dt * 100 / 420);
     for (const k in NEEDS) this.needs[k] = clamp(this.needs[k] - OPEN * dt * this.info.rate[k]);
   }
 
@@ -60,6 +71,7 @@ export class Care {
     let awake = 0;
     for (let t = from; t < now; t += step) if (!isNight(new Date(t).getHours(), this.stage)) awake += Math.min(step, now - t) / 1000;
     for (const k in NEEDS) this.needs[k] = Math.min(this.needs[k], Math.max(FLOOR, this.needs[k] - CLOSED * awake * this.info.rate[k]));
+    this.bladder = Math.min(this.bladder, 50); // mentre non ci sei si arrangia
     this.last = now;
   }
 
@@ -79,10 +91,29 @@ export class Care {
     return true;
   }
 
+  /** Perché un comando è ancora chiuso, oppure null se si può provare. */
+  locked(skill) {
+    const { stage, after } = SKILLS[skill];
+    if (stage > this.stage) return `Da ${STAGES[stage].name.toLowerCase()}`;
+    return after && this.skills[after] < ENOUGH ? `Prima ${SKILLS[after].name}` : null;
+  }
+
+  // ——— pipì ———
+  get needsOut() { return this.bladder >= 65; }
+  /** Quanti secondi resiste da quando gli scappa: più ha imparato, più aspetta. */
+  get patience() { return this.toilet >= 100 ? Infinity : 45 + this.toilet * 1.5; }
+  /** L'ha fatta. In giardino impara; in casa no. */
+  relieve(outside) {
+    const needed = this.bladder >= 30;
+    this.bladder = 0;
+    if (outside && needed) { this.toilet = clamp(this.toilet + 14); this.growth += 12; }
+    return needed;
+  }
+
   /** Che cosa fa quando gli chiedi un comando: quello giusto, o un altro a caso. */
   obey(skill, rnd = Math.random) {
     if (rnd() < 0.4 + 0.6 * this.skills[skill] / 100) return skill;
-    const others = Object.keys(SKILLS).filter((k) => k !== skill);
+    const others = Object.keys(SKILLS).filter((k) => k !== skill && (k === 'giu' || !this.locked(k)));
     return others[Math.floor(rnd() * others.length)];
   }
 

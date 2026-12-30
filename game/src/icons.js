@@ -6,6 +6,9 @@ export const ICON = {
   comandi: s('<path d="M16 4l3.600 7.600 8.400 1-6.200 5.700 1.700 8.200L16 22.400l-7.500 4.100 1.700-8.200L4 12.600l8.400-1z" fill="currentColor"/>'),
   spazzola: s('<rect x="4" y="8" width="17" height="8" rx="3.500" fill="currentColor"/><path d="M21 12h7M7 17v6M11 17v6M15 17v6M19 17v6"/>'),
   palla: s('<circle cx="16" cy="16" r="11.500" fill="currentColor"/><path d="M7 9c6 3 6 11 0 14M25 9c-6 3-6 11 0 14" stroke="#fffaf0"/>'),
+  pulito: s('<path d="M13 4l2.500 7.500L23 14l-7.500 2.500L13 24l-2.500-7.500L3 14l7.500-2.500z" fill="currentColor"/><path d="M24 20v7M20.500 23.500h7M25 4v5M22.500 6.500h5"/>'),
+  goccia: s('<path d="M16 4c5 7 8 11 8 15a8 8 0 0 1-16 0c0-4 3-8 8-15z" fill="#f4c91f" stroke="none"/>'),
+  boh: s('<path d="M11 12a5 5 0 1 1 7 4.500c-1.500.700-2 1.500-2 3.500M16 25v.100" stroke-width="3.400"/>'),
   lucchetto: s('<rect x="7" y="14" width="18" height="13" rx="3" fill="currentColor"/><path d="M11 14v-4a5 5 0 0 1 10 0v4"/>'),
   crocchette: s('<g stroke="none"><circle cx="10" cy="19" r="5" fill="#a9713f"/><circle cx="21" cy="20" r="5.500" fill="#8c5a30"/><circle cx="16" cy="11" r="5" fill="#c08a4e"/></g>'),
   umido: s('<g stroke="none"><rect x="4" y="15" width="12" height="10" rx="3" fill="#8e4632"/><rect x="17" y="14" width="11" height="11" rx="3" fill="#a65a3e"/><rect x="10" y="5" width="12" height="9" rx="3" fill="#7a3828"/></g>'),
@@ -15,5 +18,6 @@ export const ICON = {
   tuft: s('<path d="M8 22c2-8 8-12 16-13-4 3-4 5-3 8-4-1-9 1-13 5z" fill="currentColor" stroke="none"/>'),
   left: s('<path d="M20 6L10 16l10 10"/>'), right: s('<path d="M12 6l10 10-10 10"/>'), menu: s('<path d="M5 9h22M5 16h22M5 23h22"/>'),
   hand: s('<g transform="rotate(-18 32 32)" fill="#ffd9bd" stroke="#43302b" stroke-width="2.600"><path d="M20 35V17a4 4 0 0 1 8 0v-5a4 4 0 0 1 8 0v4a4 4 0 0 1 8 0v5a4 4 0 0 1 7 1v17c0 11-6 18-16 18-8 0-12-4-16-11l-7-11c-2-4 3-7 6-4z"/><path d="M28 17v13M36 15v15M44 20v11" fill="none"/></g>', 64),
+  cloth: s('<path d="M10 24c8-6 14 2 22-2s14-2 22 2c-2 8 2 14-1 22-8 5-14 0-22 2S16 50 10 46c2-8-2-14 0-22z" fill="#8fc7e8" stroke="#43302b" stroke-width="2.600"/><path d="M18 32c6-2 10 2 16 0M20 40c8-2 14 2 24-1" stroke="#fff"/>', 64),
   brush: s('<g transform="rotate(-24 32 32)" stroke="#43302b" stroke-width="2.600"><rect x="6" y="18" width="34" height="14" rx="6" fill="#e8674f"/><path d="M40 22h16a4 4 0 0 1 0 7H40" fill="#f4c04f"/><path d="M12 33v11M18 33v12M24 33v12M30 33v12M35 33v11"/></g>', 64),
 };

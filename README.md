@@ -2,13 +2,15 @@
 
 Scegli un cucciolo al canile, portalo nella tua cameretta e prenditene cura mentre cresce.
 
-Tre bisogni: pappa, gioco e coccole. Ogni età ha il suo ritmo e sblocca qualcosa: i comandi da
-adolescente, la spazzola da adulto. Di notte, secondo l'ora vera, il cane dorme.
+Quattro bisogni: pappa, gioco, coccole e pulizia. In più bisogna insegnargli a fare la pipì in
+giardino. Crescendo sblocca nuovi comandi. Di notte, secondo l'ora vera, il cane dorme.
+
+Le voci segnate `later` in `game/src/logic.js` si vedono come «???»: manca ancora il modo di sbloccarle.
 
 A ogni modifica su `main` GitHub esegue i test, crea l'APK e lo pubblica nelle release.
 
-- `game/`: il gioco (Three.js). Razze in `src/dog.js`, bisogni, cibi, giochi e crescita in `src/logic.js`,
-  comportamenti in `src/brain.js`, stanza e canile in `src/room.js`.
+- `game/`: il gioco (Three.js). Razze in `src/dog.js`, bisogni, menu, comandi e crescita in `src/logic.js`,
+  comportamenti in `src/brain.js`, salotto, giardino e canile in `src/room.js`.
 - `android/`: l'app che lo contiene e gli aggiornamenti.
 
 Prova sul computer: `cd game && npm ci && npm run build`, poi apri `game/dist/index.html`.

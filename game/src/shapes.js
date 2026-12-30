@@ -52,34 +52,62 @@ export function loft(rings, n, paint) {
 }
 export const skin = (parent, rings, n, paint, x, y, z) => mesh(parent, loft(rings, n, paint), painted, x, y, z);
 
-const velvet = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
-/** Come `skin`, ma liscia e con le estremità arrotondate: per il pelo dei cani. */
-export function fur(parent, rings, n, paint, x, y, z) {
-  const cap = ([rz, rx, ry, ry0 = 0], s) => { const r = Math.min(rx, ry); return [[rz + s * r * 0.55, 0.001, 0.001, ry0], [rz + s * r * 0.42, rx * 0.6, ry * 0.6, ry0]]; };
-  const first = rings[0], last = rings[rings.length - 1];
-  const R = [...cap(first, -1), ...rings.map(([a, b, c, d = 0]) => [a, b, c, d]), ...cap(last, 1).reverse()];
-  const fine = [], SUB = 4, seg = n * 2 + 2;
-  for (let i = 0; i < R.length - 1; i++) for (let u = 0; u < SUB; u++) {
-    const p = [R[Math.max(0, i - 1)], R[i], R[i + 1], R[Math.min(R.length - 1, i + 2)]], t = u / SUB;
-    fine.push([0, 1, 2, 3].map((k) => {
-      const [a, b, c, d] = p.map((q) => q[k]);
-      return 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
-    }));
-  }
-  fine.push(R[R.length - 1]);
-  const pos = [], col = [], idx = [], c = new THREE.Color();
-  fine.forEach(([fz, rx, ry, fy], i) => {
-    for (let k = 0; k < seg; k++) {
-      const a = k / seg * Math.PI * 2 + Math.PI / 2, px = Math.cos(a) * Math.max(0.001, rx), py = fy + Math.sin(a) * Math.max(0.001, ry);
-      pos.push(px, py, fz); c.set(typeof paint === 'string' ? paint : paint(px, py, fz)); col.push(c.r, c.g, c.b);
-      if (i) { const A = (i - 1) * seg + k, B = (i - 1) * seg + (k + 1) % seg, C = A + seg, D = B + seg; idx.push(A, B, C, B, D, C); }
-    }
-  });
+export const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const rgb = {};
+const bytes = (c) => (rgb[c] ??= [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)));
+
+/**
+ * Pelle liscia tesa su anelli [z, raggioX, raggioY, y], con le estremità arrotondate.
+ * `paint` è un colore, oppure una funzione (x, y, z) che restituisce [coloreA, coloreB, quantoB]:
+ * in quel caso il disegno del pelo finisce in una texture, così le macchie hanno bordi netti.
+ */
+export function pelt(rings, n, paint) {
+  const cap = ([rz, rx, ry, ry0 = 0], s) => { const r = Math.min(rx, ry); return [[rz + s * r * 0.6, 0.001, 0.001, ry0], [rz + s * r * 0.5, rx * 0.52, ry * 0.52, ry0], [rz + s * r * 0.28, rx * 0.84, ry * 0.84, ry0]]; };
+  const R = [...cap(rings[0], -1), ...rings.map(([a, b, c, d = 0]) => [a, b, c, d]), ...cap(rings[rings.length - 1], 1).reverse()];
+  const SUB = 4, seg = n * 3, last = (R.length - 1) * SUB, tau = Math.PI * 2;
+  const ring = (s) => {
+    const i = Math.min(R.length - 2, Math.floor(s / SUB)), t = s / SUB - i, p = [R[Math.max(0, i - 1)], R[i], R[i + 1], R[Math.min(R.length - 1, i + 2)]];
+    return [0, 1, 2, 3].map((k) => { const [a, b, c, d] = p.map((q) => q[k]); return 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t); });
+  };
+  const at = ([z, rx, ry, y], u) => { const a = u * tau - Math.PI / 2; return [Math.cos(a) * Math.max(0.0005, rx), y + Math.sin(a) * Math.max(0.0005, ry), z]; };
+  const pos = [], uv = [], idx = [], W = seg + 1;
+  for (let i = 0; i <= last; i++) { const r = ring(i); for (let k = 0; k <= seg; k++) {
+    pos.push(...at(r, k / seg)); uv.push(k / seg, i / last);
+    if (i && k < seg) { const A = (i - 1) * W + k, C = A + W; idx.push(A, A + 1, C, A + 1, C + 1, C); }
+  } }
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(idx); g.computeVertexNormals();
-  const nm = g.attributes.normal; for (let k = 0; k < seg; k++) { nm.setXYZ(k, 0, 0, -1); nm.setXYZ(nm.count - 1 - k, 0, 0, 1); }
-  return mesh(parent, g, velvet, x, y, z);
+  const nm = g.attributes.normal, v = new THREE.Vector3(), w = new THREE.Vector3();
+  for (let i = 0; i <= last; i++) { // la cucitura sotto la pancia non si deve vedere
+    const a = i * W, b = a + seg; v.fromBufferAttribute(nm, a).add(w.fromBufferAttribute(nm, b)).normalize(); nm.setXYZ(a, v.x, v.y, v.z); nm.setXYZ(b, v.x, v.y, v.z);
+  }
+  for (let k = 0; k <= seg; k++) { nm.setXYZ(k, 0, 0, -1); nm.setXYZ(last * W + k, 0, 0, 1); }
+  if (typeof paint === 'string') return [g, mat(paint, { flatShading: false, roughness: 0.85 })];
+  const S = 160, px = new Uint8Array(S * S * 4);
+  for (let j = 0; j < S; j++) { const r = ring((j + 0.5) / S * last); for (let i = 0; i < S; i++) {
+    const [a, b, t] = paint(...at(r, (i + 0.5) / S)), A = bytes(a), B = bytes(b), o = (j * S + i) * 4;
+    for (let c = 0; c < 3; c++) px[o + c] = A[c] + (B[c] - A[c]) * t; px[o + 3] = 255;
+  } }
+  const tex = new THREE.DataTexture(px, S, S); tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = THREE.RepeatWrapping;
+  tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true; tex.anisotropy = 4; tex.needsUpdate = true;
+  const m = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 }); m.userData.own = true;
+  return [g, m];
+}
+export const fur = (parent, rings, n, paint, x, y, z) => mesh(parent, ...pelt(rings, n, paint), x, y, z);
+
+/**
+ * Pelle che si piega su più ossa, senza giunture: zampe e coda.
+ * `rest` è la posizione a riposo di ogni osso, `weigh(x, y, z)` dice [osso, osso, quanto del secondo].
+ */
+export function bendy(parent, [g, m], bones, rest, weigh) {
+  const p = g.attributes.position, si = [], sw = [];
+  for (let i = 0; i < p.count; i++) { const [a, b, t] = weigh(p.getX(i), p.getY(i), p.getZ(i)); si.push(a, b, 0, 0); sw.push(1 - t, t, 0, 0); }
+  g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
+  const o = new THREE.SkinnedMesh(g, m);
+  o.bind(new THREE.Skeleton(bones, rest.map(([x, y, z]) => new THREE.Matrix4().makeTranslation(-x, -y, -z))), new THREE.Matrix4());
+  o.castShadow = o.receiveShadow = true; o.frustumCulled = false; parent.add(o);
+  return o;
 }
 /** Pallina liscia. */
 export const pearl = (p, r, color, x, y, z) => mesh(p, new THREE.SphereGeometry(r, 16, 12), typeof color === 'string' ? mat(color, { flatShading: false }) : color, x, y, z);
