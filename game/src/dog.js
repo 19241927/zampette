@@ -88,7 +88,9 @@ export class Dog {
       [[0, 0, L * 0.2], [0, R * 0.05, L * 0.37], R * 0.97 * fluff, R * 0.86 * fluff, 0, K],
       [[0, R * 0.3, L * 0.36], [0, R * 0.32 + Math.sin(1) * nl, L * 0.38 + Math.cos(1) * nl], R * 0.76, H * 0.6, 1, K],
     ];
-    const bones = [body, neck], rest = [[0, 0, 0], [0, R * 0.32, L * 0.38]];
+    const skull = [0, R * 0.32 + head.position.y, L * 0.38 + head.position.z];
+    S.push([[0, skull[1], skull[2] - H * 0.22], [0, skull[1] + H * 0.02, skull[2] - H * 0.13], H * 0.88, H * 0.88, 2, H * 0.7, 1.05]); // dietro la faccia: raccorda la nuca
+    const bones = [body, neck, head], rest = [[0, 0, 0], [0, R * 0.32, L * 0.38], skull];
     for (const l of this.legs) {
       const n = bones.length, z = (l.hind ? -1 : 1) * L * 0.4, { x, r } = l;
       bones.push(l.upper, l.lower, l.foot); rest.push([x, 0, z], [x, -up, z], [x, -up - lo, z]);
@@ -105,12 +107,12 @@ export class Dog {
     const hide = new THREE.SkinnedMesh(sculpt(S, R * 0.1, R * 0.13), skinM);
     hide.bind(new THREE.Skeleton(bones, rest.map(([x, y, z]) => new THREE.Matrix4().makeTranslation(-x, -y, -z))), new THREE.Matrix4());
     hide.castShadow = hide.receiveShadow = true; hide.frustumCulled = false; top.add(hide);
-    this.shape = field(S.slice(0, 4)); this.neckRest = rest[1]; this.nl = nl;
+    this.shape = field(S.slice(0, 5)); this.neckRest = rest[1]; this.nl = nl;
     // Sagoma invisibile per sentire le carezze sul corpo
     const touch = mesh(body, new THREE.CapsuleGeometry(R * 0.98, L * 0.75, 4, 10), '#ffffff'); touch.rotation.x = Math.PI / 2; touch.visible = false; touch.userData.part = 'body';
 
     const M = H * (0.78 + muz * 0.75);
-    skin(head, [[-H * 0.86, H * 0.55, H * 0.55, 0], [-H * 0.6, H * 0.87, H * 0.85, H * 0.02], [-H * 0.12, H * 1.04, H * 0.98, H * 0.04],
+    skin(head, [[-H * 0.7, H * 0.4, H * 0.4, 0], [-H * 0.5, H * 0.76, H * 0.72, H * 0.02], [-H * 0.12, H * 1.04, H * 0.98, H * 0.04],
       [H * 0.36, H * 0.96, H * 0.88, 0], [H * 0.66, H * 0.7, H * 0.68, -H * 0.1], [H * 0.84, H * 0.49, H * 0.44, -H * 0.2],
       [H * 0.84 + (M - H * 0.84) * 0.55, H * 0.4, H * 0.33, -H * 0.24], [M * 0.97, H * 0.32, H * 0.25, -H * 0.24]], 12,
     faceCoat({ base: b.mask ? b.dark : b.main, light: b.light, H, cheek: b.mask ? 0.3 : b.blaze ? 0.68 : 0.78, blaze: +!!b.blaze, tipZ: M / H }, this.dirtU)).userData.part = 'head';

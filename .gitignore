@@ -4,3 +4,4 @@ android/build/
 android/app/build/
 android/app/src/main/assets/
 game/dist/
+modelli/*.glb

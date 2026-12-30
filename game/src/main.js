@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import './style.css';
 import { Care, NEEDS, SKILLS, STAGES, MENUS, BREED_LEVEL, levelOf, isNight } from './logic.js';
 import { Dog, BREEDS } from './dog.js';
-import { makeRoom, makeKennel, PEN, AREA, SPOTS } from './room.js';
+import { makeRoom, makeKennel, PEN, AREA, SPOTS, DOOR, EYE } from './room.js';
 import { Brain } from './brain.js';
 import { COLLARS, NECK, HEAD } from './wardrobe.js';
 import { ICON } from './icons.js';
@@ -30,11 +30,11 @@ function resize() {
 addEventListener('resize', resize); resize();
 
 /** `wide`: gradi orizzontali da tenere sempre in vista, anche a schermo verticale. */
-function aim(eye, at, wide, dt, k = 3.2) {
+function aim(eye, at, wide, dt, k = 3.2, max = 72) {
   const u = dt ? 1 - Math.exp(-k * dt) : 1;
   eyeAt.lerp(eye, u); lookAt.lerp(at, u); fov += (wide - fov) * u;
   const v = 2 * Math.atan(Math.tan(fov * Math.PI / 360) / camera.aspect) * 180 / Math.PI;
-  camera.fov = Math.max(38, Math.min(72, v)); camera.position.copy(eyeAt); camera.lookAt(lookAt); camera.updateProjectionMatrix();
+  camera.fov = Math.max(38, Math.min(max, v)); camera.position.copy(eyeAt); camera.lookAt(lookAt); camera.updateProjectionMatrix();
 }
 
 // ——— effetti e messaggi ———
@@ -101,7 +101,7 @@ const VOICE = { corgi: 1.08, beagle: 1, golden: 0.86, husky: 0.92, bassotto: 1.1
 
 function openHome(care, first) {
   const room = makeRoom(), dog = new Dog(care.breed, care.stage); let level = care.level; dog.wear(care.outfit);
-  room.scene.add(dog.root); dog.root.position.set(0.1, 0, 0.2); dog.root.rotation.y = 0.2;
+  room.scene.add(dog.root); dog.root.position.set(-0.2, 0, 0.4); dog.root.rotation.y = 0.2;
   const ray = new THREE.Raycaster(), floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   let tool = null, open = null, love = 0, close = false, pan = 0, panTo = 0, press = null, stroke = 0, back = 0, fun = 0, heartIn = 0, task = null, saveIn = 5, growing = false, uiIn = 0, lastBrush = 0;
   const pitch = () => [1.8, 1.25, 0.88][care.stage] * VOICE[care.breed];
@@ -114,7 +114,7 @@ function openHome(care, first) {
     $('name').textContent = care.name; $('age').textContent = care.info.name;
     $('level').textContent = care.level; $('level').style.setProperty('--v', care.levelProgress * 100);
     if (care.level > level) { level = care.level; levelUp(); }
-    const dressing = tool === 'vesti'; $('wardrobe').hidden = !dressing; $('tools').hidden = dressing || growing; $('home').classList.toggle('dress', dressing);
+    const dressing = tool === 'vesti'; $('wardrobe').hidden = !dressing; $('tools').hidden = dressing || growing || brain.outside; $('home').classList.toggle('dress', dressing);
     $('closet').hidden = close || !!open || !!brain.pour || brain.outside || growing;
     $('grow').firstElementChild.style.width = `${care.progress * 100}%`;
     const n = $('needs');
@@ -124,7 +124,7 @@ function openHome(care, first) {
     for (const e of $('tools').children) { const on = e.dataset.t === lit; e.classList.toggle('on', on); e.setAttribute('aria-pressed', on); }
     drawTricks();
     $('back').hidden = !(close || brain.pour) || growing; $('back').textContent = brain.pour ? 'Basta così' : dressing ? 'Fatto' : 'Allontanati'; $('menu').hidden = close || !!brain.pour;
-    const out = brain.needy && !brain.busy && !growing && !dressing; $('out').hidden = !out; $('home').classList.toggle('out', out); $('needs').hidden = growing; $('home').classList.toggle('trick', tool === 'comandi' && !open); $('tricks').hidden = tool !== 'comandi' || !!open; drawPick();
+    const out = (brain.yard && !brain.recall) || ((brain.needy || brain.wish) && !brain.busy && !growing && !dressing); $('out').textContent = brain.outside ? 'Rientriamo' : brain.needy ? 'Aprigli la porta' : 'Usciamo in giardino'; $('out').hidden = !out; $('home').classList.toggle('out', out); $('needs').hidden = growing; $('home').classList.toggle('trick', tool === 'comandi' && !open); $('tricks').hidden = tool !== 'comandi' || !!open; drawPick();
     canvas.classList.toggle('near', close);
     if (!close) $('hand').hidden = true;
   }
@@ -268,14 +268,15 @@ function openHome(care, first) {
 
   const floorAt = (e) => { cast(e); return ray.ray.intersectPlane(floor, new THREE.Vector3()); };
   const onPuddle = (e) => { if (!room.puddle.visible || !care.puddle || brain.busy) return false; const q = floorAt(e); return !!q && Math.hypot(q.x - room.puddle.position.x, q.z - room.puddle.position.z) < 0.3; };
-  const onDoor = (e) => { cast(e); const q = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 0, 1), 2.6), new THREE.Vector3()); return !!q && q.x > 0.1 && q.x < 1.34 && q.y > 0 && q.y < 2.1; };
+  const onDoor = (e) => { cast(e); const q = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(-1, 0, 0), DOOR.x), new THREE.Vector3()); return !!q && q.z > DOOR.z0 && q.z < DOOR.z1 && q.y > 0 && q.y < DOOR.h; };
   function scrub(d, e) {
     const s = room.puddle.scale.x - d * 0.0011; room.puddle.scale.setScalar(Math.max(0.01, s));
     if (now - lastBrush > 0.16) { lastBrush = now; play('brush'); }
     if (s < 0.2) { room.puddle.visible = false; care.puddle = null; care.earn(5); say('Pavimento pulito!'); play('heart'); save(); }
   }
   function sendOut() {
-    unlock(); if (!free()) return; tool = open = null; endTask(); brain.wake(); close = brain.close = false; brain.start('out', brain.goOut(), true); ui();
+    unlock(); if (brain.outside) { if (brain.yard) { play('tap'); brain.recall = true; ui(); } return; }
+    if (!free()) return; tool = open = null; endTask(); brain.wake(); close = brain.close = false; brain.start('out', brain.goOut(), true); ui();
   }
 
   function petting(e, part, d) {
@@ -308,7 +309,7 @@ function openHome(care, first) {
       if (brain.pour || (press && press.lx === undefined)) { if (press) { brain.shake(e.clientY - press.ly); press.ly = e.clientY; } return; }
       moveHand(e); if (!press) return;
       const dx = e.clientX - press.lx, dy = e.clientY - press.ly, d = Math.hypot(dx, dy); press.lx = e.clientX; press.ly = e.clientY; press.moved += d;
-      if (growing) return;
+      if (growing || brain.outside) return;
       if (press.scrub) { if (room.puddle.visible && onPuddle(e)) scrub(d, e); return; }
       if (close) { const part = hitDog(e); if (part) petting(e, part, Math.min(d, 60)); }
       else panTo = Math.max(-0.75, Math.min(0.75, panTo + dx / innerWidth * 1.6));
@@ -317,6 +318,7 @@ function openHome(care, first) {
       const p = press; press = null; if (p && p.lx === undefined) return; setHand(); if (p && p.scrub) { $('hand').hidden = true; if (p.moved < 14) say('Strofina avanti e indietro per pulire.'); return; } if (e.pointerType === 'touch') $('hand').hidden = true;
       if (open && p && p.moved <= 14) { open = null; ui(); return; }
       if (!p || p.moved > 14 || growing || e.type === 'pointercancel') return;
+      if (brain.outside) { if (p.part) { hearts(2); io.sound('bark'); care.give('coccole', 2); } return; }
       if (close) { if (p.part === 'head') { dog.blink = 0; dog.tilt = (Math.random() - 0.5) * 0.7; } return; }
       if (tool === 'palla') {
         if (brain.busy) return; cast(e); const q = ray.ray.intersectPlane(floor, new THREE.Vector3());
@@ -333,10 +335,11 @@ function openHome(care, first) {
       const paused = !$('modal').hidden && !growing;
       if (!paused) { care.tick(dt, brain.asleep); brain.update(dt); }
       if ((fun -= dt) < 0 && close && (brain.name === 'near' || brain.name === 'belly')) { dog.shut = 0; dog.joy += (0.7 - dog.joy) * Math.min(1, dt * 2); }
-      const h = new Date(); room.light(h.getHours() + h.getMinutes() / 60, brain.asleep, dt);
-      const p = dog.root.position, s = dog.size, base = new THREE.Vector3(0, 1.42, 3.35);
-      if (brain.name === 'pappa') { if (brain.pour) aim(new THREE.Vector3(-0.72, 1.0, 2.25), new THREE.Vector3(-1.13, 0.42, 0.38), 25, dt); else aim(new THREE.Vector3(-0.35, 0.95, 2.35), new THREE.Vector3(-1.0, 0.2, 0.42), 33, dt); }
-      else if (brain.outside) aim(new THREE.Vector3(0.45, 1.3, 1.5), new THREE.Vector3(0.76, 0.55, -3.2), 24, dt, 2.2);
+      const h = new Date(); room.light(h.getHours() + h.getMinutes() / 60, brain.asleep, dt, brain.outside);
+      const p = dog.root.position, s = dog.size, base = new THREE.Vector3(...EYE.home), [fx, fz] = SPOTS.bowl;
+      if (brain.name === 'pappa') { if (brain.pour) aim(new THREE.Vector3(fx + 0.32, 1.05, fz + 1.55), new THREE.Vector3(fx - 0.1, 0.4, fz), 30, dt); else aim(new THREE.Vector3(fx + 0.32, 1.0, fz + 1.6), new THREE.Vector3(fx - 0.26, 0.2, fz + 0.1), 40, dt); }
+      else if (brain.outside && (brain.recall || p.x < DOOR.x + 0.4)) aim(new THREE.Vector3(0.3, 1.45, SPOTS.door[1] + 0.3), new THREE.Vector3(DOOR.x + 0.4, 0.55, SPOTS.door[1]), 40, dt, 3);
+      else if (brain.outside) aim(new THREE.Vector3(...EYE.yard), new THREE.Vector3(Math.max(p.x, DOOR.x + 1.4), 0.4, SPOTS.door[1] + (p.z - SPOTS.door[1]) * 0.95), 42, dt, 2.2);
       else if (close) {
         const dir = base.clone().sub(p).setY(0).normalize(), far = 0.62 + s * 0.95 + (dog.pose === 'belly' ? 0.95 * s : tool === 'comandi' ? 0.75 * s : tool === 'vesti' ? 0.5 * s : growing ? 0.35 * s : 0);
         const low = growing ? 0.24 : tool === 'comandi' || tool === 'vesti' ? 0.2 : 0.37;
@@ -344,26 +347,26 @@ function openHome(care, first) {
         aim(new THREE.Vector3(p.x + dir.x * far, 0.16 + s * 0.68, p.z + dir.z * far), new THREE.Vector3(c.x, s * low, c.z), 27, dt);
       } else {
         pan += (panTo - pan) * Math.min(1, dt * 8);
-        const follow = Math.atan2(p.x, 3.35 - p.z) * 0.45, a = follow - pan;
-        aim(base, new THREE.Vector3(Math.sin(a) * 3.4, 0.5, 3.35 - Math.cos(a) * 3.4), 41, dt);
+        const follow = 0.085 + Math.atan2(p.x - base.x, base.z - p.z) * 0.16, a = follow - pan;
+        aim(base, new THREE.Vector3(base.x + Math.sin(a) * 3.7, 0.42, base.z - Math.cos(a) * 3.7), 44, dt, 3.2, 80);
         if (!press) panTo *= Math.exp(-dt * 0.25);
       }
       dog.dirtU.value = Math.max(0, (68 - care.needs.pulito) / 68);
-      const bub = $('bubble'), thirsty = brain.needy && !brain.busy && !growing; bub.hidden = !thirsty;
+      const bub = $('bubble'), thirsty = (brain.needy || brain.wish) && !brain.busy && !growing; if (thirsty && bub.dataset.k !== String(brain.needy)) { bub.dataset.k = brain.needy; bub.innerHTML = brain.needy ? ICON.goccia : ICON.albero; } bub.hidden = !thirsty;
       if (thirsty) { const [x, y] = onScreen(dog.headAt()); bub.style.transform = `translate(${Math.max(0, Math.min(innerWidth - 80, x))}px,${Math.max(230, y)}px)`; }
       renderer.render(room.scene, camera);
       if ((uiIn -= dt) < 0) { uiIn = 0.3; ui(); }
       if ((saveIn -= dt) < 0) { saveIn = 5; save(); }
       if (care.readyToGrow && !growing && !brain.busy && !task && !brain.asleep && !paused && !press) growUp();
     },
-    save, back() { if (!$('modal').hidden) { if (!growing) closeModal(); return true; } if (close || tool || open || brain.pour) { $('back').onclick(); return true; } return false; },
+    save, back() { if (!$('modal').hidden) { if (!growing) closeModal(); return true; } if (brain.yard) { sendOut(); return true; } if (close || tool || open || brain.pour) { $('back').onclick(); return true; } return false; },
   };
   if (!first) care.away(Date.now());
   if (!first && io.night()) { brain.name = 'sleep'; brain.script = brain.sleep(true); }
   sound.on = !care.mute; $('needs').dataset.stage = ''; buildTools(); ui(); save(); $('kennel').hidden = true; $('home').hidden = false; $('bravo').hidden = true; $('tools').hidden = false;
-  if (care.puddle) { const [x, z] = care.puddle; room.puddle.position.set(x, brain.ground(x, z) + 0.003, z); room.puddle.visible = true; }
-  $('bubble').innerHTML = ICON.goccia; $('out').onclick = sendOut; $('closet').innerHTML = `<span>${ICON.vesti}</span>Accessori`; $('closet').onclick = openCloset;
-  aim(new THREE.Vector3(0, 1.42, 3.35), new THREE.Vector3(0, 0.5, 0), 41, 0);
+  if (care.puddle) { const [x, z] = care.puddle; room.puddle.position.set(x, 0.003, z); room.puddle.visible = true; }
+  $('bubble').dataset.k = ''; $('out').onclick = sendOut; $('closet').innerHTML = `<span>${ICON.vesti}</span>Accessori`; $('closet').onclick = openCloset;
+  aim(new THREE.Vector3(...EYE.home), new THREE.Vector3(0, 0.42, 0), 44, 0, 0, 80);
   setTimeout(() => say(first ? `Benvenuto a casa, ${care.name}! Tocca il cane per avvicinarti.` : io.night() ? `${care.name} sta dormendo. Se vuoi, toccalo per svegliarlo.` : `${care.name} ti stava aspettando!`), 500);
   if (window.__test) Object.assign(window.__test, { care, brain, dog, use, choose, camera, ui, get tool() { return tool; } });
 }

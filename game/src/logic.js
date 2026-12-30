@@ -41,10 +41,10 @@ const clamp = (v) => Math.max(0, Math.min(100, v));
 
 export class Care {
   constructor(data) {
-    Object.assign(this, { breed: 'corgi', name: 'Fido', stage: 0, growth: 0, needs: {}, skills: {}, bladder: 20, toilet: 0, puddle: null, outfit: { collar: 'rosso' }, xp: null, born: 0, last: 0 }, data);
+    Object.assign(this, { breed: 'corgi', name: 'Fido', stage: 0, growth: 0, needs: {}, skills: {}, bladder: 20, toilet: 0, outing: 0, puddle: null, outfit: { collar: 'rosso' }, xp: null, born: 0, last: 0 }, data);
     const old = this.needs; this.needs = {};
     for (const k in NEEDS) this.needs[k] = Number.isFinite(old[k]) ? clamp(old[k]) : 55;
-    for (const k of ['bladder', 'toilet']) this[k] = Number.isFinite(this[k]) ? clamp(this[k]) : 0;
+    for (const k of ['bladder', 'toilet', 'outing']) this[k] = Number.isFinite(this[k]) ? clamp(this[k]) : 0;
     for (const k in SKILLS) this.skills[k] = Number.isFinite(this.skills[k]) ? clamp(this.skills[k]) : 0;
     this.stage = Math.max(0, Math.min(STAGES.length - 1, this.stage | 0));
     // Chi giocava prima dei livelli parte da quello che ha già fatto
@@ -72,6 +72,7 @@ export class Care {
   tick(dt, asleep = false) {
     if (asleep) return;
     this.bladder = clamp(this.bladder + dt * 100 / 420);
+    this.outing = clamp(this.outing + dt * 100 / 480);
     for (const k in NEEDS) this.needs[k] = clamp(this.needs[k] - OPEN * dt * this.info.rate[k]);
   }
 
@@ -109,6 +110,8 @@ export class Care {
   }
 
   // ——— pipì ———
+  /** Ogni otto minuti circa gli viene voglia di giardino, anche se non gli scappa. */
+  get wantsOut() { return this.outing >= 100; }
   get needsOut() { return this.bladder >= 65; }
   /** Quanti secondi resiste da quando gli scappa: più ha imparato, più aspetta. */
   get patience() { return this.toilet >= 100 ? Infinity : 45 + this.toilet * 1.5; }

@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "blender": "node tools/blender.cjs",
     "build": "rm -rf dist && mkdir dist && cp public/* dist/ && esbuild src/main.js --bundle --minify --target=chrome70 --loader:.woff2=dataurl --define:VERSION=\"${GITHUB_RUN_NUMBER:-0}\" --outfile=dist/game.js",
     "test": "node --test test/*.test.js"
   },

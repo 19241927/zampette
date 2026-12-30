@@ -16,3 +16,8 @@ A ogni modifica su `main` GitHub esegue i test, crea l'APK e lo pubblica nelle r
 Prova sul computer: `cd game && npm ci && npm run build`, poi apri `game/dist/index.html`.
 
 `android/hobby.keystore` è una chiave da hobby, pubblica: per il Play Store ne serve una privata.
+
+## Modelli per Blender
+
+`modelli/zampette-cani-blender.zip` contiene cucciolo e adulto di ogni razza in formato `.glb` (File → Import → glTF 2.0), con colori e scheletro.
+Si rigenerano con `npm run blender` in `game/` (serve Playwright). Il gioco per ora costruisce i cani da `src/dog.js` e non legge questi file.

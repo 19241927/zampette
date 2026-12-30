@@ -105,3 +105,9 @@ test('il livello sale con la cura e resta cambiando cane', () => {
   assert.equal(Care.adopt('golden', 'B', 0, c.xp).level, 2);
   assert.equal(new Care({ stage: 1, growth: 200 }).xp, 950); // salvataggio di prima dei livelli
 });
+
+test('ogni tanto vuole uscire anche senza pipì', () => {
+  const c = Care.adopt('husky', 'A', 0);
+  assert.equal(c.wantsOut, false); for (let i = 0; i < 500; i++) c.tick(1);
+  assert.equal(c.wantsOut, true); c.outing = 0; assert.equal(c.wantsOut, false);
+});

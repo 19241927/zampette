@@ -8,6 +8,7 @@ export const ICON = {
   palla: s('<circle cx="16" cy="16" r="11.500" fill="currentColor"/><path d="M7 9c6 3 6 11 0 14M25 9c-6 3-6 11 0 14" stroke="#fffaf0"/>'),
   pulito: s('<path d="M13 4l2.500 7.500L23 14l-7.500 2.500L13 24l-2.500-7.500L3 14l7.500-2.500z" fill="currentColor"/><path d="M24 20v7M20.500 23.500h7M25 4v5M22.500 6.500h5"/>'),
   goccia: s('<path d="M16 4c5 7 8 11 8 15a8 8 0 0 1-16 0c0-4 3-8 8-15z" fill="#f4c91f" stroke="none"/>'),
+  albero: s('<path d="M16 18v10" stroke="#8a5c36" stroke-width="4"/><circle cx="16" cy="12" r="9" fill="#5c9f5e" stroke="none"/>'),
   boh: s('<path d="M11 12a5 5 0 1 1 7 4.500c-1.500.700-2 1.500-2 3.500M16 25v.100" stroke-width="3.400"/>'),
   vesti: s('<path d="M16 11c0-3 4-2.500 4-5.500a3.500 3.500 0 0 0-7 0M16 11L4 21c-1.500 1.500-.500 4 1.500 4h21c2 0 3-2.500 1.500-4z"/>'),
   lucchetto: s('<rect x="7" y="14" width="18" height="13" rx="3" fill="currentColor"/><path d="M11 14v-4a5 5 0 0 1 10 0v4"/>'),

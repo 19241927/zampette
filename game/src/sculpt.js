@@ -100,7 +100,7 @@ export const bodyCoat = (u, dirt) => coat(u, `
   float fore = smoothstep(0.08, 0.3, l);
   float leg = socks > 0.5 ? smoothstep(mix(sock0, -0.5 * R, fore), mix(sock1, -1.0 * R, fore), p.y) : smoothstep(-(up + lo * 0.45), -(up + lo * 0.95), p.y);
   // La pancia chiara non scende lungo le zampe
-  pale *= 1.0 - smoothstep(0.93, 1.16, -h) * smoothstep(0.2, 0.36, u);
+  pale *= 1.0 - smoothstep(0.74, 0.95, -h) * smoothstep(0.2, 0.36, u);
   pale = max(pale * step(-0.5 * L, p.z), leg);
   pale = max(pale, tip * smoothstep(tailN - 1.5, tailN - 1.25, t));
   return mud(mix(c, light, pale), p / R);`, dirt);
@@ -108,8 +108,8 @@ export const bodyCoat = (u, dirt) => coat(u, `
 export const faceCoat = (u, dirt) => coat(u, `
   vec3 q = p / H; float u = abs(q.x);
   float pale = edge(q.z - q.y * 0.9 - u * 0.3 - cheek, 0.04);
-  float w = (0.05 + 0.2 * smoothstep(-0.1, 0.85, q.z)) * smoothstep(-0.45, 0.0, q.z);
-  if (blaze > 0.5 && q.y > -0.2 && q.z > -0.45) pale = max(pale, edge(w - u, 0.018) * smoothstep(-0.45, -0.3, q.z));
+  float w = (0.05 + 0.2 * smoothstep(-0.1, 0.85, q.z)) * smoothstep(-0.3, 0.1, q.z);
+  if (blaze > 0.5 && q.y > -0.2 && q.z > -0.3) pale = max(pale, edge(w - u, 0.018) * smoothstep(-0.3, -0.2, q.z));
   vec3 c = mud(mix(base, light, pale), q * 1.1 + 2.0);
   // Bocca: una linea scende dal naso e si apre in un sorriso
   if (q.z > tipZ - 0.35) {
