@@ -1,35 +1,42 @@
-// Le regole della gara di ballo, senza grafica: quattro giri, prima lui e poi noi.
-export const BEAT = 60 / 100, INTRO = 4, ROUNDS = 4;
+// Le regole della battaglia di ballo, senza grafica. Lui fa quattro mosse, noi rispondiamo a tempo: chi balla bene toglie energia all'altro.
+export const BEAT = 60 / 100, INTRO = 4, ROUNDS = 6;
 export const MOVES = { su: 'In piedi', giro: 'Giro', salto: 'Salto', giu: 'Inchino' };
-export const RIVALS = ['DJ Polpetta', 'Mambo', 'Lady Croccantina', 'Il Professore', 'Sir Abbaialot', 'Zampa Elettrica', 'Nonna Pina', 'Tango', 'Capitan Bava', 'Il Conte Crocchetta'];
+export const RIVALS = ['DJ Polpetta', 'Mambo', 'Lady Croccantina', 'Il Professore', 'Sir Abbaialot', 'Zampa Elettrica', 'Nonna Pina', 'Tango', 'Capitan Bava', 'Conte Crocchetta'];
 
 export class Battle {
-  constructor(wins = 0, rnd = Math.random) {
-    const keys = Object.keys(MOVES); this.wins = wins; this.mine = 0; this.done = {}; this.best = 0;
-    // Le prime volte ogni giro ha solo due mosse diverse
-    this.rounds = Array.from({ length: ROUNDS }, (_, r) => {
-      const pool = wins < 1 && r < 3 ? [keys[rnd() * 4 | 0]] : [...keys]; while (pool.length < 2) { const k = keys[rnd() * 4 | 0]; if (!pool.includes(k)) pool.push(k); }
-      const out = []; while (out.length < 4) { const k = pool[rnd() * pool.length | 0]; if (out.length < 2 || out[out.length - 1] !== k || out[out.length - 2] !== k) out.push(k); }
-      return out;
-    });
+  constructor(wins = 0, rnd = Math.random) { Object.assign(this, { wins, rnd, mine: 100, his: 100, rounds: [], done: {}, over: false, supers: 0, segs: [{ turn: 'via', r: 0, from: 0, len: INTRO }] }); this.open(0); }
+  get end() { const s = this.segs[this.segs.length - 1]; return s.from + s.len; }
+  /** Quanto fanno male le nostre mosse e i nostri errori: a ogni vittoria i rivali sono più tosti. */
+  hurt(how) { return { perfetto: 6, bene: 4, super: 14 }[how] / (1 + 0.06 * Math.min(8, this.wins)); }
+  get miss() { return 5 + Math.min(5, this.wins * 0.6); }
+  open(r) {
+    const keys = Object.keys(MOVES), rnd = this.rnd, pool = this.wins < 1 && r < 3 ? [keys[rnd() * 4 | 0]] : [...keys]; while (pool.length < 2) { const k = keys[rnd() * 4 | 0]; if (!pool.includes(k)) pool.push(k); }
+    const out = []; while (out.length < 4) { const k = pool[rnd() * pool.length | 0]; if (out.length < 2 || out[out.length - 1] !== k || out[out.length - 2] !== k) out.push(k); }
+    this.rounds[r] = out; this.segs.push({ turn: 'lui', r, from: this.end, len: 4 }); this.segs.push({ turn: 'noi', r, from: this.end, len: 4 });
   }
-  /** Dall'ultimo giro in poi le mosse vanno tenute a mente, ma solo se hai già vinto due volte. */
-  hidden(r) { return this.wins >= 2 && r === ROUNDS - 1; }
-  /** Dove siamo: `turn` lui, noi, via o fine; `i` la battuta del turno. */
+  /** Dopo due vittorie, un giro ogni tre va tenuto a mente. */
+  hidden(r) { return this.wins >= 2 && r % 3 === 2; }
   at(t) {
-    const b = t / BEAT - INTRO; if (b < 0) return { turn: 'via', r: 0, i: Math.floor(b + INTRO) }; const r = Math.floor(b / 8); if (r >= ROUNDS) return { turn: 'fine', r: ROUNDS - 1, i: 4 };
-    const q = b - r * 8; return { turn: q < 4 ? 'lui' : 'noi', r, i: Math.floor(q % 4) };
+    const b = t / BEAT; for (const s of this.segs) if (b < s.from + s.len) return { turn: s.turn, r: s.r, i: Math.max(0, Math.floor(b - s.from)), u: (b - s.from) / s.len };
+    return { turn: 'fine', r: this.rounds.length - 1, i: 4, u: 1 };
   }
-  /** Una mossa al momento `t`: perfetto, bene, sbagliato, oppure null se non è il nostro turno. */
+  stop(from) { this.over = true; this.segs = this.segs.filter((s) => s.from < from); const s = this.segs[this.segs.length - 1]; s.len = Math.min(s.len, from - s.from); }
+  hit(n) { this.his = Math.max(0, this.his - n); }
+  /** Una mossa al momento `t`, oppure null se non è il nostro turno. */
   tap(move, t) {
-    const b = t / BEAT - INTRO, r = Math.floor(b / 8); if (b < 0 || r >= ROUNDS) return null;
-    const q = b - r * 8 - 4, i = Math.max(0, Math.min(3, Math.round(q))), id = `${r}.${i}`; if (q < -0.5 || this.done[id]) return null;
-    const err = Math.abs(q - i) * BEAT, how = move !== this.rounds[r][i] ? 'sbagliato' : err < 0.16 ? 'perfetto' : 'bene';
-    this.done[id] = how; this.mine += { perfetto: 100, bene: 60, sbagliato: 0 }[how] * (r === ROUNDS - 1 ? 2 : 1); return { how, r, i };
+    if (this.over) return null; const b = t / BEAT, s = this.segs.find((q) => q.turn === 'noi' && b >= q.from - 0.5 && b < q.from + q.len); if (!s) return null;
+    const q = b - s.from, i = Math.max(0, Math.min(3, Math.round(q))), id = `${s.r}.${i}`; if (this.done[id]) return null;
+    const how = move !== this.rounds[s.r][i] ? 'sbagliato' : Math.abs(q - i) * BEAT < 0.16 ? 'perfetto' : 'bene'; this.done[id] = how;
+    if (how === 'sbagliato') this.mine = Math.max(0, this.mine - this.miss); else this.hit(this.hurt(how)); if (!this.mine || !this.his) this.stop(b);
+    return { how, r: s.r, i };
   }
-  static get max() { return 400 * (ROUNDS + 1); }
-  /** Quanto fa l'altro cane: bravo di più a ogni tua vittoria, imbattibile mai. */
-  get goal() { return Math.round(Battle.max * Math.min(0.72, 0.35 + 0.05 * this.wins) / 20) * 20; }
-  rival(t) { const b = t / BEAT - INTRO; let n = 0; for (let r = 0; r < ROUNDS; r++) n += Math.max(0, Math.min(4, Math.floor(b - r * 8) + 1)) * (r === ROUNDS - 1 ? 2 : 1); return b < 0 ? 0 : Math.round(this.goal * n / (4 * (ROUNDS + 1))); }
-  get won() { return this.mine >= this.goal; }
+  /** Fa andare avanti la battaglia: restituisce le mosse saltate e le super mosse appena guadagnate. */
+  step(t) {
+    const b = t / BEAT, out = []; if (this.over) return out; const s = this.segs[this.segs.length - 1]; if (s.turn !== 'noi') return out;
+    for (let i = 0; i < 4; i++) { const id = `${s.r}.${i}`; if (!this.done[id] && b > s.from + i + 0.5) { this.done[id] = 'perso'; this.mine = Math.max(0, this.mine - this.miss); out.push({ how: 'perso', r: s.r, i }); if (!this.mine) { this.stop(b); return out; } } }
+    if (b < s.from + 3.75) return out; const got = [0, 1, 2, 3].map((i) => this.done[`${s.r}.${i}`]);
+    if (got.every((g) => g === 'perfetto' || g === 'bene') && got.filter((g) => g === 'perfetto').length >= 3) { this.supers++; this.hit(this.hurt('super')); this.segs.push({ turn: 'super', r: s.r, from: this.end, len: 4 }); out.push({ how: 'super', r: s.r }); }
+    if (!this.his || s.r + 1 >= ROUNDS) this.over = true; else this.open(s.r + 1); return out;
+  }
+  get won() { return this.mine >= this.his; }
 }

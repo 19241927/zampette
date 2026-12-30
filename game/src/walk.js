@@ -5,49 +5,68 @@ import { TRAITS } from './logic.js';
 import { COLLARS } from './wardrobe.js';
 import { box, cyl, ball, mesh, group, mat } from './shapes.js';
 import { makeStreet } from './street.js';
+import { perform, strike, relax } from './moves.js';
+import { makeOwner } from './people.js';
 import { makeFind } from './finds.js';
 import { pickFind } from './treasures.js';
 import { Battle, BEAT, RIVALS } from './battle.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a), any = (l) => l[Math.random() * l.length | 0], V = (x, y, z) => new THREE.Vector3(x, y, z);
-const AHEAD = Math.PI, BACK = 0, SEG = 16;
+const AHEAD = Math.PI, BACK = 0, SEG = 14;
+const STAR = (() => { const s = new THREE.Shape(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 0.022 : 0.052, a = i * Math.PI / 5 + Math.PI / 2; s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } return new THREE.ShapeGeometry(s); })();
 
 /** Un ballerino: resta sul posto, segue il tempo e ogni tanto fa una mossa. */
 export function groove(D, t, dt) {
-  const d = D.dog, b = t / BEAT, u = D.move ? (t - D.at) / BEAT : 9; let y = Math.abs(Math.sin(b * Math.PI)) * 0.035, rot = D.face + Math.sin(b * Math.PI) * 0.18, pose = 'stand', tilt = Math.sin(b * Math.PI) * 0.16, x = 0;
-  if (u < 0.95) {
+  const d = D.dog, b = t / BEAT, u = D.move ? (t - D.at) / BEAT : 9; let y = Math.abs(Math.sin(b * Math.PI)) * 0.035, rot = D.face + Math.sin(b * Math.PI) * 0.18, pose = 'stand', tilt = Math.sin(b * Math.PI) * 0.16, x = 0, flip = 0;
+  if (u < (D.move === 'super' ? 4 : 0.95)) {
     if (D.move === 'su') { pose = 'su'; rot = D.face + Math.sin(u * 12) * 0.3; }
     else if (D.move === 'giro') { const e = u < 0.8 ? u / 0.8 : 1; rot = D.face + e * e * (3 - 2 * e) * Math.PI * 2; }
-    else if (D.move === 'salto') y = Math.sin(Math.min(1, u / 0.75) * Math.PI) * 0.42;
-    else if (D.move === 'giu') { pose = 'bow'; rot = D.face + Math.sin(u * 13) * 0.25; }
+    else if (D.move === 'salto') { const e = Math.min(1, u / 0.78); y = Math.sin(e * Math.PI) * 0.45; flip = e * e * (3 - 2 * e); rot = D.face + 0.7 * Math.sin(e * Math.PI) * Math.sign(D.x || 1) * -1; }
+    else if (D.move === 'super' && D.trick) { // si carica, fa la sua mossa speciale e chiude con il botto
+      const k = u / 4; if (k < 0.12) { pose = 'bow'; x = Math.sin(t * 60) * 0.012; rot = D.face; } else if (k < 0.75) { const p = perform(D.trick, (k - 0.12) / 0.63, 4); d.root.position.set(D.x + (p.x || 0), 0, D.z); strike(d, p, D.face, dt); d.pant = 1; d.update(dt); return; } else { pose = k < 0.85 ? 'bow' : 'su'; rot = D.face; }
+    } else if (D.move === 'super') { // chi non ha ancora una mossa speciale vola girando
+      const k = u / 4; if (k < 0.24) { pose = 'bow'; x = Math.sin(t * 60) * 0.012; rot = D.face; } else if (k < 0.75) { const e = (k - 0.24) / 0.51; pose = 'su'; y = Math.sin(e * Math.PI) * 0.75; rot = D.face + e * Math.PI * 8; } else { pose = k < 0.85 ? 'bow' : 'su'; rot = D.face; }
+    } else if (D.move === 'giu') { pose = 'bow'; rot = D.face + Math.sin(u * 13) * 0.25; }
     else { pose = 'sit'; tilt = 0.6; x = Math.sin(u * 30) * 0.02; }
   }
-  d.pose = pose; d.tilt = tilt; d.joy = 1; d.pant = 1; d.look = null; d.root.position.set(D.x + x, y, D.z); d.root.rotation.y = rot; d.update(dt);
+  relax(d); if (D.ouch) { pose = 'sit'; tilt = Math.sin(D.ouch * 40) * 0.45; x += Math.sign(D.x) * Math.min(0.14, D.ouch * 0.35); }
+  d.flip = flip; d.pose = pose; d.tilt = tilt; d.joy = 1; d.pant = 1; d.look = null; d.root.position.set(D.x + x, y, D.z); d.root.rotation.y = rot; d.update(dt);
+}
+
+/** Una corda fatta di segmenti, con la pancia se è più lunga del necessario. */
+function rope(scene, color) {
+  const parts = Array.from({ length: SEG }, () => { const m = mesh(scene, new THREE.CylinderGeometry(0.011, 0.011, 1, 6), mat(color)); m.receiveShadow = false; m.frustumCulled = false; return m; });
+  return {
+    set(a, b, long, shake, on) {
+      const sag = Math.sqrt(Math.max(0, long * long - a.distanceToSquared(b))) * 0.38; let p = a;
+      for (let i = 0; i < SEG; i++) { const u = (i + 1) / SEG, q = a.clone().lerp(b, u); q.y = Math.max(0.02, q.y - Math.sin(u * Math.PI) * sag); if (shake) q.y += Math.sin(shake + u * 9) * 0.006; const m = parts[i], l = p.distanceTo(q); m.visible = on; m.position.copy(p).lerp(q, 0.5); m.scale.y = l * 1.04; m.quaternion.setFromUnitVectors(V(0, 1, 0), q.clone().sub(p).normalize()); p = q; }
+    },
+    drop() { for (const m of parts) { scene.remove(m); m.geometry.dispose(); } },
+  };
 }
 
 export class Walk {
-  /** `io`: say, hearts(cane), sound(nome), ring(punto, quanto), praise(quanto), meet(nome), found(id), dance(battle), result(battle), changed() */
+  /** `io`: say, hearts(quanti), sound(nome), ring(punto, quanto), versus(nome, razza), meet(nome, razza), found(id), battle(regole, nome), result(regole), changed() */
   constructor(care, io, hour) {
-    const street = makeStreet(); Object.assign(this, { care, io, hour, street, scene: street.scene, me: V(0, 0, 0), v: 0, walking: false, dist: 0, sniffs: 0, found: [], danced: 0, good: null, near: 3, name: 'via', held: null, rival: null, show: null, cheer: 0, run: 0, dt: 0, step: 0, called: 99, chat: 6, tug: 0, answer: null, fed: 0, nextMeet: care.home.walks ? rnd(18, 32) : 26 });
-    const d = this.dog = new Dog(care.breed, care.stage); d.wear(care.outfit); d.dirtU.value = Math.max(0, (68 - care.needs.pulito) / 68); this.scene.add(d.root); d.root.position.set(-0.1, 0, -1.25); d.root.rotation.y = AHEAD; d.joy = 0.8;
+    const street = makeStreet(); Object.assign(this, { care, io, hour, street, scene: street.scene, me: V(0, 0, 0), v: 0, grip: { x: 0, y: 0 }, down: 0, lock: false, far: 0, dist: 0, sniffs: 0, found: [], danced: 0, good: null, near: 3, name: 'via', held: null, rival: null, show: null, cheer: 0, run: 0, dt: 0, step: 0, called: 99, chat: 6, tug: 0, notice: 0, answer: null, fed: 0, nextMeet: care.home.walks ? rnd(20, 34) : 28 });
+    const d = this.dog = new Dog(care.breed, care.stage); d.wear(care.outfit); d.dirtU.value = Math.max(0, (68 - care.needs.pulito) / 68); this.scene.add(d.root); d.root.position.set(-0.1, 0, -1.3); d.root.rotation.y = AHEAD; d.joy = 0.8;
     // La prima volta succede tutto una volta sola, in ordine: così si impara
     this.plan = care.home.walks ? [] : ['guarda', 'tira', 'fermo'];
-    this.rope = Array.from({ length: SEG }, () => { const m = mesh(this.scene, new THREE.CylinderGeometry(0.012, 0.012, 1, 6), mat(COLLARS[care.outfit.collar] || COLLARS.rosso)); m.receiveShadow = false; return m; });
+    this.hand = V(0.2, 0.9, 0.5); this.rope = rope(this.scene, COLLARS[care.outfit.collar] || COLLARS.rosso);
     this.script = this.stroll(); street.update(0, hour); this.lead(); d.update(0.01);
   }
   get pos() { return this.dog.root.position; }
   get skill() { return this.care.leash / 100; }
   get size() { return 0.55 + 0.45 * this.dog.size; }
+  /** Il guinzaglio in mano: su si va avanti, al centro si sta fermi, giù lo richiami. */
+  hold(x, y) { this.grip.x = x; this.grip.y = y; }
+  get onward() { return this.grip.y > 0.15 && !this.lock; }
+  get walking() { return this.onward && this.v > 0.1; }
+  /** C'è spazio per andare avanti, o il cane ti sta davanti fermo? */
+  get room() { return this.me.z - this.pos.z > 0.95; }
 
-  // ——— i tuoi pulsanti ———
-  toggle() {
-    if (this.show || this.rival) return;
-    if (this.name === 'fermo') { this.io.say('Non si muove. Prova a chiamarlo con «Qui!».'); return; }
-    if (this.name === 'porta') return; this.walking = !this.walking; this.good = this.good && this.good.kind === 'calma' ? this.good : null;
-    if (this.walking && (this.name === 'annusa' || this.name === 'qui')) { this.io.ring(null); this.act('via', this.stroll()); }
-  }
   bravo() {
-    const { io, care } = this, g = this.good, name = care.name; if (this.show || this.rival) return;
+    const { io, care } = this, g = this.good, name = care.name; if (this.show || this.lock) return;
     if (g) {
       this.good = null; const [n, text] = { calma: [9, `${name} ha capito: se tira ci si ferma, se si calma si riparte.`], guarda: [6, `Ti ha guardato e tu l'hai premiato. Starà più attento a te.`], qui: [this.called > 12 ? 7 : 2, `Bravo ${name}, è venuto subito da te!`] }[g.kind];
       this.cheer = 1; io.hearts(2); io.sound('yip'); care.give('coccole', 5); this.learn(n, text);
@@ -55,35 +74,33 @@ export class Walk {
     else if (this.name === 'via' && this.walking && this.near <= 0) { this.near = 7; this.cheer = 0.5; io.hearts(1); this.learn(2); }
     else { this.dog.joy = 1; io.sound('tap'); }
   }
-  qui() {
-    const { io } = this; if (this.show || this.rival || this.name === 'qui' || this.name === 'porta') return; io.sound('whistle'); io.ring(null); this.good = null;
-    if (Math.random() < 0.6 + 0.4 * this.skill || this.name === 'fermo' && this.tries++ > 0) { this.act('qui', this.come()); return; }
-    io.huh(); io.say(`${this.care.name} fa finta di non sentire. Riprova.`);
-  }
   learn(n, text) { const was = this.care.leash; this.care.train(n); if (n > 0 && was < 100 && this.care.leash >= 100) this.io.say(`${this.care.name} ha imparato ad andare al guinzaglio!`); else if (text) this.io.say(text); this.io.changed(); }
   /** Apre il momento giusto per dire «Bravo!». */
   open(kind, secs) { this.good = { kind, t: secs, all: secs }; }
-  act(name, script) { this.name = name; this.script = script; Object.assign(this.dog, { pose: 'stand', look: null, tilt: 0, pant: 0 }); if (this.held) { this.scene.remove(this.held); this.held = null; this.dog.jaw = 0; } }
+  act(name, script) { this.name = name; this.script = script; this.io.ring(null); Object.assign(this.dog, { pose: 'stand', look: null, tilt: 0, pant: 0 }); if (this.held) { this.scene.remove(this.held); this.held = null; this.dog.jaw = 0; } }
 
   // ——— ogni fotogramma ———
   update(dt) {
-    const { dog, me } = this; this.dt = dt; this.run = 0; this.called += dt; this.cheer = Math.max(0, this.cheer - dt); if (this.good && (this.good.t -= dt) <= 0) this.good = null;
+    const { dog, me, grip } = this; this.dt = dt; this.run = 0; this.called += dt; this.cheer = Math.max(0, this.cheer - dt); this.notice = Math.max(0, this.notice - dt); if (this.good && (this.good.t -= dt) <= 0) this.good = null;
     if (this.show) this.party(dt);
     else {
-      const free = me.z - this.pos.z > 0.95, want = this.walking && free ? (this.name === 'tira' ? 1.45 : 0.95) : 0; this.v += (want - this.v) * Math.min(1, dt * 5);
-      const m = this.v * dt; me.z -= m; this.dist += m; if (this.walking) this.near -= dt; this.step += m * 5.2; this.fed += m; if (this.fed > 8) { this.fed = 0; this.care.give('gioco', 7); this.io.changed(); }
+      const want = this.lock ? 0 : this.onward ? (this.room ? (0.4 + 0.75 * grip.y) * (this.name === 'tira' ? 1.4 : 1) : 0) : grip.y < -0.15 && me.z < this.far + 1.6 ? 0.55 * grip.y : 0; this.v += (want - this.v) * Math.min(1, dt * 7);
+      const m = this.v * dt; me.z -= m; if (me.z < this.far) { const k = this.far - me.z; this.far = me.z; this.dist += k; this.fed += k; } if (this.walking) this.near -= dt; this.step += m * 5.2; if (this.fed > 8) { this.fed = 0; this.care.give('gioco', 7); this.io.changed(); }
+      // Tirarlo verso di te lo richiama, qualunque cosa stia facendo
+      this.down = grip.y < -0.35 && !this.lock ? this.down + dt : 0; if (this.down > (this.name === 'fermo' ? 0.8 : 0.45) && ['annusa', 'fermo', 'tira'].includes(this.name)) { const was = this.name; this.act('qui', this.come(was)); }
       if (this.script.next().done) this.act('via', this.stroll());
       dog.speed += (this.run - dog.speed) * Math.min(1, dt * 9); this.pos.y = this.cheer ? Math.abs(Math.sin(this.cheer * 9.4)) * 0.07 : 0; dog.joy += ((this.cheer ? 1 : 0.65) - dog.joy) * Math.min(1, dt * 2); dog.update(dt);
       if (this.held) { this.held.position.copy(dog.mouth.getWorldPosition(V())); this.held.rotation.set(0, dog.root.rotation.y, 0); }
       if (this.rival) this.other(dt);
       if ((this.chat -= dt) < 0) { this.chat = rnd(10, 22); if (!this.held && dog.pose === 'stand') this.io.sound(any(['yip', 'wuf'])); }
     }
-    this.party01 = (this.party01 || 0) + ((this.show ? 1 : 0) - (this.party01 || 0)) * Math.min(1, dt * 3); this.street.update(me.z, this.hour, this.party01); this.lead(dt);
+    this.disco = (this.disco || 0) + ((this.show ? 1 : 0) - (this.disco || 0)) * Math.min(1, dt * 3); this.street.update(this.far, this.hour, this.disco); this.lead();
   }
-  /** Il guinzaglio: molle quando è vicino, teso quando tira. */
-  lead(dt = 0) {
-    const a = V(0.27, 0.85, this.me.z + 0.7), b = this.dog.neck.getWorldPosition(V()), long = 2.95, sag = this.show ? 0 : Math.sqrt(Math.max(0, long * long - a.distanceToSquared(b))) * 0.38; this.tug = this.name === 'tira' && !this.show ? 1 : 0;
-    let p = a; for (let i = 0; i < SEG; i++) { const u = (i + 1) / SEG, q = a.clone().lerp(b, u); q.y = Math.max(0.02, q.y - Math.sin(u * Math.PI) * sag); if (this.tug) q.y += Math.sin(this.step * 9 + u * 9) * 0.006; const m = this.rope[i], l = p.distanceTo(q); m.visible = !this.show; m.position.copy(p).lerp(q, 0.5); m.scale.y = l * 1.04; m.quaternion.setFromUnitVectors(V(0, 1, 0), q.clone().sub(p).normalize()); p = q; }
+  /** I guinzagli: molli quando il cane è vicino, tesi quando tira. `hand` è la tua mano, sullo schermo. */
+  lead() {
+    this.tug = this.name === 'tira' && !this.show ? 1 : 0; const b = this.dog.neck.getWorldPosition(V());
+    this.rope.set(this.hand, b, 2.75, this.tug ? this.step * 9 : 0, !this.show);
+    const q = this.rival; if (q) q.rope.set(q.owner.hand.getWorldPosition(V()), q.dog.neck.getWorldPosition(V()), 1.75, 0, true);
   }
 
   // ——— mattoncini ———
@@ -94,27 +111,28 @@ export class Walk {
     this.dog.pose = 'stand'; for (let t = 0; t < 8; t += this.dt) { const dx = x - this.pos.x, dz = z - this.pos.z, d = Math.hypot(dx, dz); if (d < near) return; this.face(Math.atan2(dx, dz), 6); const m = Math.min(d, v * this.dt * Math.min(1, 0.3 + d * 2.5)); this.pos.x += dx / d * m; this.pos.z += dz / d * m; this.pace(m); yield; }
   }
   pace(m) { this.dog.gait += m / (this.dog.leg * this.dog.size) * 2.6; this.run = Math.max(this.run, Math.min(1, m / Math.max(this.dt, 0.001) * 0.75)); }
-  /** Cammina davanti a te, a questa distanza. */
+  /** Cammina davanti a te, a questa distanza; se torni indietro ti viene dietro. */
   follow(lead, top = 2.1) {
-    const p = this.pos, tz = this.me.z - lead, gap = p.z - tz, v = Math.max(0, Math.min(top, this.v + gap * 2.2)), m = v * this.dt, tx = -0.12 + Math.sin(this.dist * 0.7) * 0.13, dx = (tx - p.x) * Math.min(1, m * 1.6);
+    const p = this.pos, tz = this.me.z - lead, gap = p.z - tz;
+    if (this.v < -0.05 || gap < -0.45) { const m = Math.min(1.1, Math.max(0, -gap * 2.4)) * this.dt; if (m > 0.0005) { p.z += m; this.pace(m); this.face(this.back()); } return; }
+    const v = Math.max(0, Math.min(top, this.v + gap * 2.2)), m = v * this.dt, tx = -0.08 + this.grip.x * 0.3 + Math.sin(this.dist * 0.7) * 0.1, dx = (tx - p.x) * Math.min(1, m * 1.8);
     if (v > 0.07) { p.z -= m; p.x += dx; this.pace(m); this.face(AHEAD + Math.max(-0.4, Math.min(0.4, -dx / Math.max(m, 0.001)))); }
-    return v;
   }
   eye() { return V(this.me.x, 1.7, this.me.z + 1); }
   back() { return Math.atan2(this.me.x - this.pos.x, this.me.z + 0.6 - this.pos.z); }
 
   // ——— che cosa fa ———
   *stroll() {
-    const from = this.dist, far = this.plan.length ? 3 : rnd(3.5, 6.5), luck = (this.care.trait.habit === 'sniff' ? 0.8 : 0.5); let still = 0, seen = false; const known = new Set(this.street.spots.filter((s) => s.z > this.pos.z - 0.8));
+    const from = this.dist, far = this.plan.length ? 3 : rnd(4, 7.5), luck = this.care.trait.habit === 'sniff' ? 0.7 : 0.42, known = new Set(this.street.spots.filter((s) => s.z > this.pos.z - 1.4)); let still = 0, seen = false;
     while (true) {
-      this.follow(1.3); const { dog } = this;
-      if (!this.walking) {
-        if ((still += this.dt) > 1.3) { if (!seen) { yield* this.turn(this.back()); dog.look = this.eye(); if (still > 1.3 && this.dist > 2 && this.near < 2) { this.near = 6; this.open('guarda', 2.6); } seen = true; } dog.pose = 'sit'; dog.tilt = Math.sin(still * 0.8) * 0.2; }
+      this.follow(1.35); const { dog } = this;
+      if (!this.onward) {
+        if (Math.abs(this.v) < 0.1 && (still += this.dt) > 1.5) { if (!seen) { yield* this.turn(this.back()); if (this.onward) continue; dog.look = this.eye(); if (this.dist > 2 && this.near < 2) { this.near = 6; this.open('guarda', 2.6); } seen = true; } dog.pose = 'sit'; dog.tilt = Math.sin(still * 0.8) * 0.2; }
         yield; continue;
       }
       if (still) { still = 0; seen = false; dog.look = null; dog.pose = 'stand'; dog.tilt = 0; }
       if (this.dist > this.nextMeet) { this.name = 'incontro'; return yield* this.meet(); }
-      for (const s of this.street.spots) if (!s.used && !known.has(s) && s.z > this.pos.z - 1.1 && s.z < this.pos.z) { known.add(s); if (Math.random() < luck || (!this.sniffs && this.dist > 3)) { this.name = 'annusa'; return yield* this.sniff(s); } }
+      for (const s of this.street.spots) if (!s.used && !known.has(s) && s.z > this.pos.z - 2.1 && s.z < this.pos.z - 0.8) { known.add(s); if (Math.random() < luck || (!this.sniffs && this.dist > 3)) { this.name = 'annusa'; return yield* this.sniff(s); } }
       if (this.dist - from > far) {
         const s = this.skill, bag = [['tira', 0.62 * (1 - s) + 0.05], ['fermo', 0.2 * (1 - s * 0.8)], ['guarda', 0.25 + s * 0.5]]; let r = Math.random() * bag.reduce((a, b) => a + b[1], 0), k = this.plan.shift(); if (!k) for (const [q, w] of bag) if ((r -= w) < 0) { k = q; break; } this.name = k || 'guarda';
         return yield* this[{ tira: 'pull', fermo: 'stuck', guarda: 'glance' }[this.name]]();
@@ -128,82 +146,118 @@ export class Walk {
     for (let t = 0; t < 2.6; t += this.dt) { this.follow(1.15); dog.look = this.eye(); dog.root.rotation.y += (AHEAD - 0.75 - dog.root.rotation.y) * Math.min(1, this.dt * 6) * (this.good ? 1 : 0); yield; } dog.look = null; dog.pant = 0;
   }
   *pull() {
-    const { dog, io, care } = this, name = care.name; let pushed = 0, still = 0; const need = rnd(0.9, 1.6) * (1.3 - this.skill * 0.6); io.sound('wuf'); io.say(`${name} tira! Fermati e aspetta che si calmi.`); dog.pant = 1;
+    const { dog, io, care } = this, name = care.name; let pushed = 0, still = 0; const need = rnd(0.9, 1.6) * (1.3 - this.skill * 0.6); io.sound('wuf'); io.say(`${name} tira! Riporta il guinzaglio al centro e aspetta che si calmi.`); dog.pant = 1;
     while (true) {
-      this.follow(1.95, 2.4); if (!this.walking) { dog.gait += this.dt * 7; this.run = 0.5; this.face(AHEAD); if ((still += this.dt) > need) break; } else if ((pushed += this.dt) > 6) { this.learn(-3, 'Tirando è arrivato dove voleva lui. La prossima volta prova a fermarti.'); dog.pant = 0; return; } yield;
+      this.follow(2.05, 2.5); if (!this.onward) { dog.gait += this.dt * 7; this.run = 0.5; this.face(AHEAD); if ((still += this.dt) > need) break; } else if ((pushed += this.dt) > 6) { this.learn(-3, 'Tirando è arrivato dove voleva lui. La prossima volta prova a fermarti.'); dog.pant = 0; return; } yield;
     }
-    this.name = 'calma'; yield* this.turn(this.back()); dog.look = this.eye(); dog.tilt = 0.3; this.open('calma', 3); io.say('Si è girato verso di te. Digli «Bravo!»');
-    while (this.good) yield; dog.tilt = 0; if (this.cheer) { yield* this.go(-0.1, this.me.z - 1.05, 1.1, 0.12); yield* this.turn(this.back()); dog.pose = 'sit'; dog.look = this.eye(); while (!this.walking) yield; } dog.look = null;
+    yield* this.calm('calma', 'Si è girato verso di te. Digli «Bravo!»');
+  }
+  /** Si gira, ti guarda e aspetta un «Bravo!»; poi ti sta vicino finché non riparti. */
+  *calm(kind, text) {
+    const { dog, io } = this; this.name = 'calma'; dog.pant = 0; yield* this.turn(this.back()); dog.look = this.eye(); dog.tilt = 0.3; this.open(kind, 3); if (text) io.say(text);
+    while (this.good) yield; dog.tilt = 0; if (this.cheer) { yield* this.go(-0.1, this.me.z - 1.05, 1.1, 0.12); yield* this.turn(this.back()); } dog.pose = 'sit'; dog.look = this.eye(); while (!this.onward) yield; dog.look = null; dog.pose = 'stand';
   }
   *stuck() {
-    const { dog, io, care } = this; this.tries = 0; this.walking = false; io.say(any([`${care.name} si è impuntato. Chiamalo con «Qui!».`, `${care.name} ha deciso che la passeggiata finisce qui. Chiamalo!`])); dog.pose = any(['lie', 'sit', 'belly']); yield* this.wait(0.5); io.sound('whine');
+    const { dog, io, care } = this; io.say(any([`${care.name} si è impuntato. Tira giù il guinzaglio per richiamarlo.`, `${care.name} ha deciso che la passeggiata finisce qui. Tira giù il guinzaglio!`])); dog.pose = any(['lie', 'sit', 'belly']); yield* this.wait(0.5); io.sound('whine');
     for (let t = 0; t < 14; t += this.dt) { if (dog.pose !== 'belly') dog.look = V(this.pos.x + 2, 0.6, this.pos.z - 2); yield; } dog.look = null; io.say('Va bene, ha cambiato idea da solo.');
   }
-  *come() {
-    const { dog, io } = this; this.walking = false; yield* this.go(-0.05, this.me.z - 0.98, 1.5, 0.08); yield* this.turn(this.back()); dog.pose = 'sit'; dog.look = this.eye(); dog.pant = 1; this.open('qui', 2.8); while (this.good) yield; this.called = 0; dog.pant = 0; while (!this.walking) { dog.tilt = Math.sin(this.called * 0.8) * 0.2; yield; }
-  }
+  *come(was) { if (this.pos.z < this.me.z - 1.1) yield* this.go(-0.05, this.me.z - 1.0, 1.5, 0.1); const fresh = this.called; yield* this.calm(was === 'tira' ? 'calma' : 'qui', was === 'annusa' ? '' : null); this.called = was === 'annusa' || fresh < 12 ? 0 : this.called; }
+  /** Vede una cosa interessante, ci va e annusa. Sta a te fermarti: se tiri dritto, la lascia perdere. */
   *sniff(s) {
-    const { dog, io, care } = this; s.used = true; const reach = (dog.L * 0.5 + dog.H * 1.1) * dog.size, side = Math.sign(s.x) || 1; yield* this.go(s.x - side * (reach * 0.75 + 0.14), s.z + reach * 0.5, 1.1, 0.06); this.walking = false; yield* this.turn(Math.atan2(s.x - this.pos.x, s.z - this.pos.z)); dog.pose = 'eat'; const top = V(s.x, 0.5, s.z);
-    if (!care.home.walks && !this.sniffs) io.say('Ha sentito un odore. Lascialo annusare finché il cerchio è pieno.');
-    for (let t = 0, n = 0; t < 3; t += this.dt) { io.ring(top, t / 3); if (t > n * 0.55) { n++; io.sound('sniff'); } yield; } io.ring(null); this.sniffs++; care.gain(3); care.give('gioco', 9); io.changed();
-    if (s.pee && care.bladder >= 35) { dog.pose = 'stand'; yield* this.turn(AHEAD); dog.pose = 'pee'; yield* this.wait(0.4); io.sound('pee'); yield* this.wait(2); care.relieve(true); io.changed(); dog.pose = 'stand'; io.hearts(1); }
-    if (this.found.length < 4 && Math.random() < (this.sniffs === 2 && !care.home.walks ? 1 : care.trait.habit === 'sniff' ? 0.5 : 0.32)) return yield* this.bring();
-    io.hearts(1); dog.pose = 'stand'; yield* this.turn(AHEAD); if (this.sniffs < 3 && !care.home.walks) io.say('Contento lui! Quando vuoi riparti.'); this.walking = true;
+    const { dog, io, care } = this, first = !care.home.walks && !this.sniffs, top = V(s.x, 0.5, s.z); s.used = true; this.notice = 1.7; io.sound('alert'); dog.look = V(s.x, 0.2, s.z); if (first) io.say('Ha visto qualcosa! Fermati quando ci arriva: riporta il guinzaglio al centro.');
+    const reach = (dog.L * 0.5 + dog.H * 1.1) * dog.size, side = Math.sign(s.x) || 1, x = s.x - side * (reach * 0.75 + 0.14), z = s.z + reach * 0.5; let push = 0, t = 0, n = 0; const bored = () => { push = this.onward && !this.room ? push + this.dt : Math.max(0, push - this.dt); return push > 0.75; };
+    for (let g = 0; g < 12; g += this.dt) {
+      const dx = x - this.pos.x, dz = z - this.pos.z, d = Math.hypot(dx, dz); if (d < 0.07) break; if (g > 0.35 && this.me.z - this.pos.z < 2.3) { const m = Math.min(d, 1.15 * this.dt * Math.min(1, 0.3 + d * 2)); this.face(Math.atan2(dx, dz), 5); this.pos.x += dx / d * m; this.pos.z += dz / d * m; this.pace(m); } if (bored()) break; yield;
+    }
+    if (push <= 0.75) { yield* this.turn(Math.atan2(s.x - this.pos.x, s.z - this.pos.z)); dog.look = null; dog.pose = 'eat'; }
+    while (t < 2.8) {
+      if (bored()) { io.ring(null); dog.pose = 'stand'; dog.look = null; dog.joy = 0.2; io.sound('whine'); if (!this.hinted) { this.hinted = 1; io.say(`${care.name} voleva annusare. Se ti fermi, è più contento.`); } return; }
+      if (Math.abs(this.v) < 0.12) t += this.dt; io.ring(top, t / 2.8); if (t > n * 0.55) { n++; io.sound('sniff'); } yield;
+    }
+    io.ring(null); this.sniffs++; care.gain(3); care.give('gioco', 9); io.changed();
+    if (s.pee && care.bladder >= 35) { dog.pose = 'stand'; yield* this.turn(AHEAD); dog.pose = 'pee'; yield* this.wait(0.4); io.sound('pee'); yield* this.wait(2); care.relieve(true); io.changed(); dog.pose = 'stand'; }
+    if (care.lucky()) return yield* this.bring(); io.hearts(1); dog.pose = 'stand'; yield* this.turn(AHEAD);
   }
   /** Ha trovato qualcosa: te lo porta. */
   *bring() {
-    const { dog, io, care } = this, id = pickFind(care.home.finds); this.name = 'porta'; dog.pose = 'stand'; this.held = makeFind(id); this.held.scale.setScalar(0.45 + 0.45 * dog.size); this.scene.add(this.held); dog.jaw = 0.5; io.sound('yip'); yield* this.wait(0.3);
+    const { dog, io, care } = this, id = pickFind(care.home.finds); this.name = 'porta'; this.lock = true; dog.pose = 'stand'; this.held = makeFind(id); this.held.scale.setScalar(0.45 + 0.45 * dog.size); this.scene.add(this.held); dog.jaw = 0.5; io.sound('yip'); yield* this.wait(0.3);
     yield* this.go(-0.05, this.me.z - 0.98, 1.2, 0.08); yield* this.turn(this.back()); dog.pose = 'sit'; dog.look = this.eye(); yield* this.wait(1.1); const fresh = care.find(id); this.found.push(id); this.answer = null; io.found(id, fresh); while (!this.answer) yield;
-    this.scene.remove(this.held); this.held = null; dog.jaw = 0; this.cheer = 1; io.hearts(2); io.sound('yip'); yield* this.wait(1.1); dog.look = null; this.walking = true;
+    this.scene.remove(this.held); this.held = null; dog.jaw = 0; this.cheer = 1; io.hearts(2); io.sound('yip'); yield* this.wait(1.1); dog.look = null; this.lock = false;
   }
 
   // ——— altri cani ———
   *meet() {
-    const { dog, io, care } = this, breed = any(Object.keys(BREEDS).filter((b) => b !== care.breed)), r = new Dog(breed, care.stage === 0 ? 1 : 2), name = any(RIVALS); r.wear({ collar: any(Object.keys(COLLARS)), head: any(['occhiali', 'cilindro', 'corona', 'berretto', 'orecchie', undefined]), neck: any(['papillon', 'sciarpa', undefined]) });
-    this.walking = true; this.scene.add(r.root); r.root.position.set(0.3, 0, this.pos.z - 7); this.rival = { dog: r, name, to: null, v: 0.8, out: false }; r.joy = 1; r.pose = 'sit';
-    while (this.pos.z - r.root.position.z > 1.75 * this.size + 0.3) { this.follow(1.3); r.look = dog.headAt(); if (this.pos.z - r.root.position.z < 4) dog.look = r.headAt(); yield; }
-    this.walking = false; r.pose = 'stand'; io.sound('bark'); yield* this.wait(0.7); this.answer = null; io.meet(name, TRAITS[breed].breed); while (!this.answer) { this.face(AHEAD); yield; }
-    if (this.answer === 'ballo') { yield* this.dance(name); }
-    else if (this.answer === 'ciao') {
-      const z = (this.pos.z + r.root.position.z) / 2, R = 0.5 * this.size; this.rival.spin = 1; for (let t = 0; t < 3.4; t += this.dt) { const a = t * 1.9; for (const [d, q] of [[dog, a], [r, a + Math.PI]]) { const x = Math.sin(q) * R - 0.05, tz = z + Math.cos(q) * R, p = d.root.position; p.x += (x - p.x) * Math.min(1, this.dt * 5); p.z += (tz - p.z) * Math.min(1, this.dt * 5); d.root.rotation.y = q + Math.PI / 2 + 0.35; } this.pace(this.dt * 0.9); r.gait += this.dt * 9; r.speed = 0.6; dog.joy = 1; if (Math.random() < this.dt * 1.4) io.sound('sniff'); yield; }
-      this.rival.spin = 0; io.hearts(3); care.give('gioco', 16); care.gain(6); io.changed(); io.say(`${care.name} e ${name} si sono annusati per bene. Amici!`);
+    const { dog, io, care } = this, breed = any(Object.keys(BREEDS).filter((b) => b !== care.breed)), r = new Dog(breed, care.stage === 0 ? 1 : 2), name = any(RIVALS), duel = !care.home.walks || Math.random() < 0.65, collar = any(Object.keys(COLLARS)), owner = makeOwner(); r.wear({ collar, head: duel ? any(['occhiali', 'cilindro', 'corona', 'berretto']) : undefined, neck: any(['papillon', 'sciarpa', 'bandana', undefined]) });
+    this.scene.add(r.root, owner.g); const z0 = this.pos.z - 10; r.root.position.set(0.34, 0, z0); owner.g.position.set(0.82, 0, z0 - 0.75); r.joy = 0.9; const q = this.rival = { dog: r, owner, name, breed, collar, rope: rope(this.scene, COLLARS[collar]), go: 0.75, pass: 0, gap: 0.75, beat: null };
+    const close = 1.7 * this.size + 0.35, away = () => this.pos.z - r.root.position.z; let met = false;
+    while (away() > close) { this.follow(1.35); if (away() < 5) { if (!met) { met = true; this.notice = 1.6; io.sound('alert'); io.sound('bark'); } dog.look = r.headAt(); r.look = dog.headAt(); } yield; }
+    q.go = 0; yield* this.turn(Math.atan2(r.root.position.x - this.pos.x, r.root.position.z - this.pos.z));
+    if (duel) {
+      this.lock = true; io.sound('bark'); yield* this.wait(0.5); this.answer = null; io.meet(name, TRAITS[breed].breed); while (!this.answer) yield;
+      if (this.answer === 'ballo') { io.versus(name, breed); yield* this.wait(2.1); yield* this.dance(name); } else yield* this.greet(); this.lock = false;
+    } else { // vuole solo salutare: se ti fermi si annusano, se tiri dritto passa oltre
+      io.say(`${name} vuole salutare ${care.name}. Fermati un attimo!`); let still = 0, push = 0; for (let t = 0; t < 5 && still < 0.5 && push < 0.8; t += this.dt) { if (!this.onward) still += this.dt; else if (!this.room) push += this.dt; yield; } if (still >= 0.5) { this.lock = true; yield* this.greet(); this.lock = false; }
     }
-    dog.look = null; Object.assign(this.rival, { to: V(0.62, 0, this.me.z + 3.5), out: true }); r.look = null; r.pose = 'stand'; yield* this.wait(0.8); this.nextMeet = this.dist + rnd(28, 45); yield* this.turn(AHEAD);
-    while (this.rival) yield; this.walking = true;
+    dog.look = null; r.look = null; r.pose = 'stand'; Object.assign(q, { go: 0.95, pass: 1, beat: null }); this.nextMeet = this.dist + rnd(30, 48); yield* this.wait(1.5); yield* this.turn(AHEAD); this.name = 'via'; while (this.rival) { this.follow(1.35); yield; }
   }
+  *greet() {
+    const { dog, io, care } = this, q = this.rival, r = q.dog, z = (this.pos.z + r.root.position.z) / 2, R = 0.5 * this.size; q.spin = 1;
+    for (let t = 0; t < 3.4; t += this.dt) { const a = t * 1.9; for (const [d, w] of [[dog, a], [r, a + Math.PI]]) { const p = d.root.position; p.x += (Math.sin(w) * R - 0.05 - p.x) * Math.min(1, this.dt * 5); p.z += (z + Math.cos(w) * R - p.z) * Math.min(1, this.dt * 5); d.root.rotation.y = w + Math.PI / 2 + 0.35; } this.pace(this.dt * 0.9); r.gait += this.dt * 9; dog.joy = 1; if (Math.random() < this.dt * 1.4) io.sound('sniff'); yield; }
+    q.spin = 0; io.hearts(3); care.give('gioco', 16); care.gain(6); io.changed(); io.say(`${care.name} e ${q.name} si sono annusati per bene. Amici!`);
+  }
+  /** Il cane e il padrone che vi vengono incontro. */
   other(dt) {
-    const q = this.rival, d = q.dog; let run = q.spin ? 0.6 : 0; if (q.to) { const p = d.root.position, dx = q.to.x - p.x, dz = q.to.z - p.z, l = Math.hypot(dx, dz); if (l < 0.15) { this.scene.remove(d.root); d.root.traverse((o) => o.geometry && o.geometry.dispose()); this.rival = null; return; } const s = Math.min(l, 1.5 * dt); p.x += dx / l * s * (Math.abs(dx) > 0.02 ? 2 * Math.min(1, Math.abs(dz)) : 0) * 0.6; p.z += dz / l * s; if (Math.abs(dx) < 0.03) p.x = q.to.x; const a = angle(Math.atan2(dx, dz) - d.root.rotation.y); d.root.rotation.y += Math.sign(a) * Math.min(Math.abs(a), 5 * dt); d.gait += s / (d.leg * d.size) * 2.6; run = 1; }
-    d.speed += (run - d.speed) * Math.min(1, dt * 9); d.update(dt);
+    const q = this.rival, d = q.dog, p = d.root.position, o = q.owner.g; let run = q.spin ? 0.6 : 0;
+    if (q.go) { const x = q.pass ? 0.6 : 0.34, m = q.go * dt; p.z += m; p.x += (x - p.x) * Math.min(1, dt * 2.5); const a = angle(-d.root.rotation.y); d.root.rotation.y += Math.sign(a) * Math.min(Math.abs(a), 4 * dt); d.gait += m / (d.leg * d.size) * 2.6; run = 0.75; }
+    const tz = p.z - (q.pass ? 0.5 : 0.75), k = q.spin ? 0 : Math.max(0, Math.min(1.3, (tz - o.position.z) * 2.5 + q.go)); o.position.z += k * dt; o.position.x += ((q.pass ? 1.02 : 0.82) - o.position.x) * Math.min(1, dt * 1.5); o.rotation.y += angle((q.go ? 0 : -0.35) - o.rotation.y) * Math.min(1, dt * 4); q.owner.update(dt, k);
+    d.speed += (run - d.speed) * Math.min(1, dt * 9); d.update(dt); if (p.z > this.me.z + 4) { q.rope.drop(); for (const g of [d.root, o]) { this.scene.remove(g); g.traverse((e) => e.geometry && e.geometry.dispose()); } this.rival = null; }
   }
 
-  // ——— gara di ballo ———
+  // ——— battaglia di ballo ———
   *dance(name) {
     const { io, care } = this, z = this.me.z - 2.3, battle = new Battle(care.home.wins || 0), stage = group(this.scene, 0, 0, z), lit = [], tint = ['#ef8fa8', '#f4c04f', '#6fb8c9', '#a68fd0', '#e8674f', '#8fd08a'];
     for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) { const m = box(stage, 0.33, 0.03, 0.33, new THREE.MeshStandardMaterial({ color: tint[0], emissive: tint[0], roughness: 0.6 }), (i - 2.5) * 0.35, 0.012, (j - 1.7) * 0.35); m.castShadow = false; lit.push(m); }
     // Una radio e una palla da discoteca arrivate chissà da dove
     const radio = group(stage, 0, 0.03, -0.95); box(radio, 0.52, 0.3, 0.16, '#43302b', 0, 0.15, 0); box(radio, 0.4, 0.03, 0.03, '#d8d2c8', 0, 0.36, 0); for (const x of [-0.17, 0.17]) { box(radio, 0.03, 0.08, 0.03, '#d8d2c8', x * 1.1, 0.33, 0); const c = cyl(radio, 0.1, 0.1, 0.03, 18, '#f4c04f', x, 0.14, 0.08); c.rotation.x = Math.PI / 2; const k = cyl(radio, 0.045, 0.045, 0.04, 14, '#43302b', x, 0.14, 0.085); k.rotation.x = Math.PI / 2; } box(radio, 0.1, 0.06, 0.02, '#e8674f', 0, 0.22, 0.08);
-    const globe = group(stage, 0, 1.52, -0.3); mesh(globe, new THREE.IcosahedronGeometry(0.17, 2), mat('#e9eef5', { metalness: 0.55, roughness: 0.22, emissive: '#8896b8', emissiveIntensity: 0.35 })); cyl(globe, 0.006, 0.006, 2, 5, '#43302b', 0, 1.1, 0);
+    const globe = group(stage, -0.1, 1.62, -0.3); mesh(globe, new THREE.IcosahedronGeometry(0.17, 2), mat('#e9eef5', { metalness: 0.55, roughness: 0.22, emissive: '#8896b8', emissiveIntensity: 0.35 })); cyl(globe, 0.006, 0.006, 2, 5, '#43302b', 0, 1.1, 0);
     const spots = [0, 1].map((i) => { const p = new THREE.PointLight(tint[i], 3.2, 5, 1.6); p.position.set(i ? 1.1 : -1.1, 1.5, 0.7); stage.add(p); return p; });
-    const gap = 0.5, mine = { dog: this.dog, x: -gap, z: z + 0.1, face: BACK + 0.25, move: null, at: 0 }, his = { dog: this.rival.dog, x: gap, z: z + 0.1, face: BACK - 0.25, move: null, at: 0 }; this.dog.look = null;
-    const seat = (D) => { D.dog.root.position.set(D.x, 0, D.z); D.dog.root.rotation.y = D.face; }; seat(mine); seat(his); this.show = { battle, t: 0, stage, lit, tint, radio, globe, spots, mine, his, z, last: -1, beat: -1, end: 0, name }; this.danced++; io.dance(battle, name);
-    while (this.show) yield;
+    const bits = Array.from({ length: 70 }, (_, i) => { const m = mesh(stage, STAR, new THREE.MeshBasicMaterial({ color: tint[i % 6], side: THREE.DoubleSide }), 0, -5, 0); m.castShadow = m.receiveShadow = false; return { m, v: V(0, 0, 0), t: 0 }; }), wave = mesh(stage, new THREE.RingGeometry(0.8, 1, 40), new THREE.MeshBasicMaterial({ color: '#fff3b8', transparent: true, depthWrite: false, side: THREE.DoubleSide }), 0, 0.04, 0); wave.rotation.x = -Math.PI / 2; wave.visible = false; wave.castShadow = wave.receiveShadow = false;
+    const gap = 0.5, mine = { dog: this.dog, x: -gap, z: z + 0.1, face: BACK + 0.25, move: null, at: 0 }, his = { dog: this.rival.dog, x: gap, z: z + 0.1, face: BACK - 0.25, move: null, at: 0 }; this.dog.look = null; for (const D of [mine, his]) { D.dog.root.position.set(D.x, 0, D.z); D.dog.root.rotation.y = D.face; } this.rival.owner.g.position.set(1.02, 0, z - 0.75); this.rival.owner.g.rotation.y = -0.3;
+    this.show = { battle, t: 0, stage, lit, tint, radio, globe, spots, bits, wave, notes: [], mine, his, z, next: 0, beat: -1, end: 0, name, shake: 0, zoom: 0, hp: [100, 100], waveT: 9, side: 0 }; this.danced++; io.battle(battle, name); while (this.show) yield;
   }
+  /** Una manciata di stelle che esplode da un punto della pista. */
+  burst(x, y, n, k = 1) { const s = this.show; for (const b of s.bits) { if (b.t > 0) continue; if (n-- <= 0) return; const a = Math.random() * 6.28; b.t = rnd(0.5, 1); b.m.position.set(x, y, 0.35); b.v.set(Math.cos(a) * rnd(0.5, 1.7) * k, rnd(0.6, 2.4) * k, Math.sin(a) * 0.8 * k); b.m.scale.setScalar(rnd(0.6, 1.3)); } }
+  /** La mossa riuscita diventa una nota che vola addosso all'altro. */
+  shoot(from, to, big, land) { const s = this.show, g = group(s.stage, from.x, 0.55, 0.3), c = big ? '#f4c04f' : any(s.tint), k = big ? 1.7 : 1; ball(g, 0.055 * k, c, 0, 0, 0).scale.set(1.25, 0.9, 0.8); box(g, 0.018 * k, 0.2 * k, 0.018 * k, c, 0.05 * k, 0.1 * k, 0); box(g, 0.09 * k, 0.03 * k, 0.018 * k, c, 0.09 * k, 0.19 * k, 0); s.notes.push({ g, a: from.x, b: to.x, t: 0, land }); }
   move(k) {
-    const s = this.show; if (!s || s.end) return; const hit = s.battle.tap(k, s.t - 0.03); if (!hit) { if (s.mine.move === null || s.t - s.mine.at > BEAT) Object.assign(s.mine, { move: k, at: s.t }); return; }
-    Object.assign(s.mine, { move: hit.how === 'sbagliato' ? 'ops' : k, at: s.t }); this.io.hit(hit); this.io.sound(hit.how === 'sbagliato' ? 'splat' : 'tap');
+    const s = this.show; if (!s || s.end) return; const hit = s.battle.tap(k, s.t - 0.03), { mine, his } = s; if (!hit) { if (mine.move === null || s.t - mine.at > BEAT) Object.assign(mine, { move: k, at: s.t }); return; }
+    const bad = hit.how === 'sbagliato'; Object.assign(mine, { move: bad ? 'ops' : k, at: s.t }); this.io.hit(hit, -0.5); this.io.sound(bad ? 'splat' : 'zap'); if (bad) { this.struck(0, 8); return; }
+    const top = hit.how === 'perfetto'; this.burst(mine.x, 0.45, top ? 12 : 5, top ? 1 : 0.7); if (top) s.zoom = Math.max(s.zoom, 0.35); this.shoot(mine, his, false, () => this.struck(1, top ? 9 : 4));
   }
+  /** Qualcuno prende il colpo: 0 noi, 1 lui. */
+  struck(who, n) { const s = this.show, D = who ? s.his : s.mine, b = s.battle; s.hp = [who ? s.hp[0] : b.mine, who ? b.his : s.hp[1]]; this.burst(D.x, 0.4, n, 0.8); s.shake = Math.min(1, s.shake + n / 22); D.ouch = 0.35; this.io.sound('hit'); }
   party(dt) {
-    const s = this.show; s.t += dt; const b = s.battle, w = b.at(s.t), beat = Math.floor(s.t / BEAT), half = Math.floor(s.t / BEAT * 2);
-    if (half !== s.last && !s.quiet) { s.last = half; this.io.beat(half, w.turn); }
-    if (beat !== s.beat) { s.beat = beat; if (w.turn === 'lui') Object.assign(s.his, { move: b.rounds[w.r][w.i], at: s.t }); s.lit.forEach((m, i) => { const c = s.tint[(i * 7 + beat * 5 + (i % 4) * beat) % 6]; m.material.color.set(c); m.material.emissive.set(c); }); s.spots.forEach((p, i) => p.color.set(s.tint[(beat + i * 3) % 6])); }
-    const pulse = 1 - (s.t / BEAT % 1); s.lit.forEach((m) => { m.material.emissiveIntensity = 0.15 + pulse * 0.4; }); s.radio.scale.set(1 + pulse * 0.06, 1 + pulse * 0.1, 1); s.globe.rotation.y += dt * 1.3;
-    if (w.turn === 'fine' && !s.end) { s.end = s.t; this.care.dance(b.won); this.io.sound(b.won ? 'grow' : 'yip'); this.io.changed(); }
-    for (const [D, won] of [[s.mine, b.won], [s.his, !b.won]]) {
-      if (s.end) { const d = D.dog; if (won) { if (s.t - D.at > BEAT) Object.assign(D, { move: 'su', at: s.t }); groove(D, s.t, dt); } else { d.pose = 'belly'; d.tilt = 0; d.joy = 0.6; d.root.position.set(D.x, 0, D.z); d.update(dt); } } else groove(D, s.t, dt);
+    const s = this.show, b = s.battle, { io } = this; s.t += dt; const beat = Math.floor(s.t / BEAT); for (const e of b.step(s.t)) {
+      if (e.how === 'perso') { Object.assign(s.mine, { move: 'ops', at: s.t }); io.hit(e, -0.5); this.shoot(s.his, s.mine, false, () => this.struck(0, 7)); } else if (e.how === 'super') s.super = 1;
     }
-    this.io.stage(b, w, s); if (s.end && s.t - s.end > 2.6 && !s.told) { s.told = s.quiet = true; this.io.result(b, s.name); }
+    const w = b.at(s.t); while (!s.quiet && s.next * BEAT / 4 < s.t + 0.1) { const when = s.next * BEAT / 4; io.beat(s.next, b.at(when + 0.01).turn, Math.max(0, when - s.t)); s.next++; }
+    if (w.turn === 'super' && s.super === 1) { s.super = 2; Object.assign(s.mine, { move: 'super', at: s.t, trick: any(this.care.moves) }); io.super(s.mine.trick); io.sound('rise'); }
+    if (s.super === 2 && (w.u > 0.74 || w.turn !== 'super')) { s.super = 0; s.shake = 1; s.waveT = 0; s.wave.position.x = s.mine.x; this.burst(s.mine.x, 0.2, 34, 1.5); io.sound('boom'); this.shoot(s.mine, s.his, true, () => { this.struck(1, 16); s.his.ouch = 0.8; }); }
+    if (beat !== s.beat) { s.beat = beat; if (w.turn === 'lui') { Object.assign(s.his, { move: b.rounds[w.r][w.i], at: s.t }); this.burst(s.his.x, 0.4, 3, 0.6); } s.lit.forEach((m, i) => { const c = s.tint[(i * 7 + beat * 5 + (i % 4) * beat) % 6]; m.material.color.set(c); m.material.emissive.set(c); }); s.spots.forEach((p, i) => p.color.set(s.tint[(beat + i * 3) % 6])); }
+    const pulse = 1 - (s.t / BEAT % 1); s.lit.forEach((m) => { m.material.emissiveIntensity = 0.15 + pulse * 0.4; }); s.radio.scale.set(1 + pulse * 0.06, 1 + pulse * 0.1, 1); s.globe.rotation.y += dt * 1.3;
+    s.shake = Math.max(0, s.shake - dt * 2.6); s.zoom += ((w.turn === 'super' ? 1 : 0) - s.zoom) * Math.min(1, dt * (w.turn === 'super' ? 5 : 3)); s.side += ((w.turn === 'super' || w.turn === 'noi' ? -1 : w.turn === 'lui' ? 1 : 0) - s.side) * Math.min(1, dt * 4);
+    for (const q of s.bits) if (q.t > 0) { q.t -= dt; q.v.y -= 4.6 * dt; q.m.position.addScaledVector(q.v, dt); q.m.rotation.z += dt * 6; if (q.t <= 0) q.m.position.y = -5; else if (q.t < 0.25) q.m.scale.setScalar(q.t * 4); }
+    s.notes = s.notes.filter((n) => { n.t += dt / 0.34; const u = Math.min(1, n.t); n.g.position.set(n.a + (n.b - n.a) * u, 0.5 + Math.sin(u * Math.PI) * 0.35, 0.35); n.g.rotation.z = -u * 5; if (u < 1) return true; s.stage.remove(n.g); n.g.traverse((o) => o.geometry && o.geometry.dispose()); n.land(); return false; });
+    s.waveT += dt; s.wave.visible = s.waveT < 0.6; s.wave.scale.setScalar(0.2 + s.waveT * 4); s.wave.material.opacity = Math.max(0, 1 - s.waveT / 0.6);
+    if (w.turn === 'fine' && !s.end && !s.notes.length) { s.end = s.t; s.hp = [b.mine, b.his]; s.prize = this.care.dance(b.won, b.supers, b.mine); if (s.prize.learned) { io.learned(s.prize.learned); this.burst(s.mine.x, 0.6, 30, 1.4); } io.sound(b.won ? 'grow' : 'yip'); io.changed(); s.shake = 0.6; }
+    if (s.end && b.won && Math.random() < dt * 14) this.burst(rnd(-0.9, 0.2), rnd(0.6, 1.2), 2, 0.8);
+    for (const [D, won] of [[s.mine, b.won], [s.his, !b.won]]) {
+      D.ouch = Math.max(0, (D.ouch || 0) - dt); if (!s.end) { groove(D, s.t, dt); continue; } const d = D.dog, e = s.t - s.end;
+      if (won) { const show = D === s.mine && s.prize.learned; if (s.t - D.at > (show ? BEAT * 4 : BEAT) || (show && D.trick !== show)) Object.assign(D, show ? { move: 'super', trick: show, at: s.t } : { move: 'su', at: s.t }); groove(D, s.t, dt); } else { relax(d); d.joy = 0.6; d.pant = 0; if (e < 1.1) { d.pose = 'sit'; d.tilt = Math.sin(e * 14) * 0.5; d.root.rotation.y = D.face + Math.sin(e * 9) * 0.5; } else { d.pose = 'belly'; d.root.rotation.y = D.face; } d.root.position.set(D.x, 0, D.z); d.update(dt); }
+    }
+    this.rival.owner.update(dt, 0, s.t / BEAT, s.end && !b.won ? 1 : 0); io.stage(b, w, s); if (s.end && s.t - s.end > (s.prize.learned ? 4.2 : 3) && !s.told) { s.told = s.quiet = true; io.result(b, s.name, s.prize); }
   }
   endDance() {
-    const s = this.show; if (!s) return; this.scene.remove(s.stage); s.stage.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); s.lit.forEach((m) => m.material.dispose()); this.show = null; for (const D of [s.mine, s.his]) Object.assign(D.dog, { pose: 'stand', tilt: 0, pant: 0 }); this.dog.root.position.y = 0;
+    const s = this.show; if (!s) return; this.scene.remove(s.stage); s.stage.traverse((o) => { if (o.geometry && o.geometry !== STAR) o.geometry.dispose(); }); for (const m of [...s.lit, ...s.bits.map((q) => q.m), s.wave]) m.material.dispose(); this.show = null; for (const D of [s.mine, s.his]) Object.assign(relax(D.dog), { pose: 'stand', pant: 0 }); this.dog.root.position.y = 0; s.his.dog.root.position.y = 0;
   }
 }

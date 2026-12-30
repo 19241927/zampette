@@ -12,6 +12,7 @@ import { makeRoom, makeKennel, PLACES, PEN, AREA, SPOTS, DOOR, EYE, THINGS, ZOOM
 import { makeMarket } from './market.js';
 import { Walk } from './walk.js';
 import { MOVES } from './battle.js';
+import { SPECIALS, perform, strike } from './moves.js';
 import { FINDS, makeFind } from './finds.js';
 import { Brain } from './brain.js';
 import { COLLARS, NECK, HEAD } from './wardrobe.js';
@@ -243,6 +244,7 @@ function openMarket(care) {
 }
 
 // ——— passeggiata ———
+let oddOne = 0;
 /** Fotografa un tesoro: si disegna una volta sola. */
 const shots = {};
 function shot(id) {
@@ -254,7 +256,7 @@ function openFinds(care) {
   const c = modal(`<h2>I tesori</h2><p>Li trova annusando durante la passeggiata.</p><div class="finds">${list.map((k) => `<div class="${n[k] ? '' : 'shut'}">${n[k] ? `<img alt="" src="${shot(k)}">` : `<span>${ICON.boh}</span>`}${n[k] ? FINDS[k].name + (n[k] > 1 ? ` (${n[k]})` : '') : '???'}</div>`).join('')}</div><button class="main">Chiudi</button>`); c.querySelector('.main').onclick = closeModal;
 }
 function openWalk(care) {
-  let leaving = false, sayT = 0, slots = '', view0 = 0; const el = $('walk'), pitch = (stage, breed) => [1.8, 1.25, 0.88][stage] * VOICE[breed], save = () => { care.last = Date.now(); store.save(care); };
+  let leaving = false, sayT = 0, slots = '', learnt = '', view0 = 0; const el = $('walk'), pitch = (stage, breed) => [1.8, 1.25, 0.88][stage] * VOICE[breed], save = () => { care.last = Date.now(); store.save(care); };
   const tell = (t) => { const e = $('wsay'); e.textContent = t; e.classList.add('on'); clearTimeout(sayT); sayT = setTimeout(() => e.classList.remove('on'), 4400); };
   const above = (p, dy) => { const [x, y] = onScreen(p); return [x, y + dy]; };
   const io = {
@@ -267,41 +269,53 @@ function openWalk(care) {
       play('coin'); const c = modal(`<h2>${FINDS[id].name}</h2><img class="find" alt="" src="${shot(id)}"><p>${FINDS[id].text}</p><p><b>${fresh ? 'Nuovo tesoro! ' : ''}+${FINDS[id].coins} monete</b></p><button class="main">Grazie!</button>`); c.querySelector('.main').onclick = () => { closeModal(); walk.answer = 'ok'; };
     },
     meet(name, breed) {
-      const c = modal(`<h2></h2><p></p><button class="main">Gara di ballo!</button><button class="pill">Annusatevi e basta</button>`); c.querySelector('h2').textContent = name; c.querySelector('p').textContent = any([`${breed}. Batte la zampa a terra: è una sfida.`, `${breed}. Fissa ${care.name} e accende una radio.`, `${breed}. Dice che questo marciapiede è suo. Si decide ballando.`]);
+      const c = modal(`<h2></h2><p></p><button class="main">Accetta la sfida!</button><button class="pill">Annusatevi e basta</button>`); c.querySelector('h2').textContent = name; c.querySelector('p').textContent = any([`${breed}. Batte la zampa a terra: è una sfida di ballo.`, `${breed}. Fissa ${care.name} mentre il suo padrone accende una radio.`, `${breed}. Dice che questo marciapiede è suo. Si decide ballando.`]);
       const go = (a) => () => { closeModal(); walk.answer = a; }; c.querySelector('.main').onclick = go('ballo'); c.querySelector('.pill').onclick = go('ciao');
     },
-    dance(b, name) { el.classList.add('dancing'); $('dance').hidden = false; const [a, z] = el.querySelectorAll('.vs b'); a.textContent = care.name; z.textContent = name; slots = ''; },
-    stage(b, w) {
-      $('dmine').style.setProperty('--v', b.mine / 20); $('dhis').style.setProperty('--v', b.rival(walk.show.t) / 20); const his = w.turn === 'lui', ours = w.turn === 'noi';
-      const text = w.turn === 'via' ? ['Pronti', 'Tre', 'Due', 'Uno'][w.i] : his ? 'Guarda lui' : ours ? 'Tocca a noi!' : b.won ? 'Avete vinto!' : 'Ha vinto lui!'; if ($('dturn').textContent !== text) $('dturn').textContent = text; $('dance').classList.toggle('wait', !ours);
-      const marks = b.rounds[w.r].map((k, i) => { const how = b.done[`${w.r}.${i}`], seen = w.turn !== 'via' && w.turn !== 'fine' && (his ? i <= w.i : !b.hidden(w.r) || how || i < w.i); return `<span class="${(his || ours) && i === w.i ? 'on' : ''} ${how || ''}">${seen ? ICON[k] : ''}</span>`; }).join(''); if (marks !== slots) $('dslots').innerHTML = slots = marks;
+    versus(name, breed) { const e = $('versus'), [a, z] = e.querySelectorAll('div'); a.querySelector('img').src = PORTRAITS[care.breed]; z.querySelector('img').src = PORTRAITS[breed]; a.querySelector('b').textContent = care.name; z.querySelector('b').textContent = name; e.hidden = false; play('versus'); setTimeout(() => { e.hidden = true; }, 2250); },
+    battle(b, name) { el.classList.add('dancing'); $('dance').hidden = false; const [a, z] = el.querySelectorAll('.vs b'); a.textContent = care.name; z.textContent = name; slots = learnt = ''; },
+    stage(b, w, s) {
+      [$('dmine'), $('dhis')].forEach((e, i) => { e.style.setProperty('--v', Math.round(s.hp[i])); e.classList.toggle('low', s.hp[i] < 30); }); const his = w.turn === 'lui', ours = w.turn === 'noi';
+      const text = w.turn === 'via' ? ['Pronti', 'Tre', 'Due', 'Uno'][w.i] : his ? 'Guarda lui' : ours ? 'Rispondi!' : w.turn === 'super' ? '' : !s.end ? '' : b.won ? learnt || 'Avete vinto!' : 'Ha vinto lui!'; if ($('dturn').textContent !== text) $('dturn').textContent = text; $('dance').classList.toggle('wait', !ours); $('dslots').style.visibility = w.turn === 'super' || w.turn === 'fine' ? 'hidden' : '';
+      const marks = b.rounds[w.r].map((k, i) => { const how = b.done[`${w.r}.${i}`], seen = w.turn !== 'via' && (his ? i <= w.i : !b.hidden(w.r) || how); return `<span class="${(his || ours) && i === w.i ? 'on' : ''} ${how || ''}">${seen ? ICON[k] : ours ? '?' : ''}</span>`; }).join(''); if (marks !== slots) $('dslots').innerHTML = slots = marks;
     },
-    hit({ how }) { const [x, y] = above(walk.dog.headAt(), -40); float('good', Math.max(20, x - 40), y, { perfetto: 'Perfetto!', bene: 'Bene!', sbagliato: 'Ops!' }[how]); },
-    result(b, name) {
-      const c = modal(`<h2>${b.won ? 'Che ballerino!' : 'Per un pelo!'}</h2><p></p>${b.won ? '<p><b>+12 monete</b></p>' : ''}<button class="main">Andiamo</button>`); c.querySelector('p').textContent = b.won ? any([`${name} si inchina e promette vendetta.`, `${name} dice che il pavimento era scivoloso.`, `${name} vuole l'autografo di ${care.name}.`]) : any([`${name} se ne va senza voltarsi. Che stile.`, `${care.name} dice che la musica era troppo alta.`]);
+    learned(id) { learnt = `Nuova mossa: ${SPECIALS[id].name}!`; },
+    super(id) { const e = $('burst'); e.querySelector('b').textContent = id ? `${SPECIALS[id].name}!` : 'Super mossa!'; e.hidden = false; setTimeout(() => { e.hidden = true; }, 2300); },
+    hit({ how }, x) { const [px, y] = onScreen(new THREE.Vector3(x, 0.95, walk.show.z)); const e = document.createElement('div'); e.className = 'bam'; e.style.left = `${Math.max(80, px)}px`; e.style.top = `${y}px`; e.style.setProperty('--c', { perfetto: '#ffe27a', bene: '#bfe8c4', sbagliato: '#ffb3a3', perso: '#ffb3a3' }[how]); e.textContent = { perfetto: any(['Wow!', 'Perfetto!', 'Bam!', 'Che mossa!']), bene: 'Bene!', sbagliato: 'Ops!', perso: 'Mancata!' }[how]; $('fx').append(e); setTimeout(() => e.remove(), 850); },
+    result(b, name, prize) {
+      const c = modal(`<h2>${b.won ? 'Che ballerino!' : 'Per un pelo!'}</h2><p></p>${b.won ? '<p><b>+12 monete</b></p>' : ''}${prize.learned ? `<div class="gift"><div>${care.name} ha imparato: ${SPECIALS[prize.learned].name}</div></div><p>A casa gliela puoi chiedere da Gioca, poi Mosse.</p>` : prize.points ? `<div class="coach"><b>Prossima mossa speciale</b><i style="--v:${care.groove / care.nextMove * 100}"></i><p>+${prize.points} ${prize.points === 1 ? 'punto' : 'punti'}${prize.points < 3 ? '. Con una super mossa e tanta energia ne prendi di più' : ': balli perfetti'}.</p></div>` : ''}<button class="main">Andiamo</button>`); c.querySelector('p').textContent = b.won ? any([`${name} si inchina e promette vendetta.`, `${name} dice che il pavimento era scivoloso.`, `${name} vuole l'autografo di ${care.name}.`]) : any([`${name} se ne va senza voltarsi. Che stile.`, `${care.name} dice che la musica era troppo alta.`]);
       c.querySelector('.main').onclick = () => { closeModal(); el.classList.remove('dancing'); $('dance').hidden = true; walk.endDance(); save(); };
     },
   };
   const walk = new Walk(care, io, hourNow()); care.outing = 0; el.hidden = false; $('home').hidden = $('kennel').hidden = $('shop').hidden = true; $('wsay').classList.remove('on'); el.classList.remove('dancing'); $('dance').hidden = true; io.ring(null);
-  $('wgo').onclick = () => { unlock(); play('tap'); walk.toggle(); }; $('wbravo').onclick = () => { unlock(); walk.bravo(); }; $('wqui').onclick = () => { unlock(); walk.qui(); };
+  $('wbravo').onpointerdown = (e) => { e.preventDefault(); unlock(); walk.bravo(); }; $('grip').style.setProperty('--c', COLLARS[care.outfit.collar] || COLLARS.rosso); $('versus').hidden = $('burst').hidden = true;
+  // Il guinzaglio: si trascina da qualunque punto dello schermo, e se lo lasci torna al centro
+  let pull = null, gx = 0, gy = 0; const ray = new THREE.Raycaster(), grip = $('grip');
   $('dpads').innerHTML = Object.keys(MOVES).map((k) => `<button data-m="${k}"><span>${ICON[k]}</span>${MOVES[k]}</button>`).join('');
   for (const b of $('dpads').children) b.onpointerdown = (e) => { e.preventDefault(); unlock(); walk.move(b.dataset.m); b.classList.add('press'); setTimeout(() => b.classList.remove('press'), 120); };
   function home() {
-    if (leaving || walk.show) return; play('tap'); const m = Math.round(walk.dist);
+    if (leaving || walk.show || walk.lock) return; play('tap'); const m = Math.round(walk.dist);
     const c = modal(`<h2>Bella passeggiata!</h2><div class="gift"><div>${m} metri insieme</div><div>${walk.sniffs} ${walk.sniffs === 1 ? 'cosa annusata' : 'cose annusate'}${walk.found.length ? `, ${walk.found.length} ${walk.found.length === 1 ? 'tesoro' : 'tesori'}` : ''}</div></div><div class="coach"><b>Al guinzaglio</b><i style="--v:${care.leash}"></i><p>${care.leash >= 100 ? 'Cammina accanto a te che è una meraviglia.' : care.leash > 50 ? 'Tira sempre meno: sta imparando.' : 'Quando tira fermati, e premialo appena si gira.'}</p></div><button class="main">A casa</button><button class="pill">Ancora un po'</button>`);
     c.querySelector('.pill').onclick = closeModal; c.querySelector('.main').onclick = () => { leaving = true; closeModal(); if (m >= 10) care.home.walks++; care.outing = 0; save(); travel('Si torna a casa', care.breed, () => { el.hidden = true; clearTimeout(sayT); drop(walk.scene); openHome(care, false, 'Eccovi a casa!'); }); };
   }
   $('whome').onclick = home; const eye = new THREE.Vector3(), at = new THREE.Vector3();
-  const look = (dt) => { const z = walk.me.z, s = walk.show; if (s) { eye.set(0, 1.0, s.z + 3.1); at.set(0, 0.62, s.z); aim(eye, at, 36, dt, 3, 80); return; } const bob = Math.sin(walk.step) * 0.014; eye.set(0.03 + (walk.tug ? Math.sin(now * 13) * 0.008 : 0), 1.95 + bob, z + 1.1); at.set(-0.02, bob, z - 1.42); if (dt) { const m = walk.v * dt; eyeAt.z -= m; lookAt.z -= m; } aim(eye, at, 25 + 9 * Math.min(1, walk.dog.size), dt, 6, 74); };
-  view = {
-    down(e) { const [x, y] = onScreen(walk.dog.root.position.clone().setY(0.25)); if (!walk.show && Math.hypot(e.clientX - x, e.clientY - y) < 80) { play('yip', pitch(care.stage, care.breed)); walk.dog.yap = 0.2; walk.dog.joy = 1; } }, move() {}, up() {},
-    frame(dt) {
-      const open = !$('modal').hidden; walk.update(dt); if (!open) care.tick(dt * 0.4); look(dt); renderer.render(walk.scene, camera);
-      const g = walk.good, b = $('wbravo'); b.classList.toggle('now', !!g); if (g) b.style.setProperty('--v', (g.t / g.all).toFixed(2)); const t = walk.walking ? 'Fermati' : 'Cammina'; if ($('wgo').textContent !== t) $('wgo').textContent = t; if ((view0 -= dt) < 0) { view0 = 0.3; $('wfar').textContent = `${Math.round(walk.dist)} metri`; }
-    },
-    save, back() { if (walk.show || walk.rival || walk.name === 'porta') return true; if (!$('modal').hidden) closeModal(); else home(); return true; },
+  const look = (dt) => { const z = walk.me.z, s = walk.show; if (s) { const k = s.zoom, q = s.shake * s.shake * 0.07; eye.set(-0.35 * k + s.side * 0.07 + (Math.random() - 0.5) * q, 1.0 - 0.25 * k + (Math.random() - 0.5) * q, s.z + 3.1 - 0.75 * k); at.set(-0.4 * k + s.side * 0.05, 0.62 - 0.02 * k, s.z); aim(eye, at, 36, dt, 7, 80); return; } const bob = Math.sin(walk.step) * 0.014; eye.set(0.03 + (walk.tug ? Math.sin(now * 13) * 0.008 : 0), 1.95 + bob, z + 1.1); at.set(-0.02, bob, z - 1.42); if (dt) { const m = walk.v * dt; eyeAt.z -= m; lookAt.z -= m; } aim(eye, at, 25 + 9 * Math.min(1, walk.dog.size), dt, 6, 74); };
+  /** Mette l'anello dove sta il dito e attacca lì la corda. */
+  const handle = (dt) => {
+    const u = Math.min(1, dt * (pull ? 30 : 12)), t = $('track').getBoundingClientRect(); if (!t.width) return; const free = pull && $('modal').hidden && !walk.lock; gx += ((free ? pull.gx : 0) - gx) * u; gy += ((free ? pull.gy : 0) - gy) * u; if (!pull && Math.abs(gy) < 0.02) gx = gy = 0; walk.hold(gx, gy);
+    const wob = walk.tug ? Math.sin(now * 31) * 2.5 : 0, x = t.left + t.width / 2 + gx * 34, y = t.top + t.height / 2 - gy * 74 - walk.tug * 10; grip.style.transform = `translate(${x - 35 + wob}px,${y - 35}px)`; grip.classList.toggle('held', !!pull); camera.updateMatrixWorld(); ray.setFromCamera(new THREE.Vector2(x / innerWidth * 2 - 1, 1 - (y - 26) / innerHeight * 2), camera); walk.hand.copy(ray.ray.origin).addScaledVector(ray.ray.direction, 0.95);
   };
-  eyeAt.set(0, 1.95, 1.1); look(0); if (!care.home.walks) setTimeout(() => tell('Tocca «Cammina» per partire, e di nuovo per fermarti.'), 1900);
+  view = {
+    down(e) { if (pull || walk.show) return; pull = { id: e.pointerId, x: e.clientX, y: e.clientY, gx: 0, gy: 0 }; const t = $('track').getBoundingClientRect(); if (Math.abs(e.clientX - t.left - t.width / 2) < 62 && e.clientY > t.top - 20) { pull.x = t.left + t.width / 2; pull.y = t.top + t.height / 2; view.move(e); } },
+    move(e) { if (!pull || e.pointerId !== pull.id) return; pull.gx = Math.max(-1, Math.min(1, (e.clientX - pull.x) / 90)); pull.gy = Math.max(-1, Math.min(1, (pull.y - e.clientY) / 74)); }, up(e) { if (pull && e.pointerId === pull.id) pull = null; },
+    frame(dt) {
+      const open = !$('modal').hidden; handle(dt); walk.update(open && !walk.show && walk.name !== 'porta' && !walk.rival ? 0 : dt); if (!open) care.tick(dt * 0.4); look(dt); renderer.render(walk.scene, camera);
+      const g = walk.good, b = $('wbravo'), al = $('walert'); b.classList.toggle('now', !!g); if (g) b.style.setProperty('--v', (g.t / g.all).toFixed(2)); al.hidden = !walk.notice; if (walk.notice) { const [x, y] = onScreen(walk.dog.headAt()); al.style.transform = `translate(${Math.max(6, Math.min(innerWidth - 52, x - 23))}px,${y - 96 - Math.abs(Math.sin(walk.notice * 7)) * 9}px)`; }
+      if ((view0 -= dt) < 0) { view0 = 0.3; $('wfar').textContent = `${Math.round(walk.dist)} metri`; }
+    },
+    save, back() { if (walk.show || walk.lock) return true; if (!$('modal').hidden) closeModal(); else home(); return true; },
+  };
+  eyeAt.set(0, 1.95, 1.1); look(0); if (!care.home.walks || !care.home.taught5) setTimeout(() => { care.home.taught5 = 1; tell('Tieni il guinzaglio e spingilo su per camminare. Se lo lasci ti fermi, se lo tiri giù lo richiami.'); }, 1900);
   if (window.__test) Object.assign(window.__test, { walk, camera, care, onScreen });
 }
 
@@ -436,10 +450,17 @@ function openHome(care, first, greet) {
   }
 
   /** Una voce scelta dal menu. */
+  /** Le mosse speciali: si tocca quella che si vuole vedere. */
+  function openMoves() {
+    const n = care.moves, need = care.nextMove, c = modal(`<h2>Mosse speciali</h2><p>${n.length ? 'Tocca una mossa e la fa subito. In battaglia le usa come super mosse.' : 'Si imparano vincendo le battaglie di ballo, durante la passeggiata.'}</p><div class="steps">${Object.entries(SPECIALS).map(([k, m]) => (n.includes(k) ? `<button data-k="${k}">${m.name}<small>${m.text}</small></button>` : '<div>???</div>')).join('')}</div>${need ? `<div class="coach"><b>Prossima mossa</b><i style="--v:${care.groove / need * 100}"></i><p>${need - care.groove === 1 ? 'Manca 1 punto' : `Mancano ${need - care.groove} punti`}. Ogni vittoria ne dà da 1 a 3: conta quanto balli bene.</p></div>` : ''}<button class="main">Chiudi</button>`);
+    c.querySelector('.main').onclick = closeModal;
+    for (const b of c.querySelectorAll('[data-k]')) b.onclick = () => { closeModal(); open = null; endTask(); leaveZone(); if (brain.room !== here) { if (!care.reach(here)) return; brain.place(here); } wake(); leave(); brain.start('mossa', brain.special(b.dataset.k, true), true); setHand(); ui(); };
+  }
   function choose(kind, k) {
     unlock(); play('tap'); if (!free()) return;
     if (kind !== 'pappa' && MENUS[kind][k].later) { say('È ancora una sorpresa: si sbloccherà più avanti.'); return; }
     if (kind === 'pappa' && k !== 'crocchette' && !care.home.ready[k]) { say('Prima va cucinata: tocca due volte la cucina.'); return; }
+    if (k === 'mosse') { openMoves(); return; }
     if (k === 'bagno') { open = null; startBath(); return; }
     if ((kind === 'pappa' || k === 'palla') && here !== 'sotto') { visit('sotto', { dog: true, then: () => choose(kind, k) }); return; }
     if ((kind === 'pappa' || k === 'palla') && brain.room !== 'sotto') brain.place('sotto', -1.0, 1.0);
@@ -766,7 +787,7 @@ function openHome(care, first, greet) {
     for (const b of c.querySelectorAll('[data-do]')) b.onclick = () => {
       const k = b.dataset.do; play('tap');
       if (k === 'fame') Object.assign(care.needs, { fame: 15, pulito: 8 }); else if (k === 'pipi') { care.bladder = 70; care.toilet = Math.min(care.toilet, 50); } else if (k === 'bene') for (const q in care.needs) care.needs[q] = 95;
-      else if (k === 'guaio') { const id = io.toChew(brain.room); if (id && !brain.busy) { brain.wake(); brain.start('chew', brain.chew(id)); } } else if (k === 'strano') { if (!brain.busy && !brain.outside) { brain.wake(); brain.start('odd', brain.odd()); } } else if (k === 'ora') fakeHour = fakeHour === null ? 13 : fakeHour === 13 ? 23 : null; else { care.xp = k === 'liv1' ? 0 : xpFor(TOP_LEVEL); again(); return; }
+      else if (k === 'guaio') { const id = io.toChew(brain.room); if (id && !brain.busy) { brain.wake(); brain.start('chew', brain.chew(id)); } } else if (k === 'strano') { if (!brain.busy && !brain.outside) { brain.wake(); brain.start('odd', brain.odd(['backflip', 'trottola', 'ballo', 'gambero', 'fantasma', 'starnuto', 'statua'][oddOne++ % 7])); } } else if (k === 'ora') fakeHour = fakeHour === null ? 13 : fakeHour === 13 ? 23 : null; else { care.xp = k === 'liv1' ? 0 : xpFor(TOP_LEVEL); again(); return; }
       closeModal(); save(); ui();
     };
   }
@@ -926,7 +947,7 @@ function openHome(care, first, greet) {
   aim(new THREE.Vector3(...EYE.sotto), new THREE.Vector3(-0.4, 0.7, 1.1), 44, 0, 0, 80);
   setTimeout(() => say(greet || first ? greet || `Benvenuto a casa, ${care.name}! Tocca il cane per avvicinarti.` : care.news ? `Mentre non c'eri, ${care.name} ha ${care.stage === 2 ? 'distrutto' : 'morsicato'} ${RUGS[care.news].name}!` : io.night() ? `${care.name} sta dormendo. Se vuoi, toccalo per svegliarlo.` : fresh ? `${care.name} ti stava aspettando! Al negozietto è arrivata merce nuova.` : `${care.name} ti stava aspettando!`), greet ? 1900 : 500);
   if (!care.home.taught4 && !first) setTimeout(() => { if (!close && !zone && !brain.outside && !moving) { care.home.taught4 = 1; say('Novità: tocca due volte la porta di casa per la passeggiata.'); } }, 5600);
-  if (window.__test) Object.assign(window.__test, { care, brain, dog, room, use, choose, camera, ui, goTo, visit, caught, at, sees, here: () => here, T, toyAt, onScreen, inHand, wash: () => wash, zone: () => zone, get tool() { return tool; } });
+  if (window.__test) Object.assign(window.__test, { moves: { perform, strike }, care, brain, dog, room, use, choose, camera, ui, goTo, visit, caught, at, sees, here: () => here, T, toyAt, onScreen, inHand, wash: () => wash, zone: () => zone, get tool() { return tool; } });
 }
 
 // ——— ciclo ———

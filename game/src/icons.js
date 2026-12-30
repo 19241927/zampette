@@ -32,6 +32,7 @@ export const ICON = {
   face0: s('<circle cx="16" cy="16" r="14" fill="#e8674f" stroke="none"/><circle cx="11" cy="13" r="1"/><circle cx="21" cy="13" r="1"/><path d="M10 23c2-4 10-4 12 0"/>'),
   face1: s('<circle cx="16" cy="16" r="14" fill="#f4c04f" stroke="none"/><circle cx="11" cy="13" r="1"/><circle cx="21" cy="13" r="1"/><path d="M11 21h10"/>'),
   face2: s('<circle cx="16" cy="16" r="14" fill="#8ccb7a" stroke="none"/><circle cx="11" cy="13" r="1"/><circle cx="21" cy="13" r="1"/><path d="M9.500 18.500c2 6 11 6 13 0"/>'),
+  mosse: s('<circle cx="17" cy="6" r="3.500" fill="currentColor"/><path d="M17 11l-2 8 5 9M15 19l-6 8M16 13l-8-3-2-6M17 13l9 1"/>'),
   su: s('<path d="M16 27V6M8 13l8-8 8 8"/>'),
   giu: s('<path d="M16 5v21M8 19l8 8 8-8"/>'),
   giro: s('<path d="M26 16a10 10 0 1 1-3-7M24 3v7h-7"/>'),

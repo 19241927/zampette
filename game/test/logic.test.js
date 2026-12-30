@@ -1,3 +1,4 @@
+import { SPECIALS, perform } from '../src/moves.js';
 import { FINDS, pickFind } from '../src/treasures.js';
 import { Battle, BEAT, INTRO, ROUNDS, MOVES } from '../src/battle.js';
 import test from 'node:test';
@@ -211,8 +212,18 @@ test('la passeggiata: impara il guinzaglio e tiene i tesori', () => {
   const seen = new Set(); for (let i = 0; i < 4000; i++) seen.add(pickFind({})); assert.equal(seen.size, Object.keys(FINDS).length); assert.equal(new Care({ home: { coins: 5 } }).home.wins, 0);
 });
 
-test('la gara di ballo: a tempo si vince, fermi si perde', () => {
-  const play = (wins, late, wrong) => { const b = new Battle(wins); for (let r = 0; r < ROUNDS; r++) for (let i = 0; i < 4; i++) { const k = b.rounds[r][i], got = b.tap(wrong ? Object.keys(MOVES).find((m) => m !== k) : k, (INTRO + r * 8 + 4 + i) * BEAT + late); assert.equal(got.r, r); assert.equal(got.i, i); assert.equal(b.tap(k, (INTRO + r * 8 + 4 + i) * BEAT + late), null); } return b; };
-  for (const w of [0, 3, 30]) { const b = play(w, 0.05); assert.equal(b.mine, Battle.max); assert.ok(b.won); const l = play(w, 0.25); assert.equal(l.mine, Battle.max * 0.6); assert.equal(l.won, w < 6); assert.ok(!play(w, 0, true).won); assert.ok(!new Battle(w).won); assert.equal(b.rival(999), b.goal); assert.ok(play(w, -0.2).mine > 0); }
-  const b = new Battle(0); assert.equal(b.tap('su', 1), null); assert.equal(b.tap('su', (INTRO + 1) * BEAT), null); assert.equal(b.at(0).turn, 'via'); assert.equal(b.at((INTRO + 0.1) * BEAT).turn, 'lui'); assert.equal(b.at((INTRO + 4.1) * BEAT).turn, 'noi'); assert.equal(b.at((INTRO + 32.1) * BEAT).turn, 'fine');
+test('i tesori sono rari, ma prima o poi arrivano', () => {
+  const c = Care.adopt('husky', 'A', 0); let n = 0; for (let i = 0; i < 6000; i++) if (c.lucky()) n++; assert.ok(n > 300 && n < 620, `${n}`); const d = Care.adopt('husky', 'B', 0); let k = 1; while (!d.lucky(() => 0.99)) k++; assert.equal(k, 22);
+});
+
+test('la battaglia di ballo: a tempo si vince, fermi si perde', () => {
+  const play = (wins, late, wrong) => { const b = new Battle(wins); let t = 0; const used = new Set(); for (; t < 90 && b.at(t).turn !== 'fine'; t += 0.02) { b.step(t); const s = b.segs.find((q) => q.turn === 'noi' && t >= q.from * BEAT - 0.2 && t < (q.from + 4) * BEAT); if (!s || late === null) continue; for (let i = 0; i < 4; i++) { const id = `${s.r}.${i}`, at = (s.from + i) * BEAT + late; if (!used.has(id) && t >= at) { used.add(id); const k = b.rounds[s.r][i]; if (!b.over) { const got = b.tap(wrong ? Object.keys(MOVES).find((m) => m !== k) : k, at); if (got) assert.deepEqual([got.r, got.i], [s.r, i]); assert.equal(b.tap(k, at), null); } } } } assert.ok(b.over, 'finisce'); assert.ok(b.rounds.length <= ROUNDS); b.time = t; return b; };
+  for (const w of [0, 3, 30]) { const b = play(w, 0.05); assert.ok(b.won); assert.equal(b.his, 0); assert.ok(b.supers >= 2); assert.ok(b.time > 15 && b.time < 50, `${b.time}`); const l = play(w, 0.22); assert.ok(l.won); assert.equal(l.supers, 0); assert.ok(!play(w, null).won); assert.ok(!play(w, 0, true).won); }
+  const b = new Battle(0); assert.equal(b.tap('su', 1), null); assert.equal(b.at(0).turn, 'via'); assert.equal(b.at((INTRO + 0.1) * BEAT).turn, 'lui'); assert.equal(b.at((INTRO + 4.1) * BEAT).turn, 'noi');
+});
+
+test('le mosse speciali: la prima subito, poi servono punti', () => {
+  const c = Care.adopt('corgi', 'A', 0); assert.equal(c.dance(false).learned, null); assert.equal(c.moves.length, 0); assert.ok(c.dance(true).learned); assert.equal(c.moves.length, 1); assert.deepEqual(c.dance(true), { points: 1, learned: null }); assert.deepEqual([c.dance(true, 1, 90).points, c.moves.length, c.groove], [3, 2, 0]);
+  let n = 0; while (c.moves.length < 7) { c.dance(true, 0, 0); n++; } assert.equal(n, 21); assert.equal(c.nextMove, 0); assert.equal(c.dance(true, 1, 100).learned, null); assert.equal(new Set(c.moves).size, 7);
+  const d = new Care(JSON.parse(JSON.stringify(c))); assert.equal(d.moves.length, 7); assert.deepEqual(new Care({}).moves, []); for (const k in SPECIALS) for (let u = 0; u <= 1; u += 0.01) { const p = perform(k, u); assert.ok(p.pose && Number.isFinite(p.rot) && Number.isFinite(p.y || 0)); }
 });
