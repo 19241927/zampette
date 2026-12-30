@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { AREA, YARD, SPOTS, SOLID, DOOR } from './room.js';
 import { angle } from './dog.js';
+import { dishOf } from './kitchen.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -336,18 +337,46 @@ export class Brain {
     }
     this.pour = null; room.bag(null);
     if (p.level < 0.12) { room.bowl(null, 0); dog.joy = 0.3; dog.tilt = 0.35; yield* this.wait(1); return; }
-    care.serve(kind); io.changed(); const best = kind !== 'crocchette';
+    care.serve(kind); io.changed(); const bad = kind === 'poltiglia' && care.trait.habit !== 'food', name = care.name;
     for (let t = 0; t < 0.35; t += this.dt) { room.bowl(kind, p.level, this.dt); yield; }
     yield* this.go(bx + ux * r, bz + uz * r, 0.8); yield* this.turn(bx, bz, 0.08); dog.pose = 'eat'; dog.look = null;
-    const E = 2 + 3.5 * p.level;
+    if (bad) { // annusa, ci ripensa, assaggia e ne lascia metà
+      dog.jaw = 0; yield* this.wait(1); dog.pose = 'stand'; yield* this.turn(this.eye().x, this.eye().z); dog.look = this.eye(); dog.joy = 0; dog.tilt = 0.4; io.sound('whine'); io.say(`${name} annusa la poltiglia e ti guarda perplesso.`); yield* this.wait(2);
+      dog.tilt = 0; dog.look = null; yield* this.turn(bx, bz, 0.08); dog.pose = 'eat'; yield* this.wait(0.5);
+    }
+    const E = (2 + 3.5 * p.level) * (bad ? 0.5 : 1), eats = bad ? 0.5 : 1;
     for (let t = 0, m = 0; t < E; t += this.dt) {
-      dog.jaw = 0.4 + Math.sin(t * 15) * 0.4; room.bowl(kind, p.level * (1 - Math.max(0, t - 0.5) / (E - 0.5)), this.dt); care.give('fame', this.dt * 50 * p.level / E);
+      dog.jaw = 0.4 + Math.sin(t * 15) * 0.4; room.bowl(kind, p.level * (1 - eats * Math.max(0, t - 0.5) / (E - 0.5)), this.dt); care.give('fame', this.dt * 50 * eats * p.level / E);
       if ((m -= this.dt) < 0) { m = 0.32; io.sound('munch'); }
       yield;
     }
     room.bowl(null, 0); care.bladder = Math.min(95, care.bladder + 25 * p.level);
     dog.jaw = 0; dog.pose = 'stand'; yield* this.turn(this.eye().x, this.eye().z);
-    dog.pose = 'sit'; dog.look = this.eye(); dog.jaw = 0; dog.pant = 1; io.hearts(best ? 10 : 2); if (best) { care.give('coccole', 15); io.sound('bark'); io.say(`${care.name} ha pulito la ciotola: si vede che l'hai cucinata tu!`); } io.changed(); yield* this.wait(1.6);
+    dog.look = this.eye(); dog.jaw = 0; yield* this.react(kind); io.changed();
+  }
+
+  /** Che cosa ne pensa di quello che ha mangiato: conta il piatto e conta com'è venuto. */
+  *react(kind) {
+    const { dog, io } = this, { care } = io, name = care.name, stars = care.home.tasty[kind] || 1, what = dishOf(kind).name.toLowerCase();
+    dog.pose = 'sit';
+    if (kind === 'crocchette') { dog.pant = 1; io.hearts(2); yield* this.wait(1.6); return; }
+    if (kind === 'poltiglia') {
+      if (care.trait.habit === 'food') { dog.pant = 1; io.hearts(3); io.say(`Poltiglia? ${name} ha pulito la ciotola lo stesso. È proprio un golosone.`); yield* this.wait(2); return; }
+      dog.joy = 0; const y0 = dog.root.rotation.y; for (let t = 0; t < 0.9; t += this.dt) { dog.root.rotation.y = y0 + Math.sin(t * 24) * 0.14; yield; } dog.root.rotation.y = y0;
+      io.say(`${name} ne ha lasciata metà. Forse questi ingredienti non vanno insieme.`); io.sound('whine'); yield* this.wait(2); return;
+    }
+    const love = care.trait.loves === kind, first = love && !care.loved; if (love) care.loved = true;
+    care.give('coccole', [4, 10, 18][stars - 1] * (love ? 2 : 1)); dog.pant = 1; dog.joy = 0.4 + stars * 0.2; io.hearts([3, 6, 10][stars - 1] + (love ? 5 : 0));
+    io.say(first ? `Hai scoperto il piatto preferito di ${name}: ${what}!` : love ? `Il suo piatto preferito! ${name} è al settimo cielo.` : [`${name} ha mangiato, ma si può fare di meglio.`, `A ${name} è piaciuto!`, `${name} ha pulito la ciotola: cucini benissimo!`][stars - 1]);
+    if (stars > 1 || love) io.sound('bark');
+    if (stars === 3 || love) for (let t = 0; t < (love ? 2.6 : 1.4); t += this.dt) { dog.pose = Math.floor(t * 4) % 2 ? 'bow' : 'stand'; yield; }
+    dog.pose = 'sit'; yield* this.wait(1.6);
+  }
+
+  /** Non ha capito: inclina la testa da una parte e dall'altra. */
+  *puzzled() {
+    const { dog, io } = this; yield* this.turn(this.eye().x, this.eye().z, 0.1); dog.look = this.eye(); dog.pose = 'sit'; dog.pant = 0; io.huh(); io.sound('yip');
+    for (const a of [0.45, -0.45, 0.3]) { dog.tilt = a; yield* this.wait(0.75); } dog.tilt = 0; yield* this.wait(0.3);
   }
 
   /** Movimento del dito sulla scatola: su e giù fa cadere le crocchette. */
@@ -420,7 +449,7 @@ export class Brain {
     const { dog, io } = this;
     yield* this.turn(this.eye().x, this.eye().z, 0.1);
     dog.pose = 'stand'; dog.look = this.eye(); dog.pant = 0; yield* this.wait(0.35); dog.joy = 0.8;
-    if (!did) { dog.pose = 'sit'; dog.tilt = 0.42; done(); yield* this.wait(1.1); dog.tilt = -0.42; yield* this.wait(1); dog.tilt = 0; return; }
+    if (!did) { done(); yield* this.puzzled(); return; }
     if (did === 'parla') { dog.pose = 'sit'; for (let i = 0; i < 3; i++) { io.sound('bark'); yield* this.wait(0.6); } done(); yield* this.wait(1.6); }
     else if (did === 'gira') {
       dog.look = null; for (let t = 0; t < 1.7; t += this.dt) { dog.root.rotation.y += this.dt * Math.PI * 4 / 1.7; dog.gait += this.dt * 16; this.run = 0.8; yield; }

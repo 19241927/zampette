@@ -75,7 +75,7 @@ header { display: flex; align-items: center; justify-content: space-between; pad
 .shelf button[aria-pressed=true] { background: var(--sun); }
 .shelf button[aria-disabled=true] { background: #75605a; color: #fff; }
 .shelf small { display: block; font-size: 13px; font-weight: 500; }
-.dye { display: flex; justify-content: space-between; gap: 6px; width: 100%; padding: 3px; }
+.dye { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 10px; width: 100%; padding: 3px; }
 .dye button { width: 46px; height: 46px; border-radius: 50%; background: var(--c); border: 4px solid var(--paper); box-shadow: 0 0 0 2px var(--line); }
 .dye button[aria-pressed=true] { box-shadow: 0 0 0 3px var(--ink); }
 #fx > .vapore { width: 44px; height: 44px; margin: -22px; animation-duration: 1.6s; }
@@ -140,3 +140,13 @@ header { display: flex; align-items: center; justify-content: space-between; pad
 .trait { width: 100%; background: #f4e8d3; border-radius: 18px; padding: 11px 14px; text-align: left; line-height: 1.3; } .trait b { display: block; font-size: 18px; }
 .album { width: 100%; max-height: 58vh; overflow-y: auto; touch-action: pan-y; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .album button { position: relative; background: #f4e8d3; border-radius: 18px; padding: 6px 4px 9px; font-size: 14px; font-weight: 700; line-height: 1.1; min-width: 0; } .album img { display: block; width: 100%; aspect-ratio: 1; }
 .album .shut img { filter: brightness(0); opacity: .22; } .album .shut::after { content: '?'; position: absolute; left: 0; right: 0; top: 50%; margin-top: -44px; font-size: 40px; font-weight: 800; color: var(--paper); text-shadow: 0 2px 0 #43302b66; } .album .shut { color: var(--soft); } .album .mine { background: #fbe0a0; }
+
+.purse { display: inline-flex; align-items: center; gap: 6px; font-weight: 800; font-size: 18px; background: #f4e8d3; border-radius: 20px; padding: 4px 14px 4px 6px; } .purse svg { width: 28px; height: 28px; }
+.awning { width: calc(100% + 44px); margin: -24px -22px 0; height: 30px; background: repeating-linear-gradient(90deg, var(--coral) 0 28px, #fffaf0 28px 56px); border-radius: 28px 28px 0 0; -webkit-mask: radial-gradient(circle at 14px 16px, #000 13.500px, transparent 14px) 0 0 / 28px 100% repeat-x, linear-gradient(#000 0 0) 0 0 / 100% 17px no-repeat; mask: radial-gradient(circle at 14px 16px, #000 13.500px, transparent 14px) 0 0 / 28px 100% repeat-x, linear-gradient(#000 0 0) 0 0 / 100% 17px no-repeat; }
+.shopname { display: flex; align-items: center; justify-content: space-between; width: 100%; } .shop { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; } .card h4 { justify-self: start; font-size: 17px; font-weight: 800; margin-bottom: -8px; }
+.shop button { position: relative; background: #f4e8d3; border-radius: 18px; padding: 8px 4px; font-size: 14px; font-weight: 700; line-height: 1.1; display: grid; justify-items: center; align-content: space-between; gap: 5px; min-width: 0; } .shop button > span { width: 52px; height: 52px; display: grid; place-items: center; } .shop button > span svg { width: 100%; height: 100%; } .shop img { width: 62px; height: 62px; margin: -5px; }
+.shop u { width: 40px; height: 40px; border-radius: 50%; background: var(--c); } .shop em { font-style: normal; display: inline-flex; align-items: center; gap: 3px; font-size: 16px; font-weight: 800; } .shop em svg { width: 20px; height: 20px; } .shop [aria-disabled=true] { opacity: .5; } .shop .sure { background: #fbe0a0; } .shop i { position: absolute; right: 7px; top: 6px; font-style: normal; font-size: 13px; color: var(--soft); }
+.pickfood button { background: #f4e8d3; } .pickfood button[aria-pressed=true] { background: #fbe0a0; box-shadow: inset 0 0 0 3px var(--sun); }
+.book { width: 100%; max-height: 54vh; overflow-y: auto; touch-action: pan-y; } .book .unknown span { opacity: .3; filter: grayscale(1) brightness(.6); }
+#fx > .huh { width: max-content; height: auto; margin: 0; font-size: 58px; font-weight: 800; line-height: 1; color: var(--sun); -webkit-text-stroke: 7px #43302b; paint-order: stroke fill; animation: huh 2.2s ease-out forwards; }
+@keyframes huh { 0% { transform: scale(0); } 12% { transform: scale(1.25) rotate(8deg); } 22% { transform: scale(1); } 50% { transform: rotate(-9deg); } 80% { transform: rotate(7deg); opacity: 1; } 100% { transform: translateY(-20px); opacity: 0; } }

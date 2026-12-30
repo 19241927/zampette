@@ -1,3 +1,6 @@
+import { FOODS, combine } from './kitchen.js';
+import { GOODS, stockFor } from './shop.js';
+
 // Regole del gioco, senza grafica: bisogni, crescita, addestramento.
 export const NEEDS = { fame: 'Pappa', gioco: 'Gioco', coccole: 'Coccole', pulito: 'Pulizia' };
 
@@ -13,7 +16,6 @@ export const STAGES = [
 
 // Voci dei menu. `later`: si vede solo un punto interrogativo, il modo per sbloccarle è ancora da decidere.
 export const MENUS = {
-  pappa: { crocchette: { name: 'Crocchette' }, umido: { name: 'Polpette e carote' }, pollo: { name: 'Pollo e riso' }, verdure: { name: 'Verdurine' } },
   gioca: { palla: { name: 'Pallina' }, comandi: { name: 'Comandi' }, altro: { name: 'Altro', later: true } },
   pulisci: { spazzola: { name: 'Spazzola' }, bagno: { name: 'Bagnetto', later: true } },
 };
@@ -26,16 +28,9 @@ export const SKILLS = {
 };
 const ENOUGH = 60;
 
-// Frigo e fornelli: ingredienti e ricette.
-export const FOODS = { manzo: 'Carne', carota: 'Carote', piselli: 'Piselli' };
-export const RECIPES = { umido: ['manzo', 'carota'], verdure: ['carota', 'piselli'] };
-/** Livello allenatore che serve per ogni ricetta. */
-export const RECIPE_LEVEL = { umido: 2, verdure: 3 };
-const START = { manzo: 2, carota: 3, piselli: 2 }, FOOD_MAX = 6;
-
-// A che livello si sbloccano le cose di casa.
-export const COLOR_LEVEL = { corallo: 1, sabbia: 1, mare: 2, sole: 3, bosco: 5, lavanda: 6 };
-export const SHAPE_LEVEL = { ciambella: 1, cuscino: 3, cesta: 5 };
+const START = { manzo: 2, carota: 2 }, FOOD_MAX = 9;
+/** Monete per ogni punto: una stellina ne vale cinque. */
+const COINS = 0.5;
 
 // Livello dell'allenatore, cioè tuo: il cane ha solo la sua età, e il livello resta anche se cambi cane.
 // Una stellina ogni dieci punti (`xp`).
@@ -43,24 +38,24 @@ export const starsOf = (xp) => Math.floor(xp / 10);
 // `BREED_LEVEL`: quando una razza arriva al canile.
 export const BREED_LEVEL = { golden: 1, bassotto: 1, husky: 1, labrador: 2, shiba: 3, beagle: 4, dalmata: 5, carlino: 6, corgi: 7, border: 8, barboncino: 9, pastore: 10, chihuahua: 11, bulldog: 12, samoiedo: 13, sanbernardo: 14 };
 export const TOP_LEVEL = 14;
-/** Il carattere di ogni razza. `rate`: quanto calano i bisogni; `give`: quanto rende una cura; `learn` e `toilet`: quanto impara; `speed`: quanto corre; `habit`: che cosa fa spesso da solo. */
+/** Il carattere di ogni razza. `rate`: quanto calano i bisogni; `give`: quanto rende una cura; `learn` e `toilet`: quanto impara; `speed`: quanto corre; `habit`: che cosa fa spesso da solo; `loves`: il suo piatto preferito. */
 export const TRAITS = {
-  golden: { breed: 'Golden retriever', name: 'Coccolone', does: 'Le coccole valgono di più, e viene spesso a chiedertele.', give: { coccole: 1.4 }, habit: 'beg' },
-  bassotto: { breed: 'Bassotto', name: 'Dormiglione', does: 'Appena può schiaccia un pisolino, e si stanca poco di stare in casa.', rate: { gioco: 0.7 }, habit: 'nap' },
-  husky: { breed: 'Husky', name: 'Chiacchierone', does: 'Ulula quando gli va. Ha tanta energia: vuole giocare spesso.', rate: { gioco: 1.3 }, habit: 'howl' },
-  labrador: { breed: 'Labrador', name: 'Golosone', does: 'Ha fame prima degli altri e controlla di continuo la ciotola.', rate: { fame: 1.3 }, give: { fame: 1.15 }, habit: 'food' },
-  shiba: { breed: 'Shiba inu', name: 'Indipendente', does: 'Sta bene anche da solo: vuole poche coccole e si sporca poco.', rate: { coccole: 0.6, pulito: 0.75 }, habit: 'pose' },
-  beagle: { breed: 'Beagle', name: 'Fiuto da record', does: 'Annusa ogni angolo e impara in fretta a fare la pipì fuori.', toilet: 1.4, habit: 'sniff' },
-  dalmata: { breed: 'Dalmata', name: 'Velocissimo', does: 'Corre più di tutti e ogni tanto parte a razzo per casa.', speed: 1.3, rate: { gioco: 1.2 }, habit: 'zoom' },
-  carlino: { breed: 'Carlino', name: 'Russatore', does: 'Fa tanti pisolini e russa forte. Non si allontana mai molto da te.', rate: { gioco: 0.7 }, habit: 'snore' },
-  corgi: { breed: 'Corgi', name: 'Sederino ballerino', does: 'Balla da solo in mezzo alla stanza. Giocare lo rende felicissimo.', give: { gioco: 1.35 }, habit: 'dance' },
-  border: { breed: 'Border collie', name: 'Genio', does: 'Impara i comandi molto più in fretta degli altri.', learn: 1.6, rate: { gioco: 1.2 }, habit: 'play' },
-  barboncino: { breed: 'Barboncino', name: 'Elegantone', does: 'Resta pulito a lungo e si mette in posa per farsi ammirare.', rate: { pulito: 0.45 }, habit: 'pose' },
-  pastore: { breed: 'Pastore tedesco', name: 'Ubbidiente', does: 'Impara bene comandi e pipì fuori, e fa la guardia alla porta.', learn: 1.3, toilet: 1.3, habit: 'guard' },
-  chihuahua: { breed: 'Chihuahua', name: 'Vocione', does: 'Abbaia a tutto, anche alla porta chiusa. Mangia pochissimo.', rate: { fame: 0.7 }, habit: 'bark' },
-  bulldog: { breed: 'Bulldog francese', name: 'Pigrone', does: 'Vuole giocare poco e dormire molto. Le coccole gli bastano.', speed: 0.85, rate: { gioco: 0.55 }, habit: 'nap' },
-  samoiedo: { breed: 'Samoiedo', name: 'Nuvola di pelo', does: 'Perde ciuffi ovunque, ma spazzolarlo rende tantissimo.', rate: { pulito: 1.2 }, give: { pulito: 1.5 }, habit: 'shed' },
-  sanbernardo: { breed: 'San Bernardo', name: 'Gigante buono', does: 'Si sdraia vicino a te e resta lì. Mangia parecchio.', speed: 0.85, rate: { fame: 1.2 }, give: { coccole: 1.25 }, habit: 'lean' },
+  golden: { breed: 'Golden retriever', name: 'Coccolone', does: 'Le coccole valgono di più, e viene spesso a chiedertele.', give: { coccole: 1.4 }, habit: 'beg', loves: 'polloverdure' },
+  bassotto: { breed: 'Bassotto', name: 'Dormiglione', does: 'Appena può schiaccia un pisolino, e si stanca poco di stare in casa.', rate: { gioco: 0.7 }, habit: 'nap', loves: 'polpettone' },
+  husky: { breed: 'Husky', name: 'Chiacchierone', does: 'Ulula quando gli va. Ha tanta energia: vuole giocare spesso.', rate: { gioco: 1.3 }, habit: 'howl', loves: 'salmoneriso' },
+  labrador: { breed: 'Labrador', name: 'Golosone', does: 'Ha fame prima degli altri e controlla di continuo la ciotola.', rate: { fame: 1.3 }, give: { fame: 1.15 }, habit: 'food', loves: 'spezzatino' },
+  shiba: { breed: 'Shiba inu', name: 'Indipendente', does: 'Sta bene anche da solo: vuole poche coccole e si sporca poco.', rate: { coccole: 0.6, pulito: 0.75 }, habit: 'pose', loves: 'salmonepatate' },
+  beagle: { breed: 'Beagle', name: 'Fiuto da record', does: 'Annusa ogni angolo e impara in fretta a fare la pipì fuori.', toilet: 1.4, habit: 'sniff', loves: 'umido' },
+  dalmata: { breed: 'Dalmata', name: 'Velocissimo', does: 'Corre più di tutti e ogni tanto parte a razzo per casa.', speed: 1.3, rate: { gioco: 1.2 }, habit: 'zoom', loves: 'pollo' },
+  carlino: { breed: 'Carlino', name: 'Russatore', does: 'Fa tanti pisolini e russa forte. Non si allontana mai molto da te.', rate: { gioco: 0.7 }, habit: 'snore', loves: 'dolcetto' },
+  corgi: { breed: 'Corgi', name: 'Sederino ballerino', does: 'Balla da solo in mezzo alla stanza. Giocare lo rende felicissimo.', give: { gioco: 1.35 }, habit: 'dance', loves: 'risocarne' },
+  border: { breed: 'Border collie', name: 'Genio', does: 'Impara i comandi molto più in fretta degli altri.', learn: 1.6, rate: { gioco: 1.2 }, habit: 'play', loves: 'frittata' },
+  barboncino: { breed: 'Barboncino', name: 'Elegantone', does: 'Resta pulito a lungo e si mette in posa per farsi ammirare.', rate: { pulito: 0.45 }, habit: 'pose', loves: 'vellutata' },
+  pastore: { breed: 'Pastore tedesco', name: 'Ubbidiente', does: 'Impara bene comandi e pipì fuori, e fa la guardia alla porta.', learn: 1.3, toilet: 1.3, habit: 'guard', loves: 'spezzatino' },
+  chihuahua: { breed: 'Chihuahua', name: 'Vocione', does: 'Abbaia a tutto, anche alla porta chiusa. Mangia pochissimo.', rate: { fame: 0.7 }, habit: 'bark', loves: 'verdure' },
+  bulldog: { breed: 'Bulldog francese', name: 'Pigrone', does: 'Vuole giocare poco e dormire molto. Le coccole gli bastano.', speed: 0.85, rate: { gioco: 0.55 }, habit: 'nap', loves: 'polpettone' },
+  samoiedo: { breed: 'Samoiedo', name: 'Nuvola di pelo', does: 'Perde ciuffi ovunque, ma spazzolarlo rende tantissimo.', rate: { pulito: 1.2 }, give: { pulito: 1.5 }, habit: 'shed', loves: 'salmonepatate' },
+  sanbernardo: { breed: 'San Bernardo', name: 'Gigante buono', does: 'Si sdraia vicino a te e resta lì. Mangia parecchio.', speed: 0.85, rate: { fame: 1.2 }, give: { coccole: 1.25 }, habit: 'lean', loves: 'risocarne' },
 };
 export const xpFor = (level) => 50 * (level - 1) * (level + 2);
 export const levelOf = (xp) => { let l = 1; while (xp >= xpFor(l + 1)) l++; return l; };
@@ -77,7 +72,7 @@ export class Care {
   constructor(data) {
     Object.assign(this, { breed: 'corgi', name: 'Fido', stage: 0, growth: 0, needs: {}, skills: {}, bladder: 20, toilet: 0, outing: 0, puddle: null, outfit: { collar: 'rosso' }, pension: [], home: null, xp: null, born: 0, last: 0 }, data);
     // La casa è tua, non del cane: ti segue quando li scambi
-    const h = this.home || {}; this.home = { ready: {}, day: null, bed: 'sabbia', shape: 'ciambella', bowl: 'corallo', ...h, food: { ...START, ...h.food } };
+    const h = this.home || {}; this.home = { ready: {}, tasty: {}, day: null, shop: null, bed: 'sabbia', shape: 'ciambella', bowl: 'corallo', ...h, food: { ...(h.food || START) } };
     const old = this.needs; this.needs = {};
     for (const k in NEEDS) this.needs[k] = Number.isFinite(old[k]) ? clamp(old[k]) : 55;
     for (const k of ['bladder', 'toilet', 'outing']) this[k] = Number.isFinite(this[k]) ? clamp(this[k]) : 0;
@@ -85,6 +80,12 @@ export class Care {
     this.stage = Math.max(0, Math.min(STAGES.length - 1, this.stage | 0));
     // Chi giocava prima dei livelli parte da quello che ha già fatto
     if (!Number.isFinite(this.xp)) this.xp = this.growth + STAGES.slice(0, this.stage).reduce((s, q) => s + q.grow, 0);
+    // Chi giocava prima del negozietto tiene quello che aveva già sbloccato
+    const H = this.home, lv = this.level;
+    if (H.prova && !H.owned) Object.assign(H, { owned: Object.keys(GOODS), coins: 5000, food: Object.fromEntries(Object.keys(FOODS).map((k) => [k, FOOD_MAX])) });
+    if (!H.owned) H.owned = Object.keys(GOODS).filter((k) => GOODS[k].level <= lv && !GOODS[k].late);
+    if (!H.known) H.known = [...(lv > 1 ? ['umido'] : []), ...(lv > 2 ? ['verdure'] : [])];
+    if (!Number.isFinite(H.coins)) H.coins = 60 + 20 * (lv - 1);
   }
 
   static adopt(breed, name, now, xp = 0, outfit) {
@@ -92,15 +93,32 @@ export class Care {
   }
 
   get wants() { return Object.keys(NEEDS); }
-  /** Ogni giorno in frigo si aggiungono ingredienti freschi (finché non c'è un negozio). Dice se ne sono arrivati. */
-  restock(day) {
-    const h = this.home, first = h.day === null; if (h.day === day) return false; h.day = day; if (first) return false;
-    for (const k in FOODS) h.food[k] = Math.min(FOOD_MAX, (h.food[k] || 0) + (k === 'carota' ? 2 : 1));
-    return true;
+  /** Dice se è un giorno nuovo dall'ultima volta. */
+  newDay(day) { const h = this.home, first = h.day === null, same = h.day === day; h.day = day; return !first && !same; }
+
+  // ——— negozietto ———
+  /** Quello che si vende oggi: resta uguale fino a domani, anche se compri o sali di livello. */
+  shop(day) { const h = this.home; if (!h.shop || h.shop.day !== day) h.shop = stockFor(day, this.level, h.owned); return h.shop; }
+  owns(id) { return this.home.owned.includes(id); }
+  /** Compra un ingrediente o una cosa della merce di oggi. Falso se non si può. */
+  buy(id) {
+    const h = this.home, s = h.shop, food = FOODS[id], price = (food || GOODS[id]).price;
+    if (h.coins < price || !s) return false;
+    if (food) { if (!(s.left[id] > 0) || (h.food[id] || 0) >= FOOD_MAX) return false; s.left[id]--; h.food[id] = (h.food[id] || 0) + 1; }
+    else { if (!s.goods.includes(id) || this.owns(id)) return false; h.owned.push(id); }
+    h.coins -= price; return true;
   }
-  canCook(dish) { return this.level >= RECIPE_LEVEL[dish] && RECIPES[dish].every((k) => this.home.food[k] > 0); }
-  /** Usa gli ingredienti e mette in frigo due porzioni. */
-  cook(dish, stars = 1) { if (!this.canCook(dish)) return false; if (!this.home.prova) for (const k of RECIPES[dish]) this.home.food[k]--; this.home.ready[dish] = (this.home.ready[dish] || 0) + 2; this.earn(4 + stars * 4); return true; }
+
+  // ——— cucina ———
+  has(keys) { return keys.length > 1 && keys.every((k) => this.home.food[k] > 0); }
+  /** Usa gli ingredienti e mette in frigo due porzioni. Restituisce il piatto e se è una ricetta nuova. */
+  cook(keys, stars = 1) {
+    if (!this.has(keys)) return null; const h = this.home, dish = combine(keys), good = dish !== 'poltiglia', fresh = good && !h.known.includes(dish);
+    if (!h.prova) for (const k of keys) h.food[k]--;
+    h.ready[dish] = (h.ready[dish] || 0) + (good ? 2 : 1); h.tasty[dish] = stars; if (fresh) h.known.push(dish);
+    this.earn(good ? 4 + stars * 4 : 4); if (fresh) this.gain(40);
+    return { dish, fresh };
+  }
   /** Una porzione finisce nella ciotola; le crocchette non finiscono mai. */
   serve(dish) { if (dish !== 'crocchette') this.home.ready[dish] = Math.max(0, (this.home.ready[dish] || 0) - 1); }
 
@@ -109,7 +127,9 @@ export class Care {
   get level() { return levelOf(this.xp); }
   get levelProgress() { const a = xpFor(this.level), b = xpFor(this.level + 1); return (this.xp - a) / (b - a); }
   /** Curarlo fa crescere lui e te; insegnargli qualcosa dà stelline solo a te. */
-  earn(n) { this.growth += n; this.xp += n; }
+  earn(n) { this.growth += n; this.gain(n); }
+  /** Punti da allenatore, e le monete che ne vengono. */
+  gain(n) { this.xp += n; this.home.coins += n * COINS; }
   /** Stelline che mancano al prossimo livello. */
   get starsLeft() { return Math.ceil((xpFor(this.level + 1) - this.xp) / 10); }
   get info() { return STAGES[this.stage]; }
@@ -186,7 +206,7 @@ export class Care {
   practise(skill, ok) {
     const before = this.skills[skill]; this.skills[skill] = clamp(before + (ok ? 20 : 6) * (this.trait.learn || 1));
     // Un passo avanti vale una stellina, saperlo del tutto altre cinque; ripassare vale poco
-    if (ok) { this.give('gioco', 14); this.xp += before >= 100 ? 2 : this.skills[skill] >= 100 ? 60 : 10; } else this.skills[skill] = Math.min(this.skills[skill], Math.max(before, 99));
+    if (ok) { this.give('gioco', 14); this.gain(before >= 100 ? 2 : this.skills[skill] >= 100 ? 60 : 10); } else this.skills[skill] = Math.min(this.skills[skill], Math.max(before, 99));
     return this.skills[skill] >= 100 && before < 100;
   }
 }
@@ -195,7 +215,7 @@ export class Care {
 export function trial(care, now) {
   const c = new Care(JSON.parse(JSON.stringify(care)));
   Object.assign(c, { stage: 2, growth: 0, xp: xpFor(TOP_LEVEL), last: now }); for (const k in SKILLS) c.skills[k] = 100;
-  Object.assign(c.home, { prova: true, food: { manzo: 6, carota: 6, piselli: 6 }, ready: { ...c.home.ready, umido: 2, verdure: 2 } });
+  Object.assign(c.home, { prova: true, coins: 5000, owned: Object.keys(GOODS), food: Object.fromEntries(Object.keys(FOODS).map((k) => [k, FOOD_MAX])), ready: { ...c.home.ready, umido: 2, poltiglia: 1 }, tasty: { ...c.home.tasty, umido: 3 } });
   return c;
 }
 

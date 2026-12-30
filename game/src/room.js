@@ -1,6 +1,7 @@
 // La casa (salotto con cucina), il giardino e il canile.
 import * as THREE from 'three';
 import { box, cyl, ball, mesh, group, mat } from './shapes.js';
+import { FOODS, RECIPES, dishOf } from './kitchen.js';
 
 // Misure della stanza: mezza larghezza, parete di fondo, altezza, e la portafinestra sulla parete destra.
 const WX = 1.6, B = -2.4, TOP = 2.75, DZ = -0.7, DW = 1.3, DH = 2.1;
@@ -22,7 +23,7 @@ export const ZOOM = {
   cucina: [[0.2, 1.62, 0.45], [0.29, 1.0, -2.1], 46], pentola: [[0.2, 1.72, -1.25], [0.22, 0.98, -2.08], 34], tagliere: [[-0.44, 1.72, -1.5], [-0.44, 0.86, -2.1], 33], ciotola: [[0.16, 0.95, 0.75], [0.03, -0.2, -0.85], 32],
   cuccia: [[0.6, 1.3, 2.15], [0.76, -0.28, 0.42], 40], porta: [[-0.8, 1.45, 0.1], [-1.14, 0.95, -2.4], 34],
 };
-export const COLORS = { corallo: '#d98a70', sole: '#ecbd5a', bosco: '#7fa377', mare: '#7ba0b5', lavanda: '#a68fbd', sabbia: '#c4b199' };
+export const COLORS = { corallo: '#d98a70', sole: '#ecbd5a', bosco: '#7fa377', mare: '#7ba0b5', lavanda: '#a68fbd', sabbia: '#c4b199', menta: '#8fc7b0', rosa: '#e3a0b2', notte: '#56618a' };
 export const SHAPES = { ciambella: 'Ciambella', cuscino: 'Cuscino', cesta: 'Cesta' };
 /** Da dove guardi: in casa e affacciato sul giardino. */
 export const EYE = { home: [-0.2, 1.85, 3.75], yard: [WX + 0.05, 1.5, DZ] };
@@ -69,7 +70,15 @@ function paw(p, color, x, y, z, s = 1) {
   return g;
 }
 
-const DISH = { umido: '#b5714a', pollo: '#f3dfae', verdure: '#c9cf86' }, PIECES = { umido: ['#7a3d2a', '#f08a3c'], pollo: ['#e0a55c', '#fffdf4'], verdure: ['#f08a3c', '#6cb04a'] };
+/** I due colori di un piatto pronto. */
+const looks = (dish) => { const r = RECIPES[dish]; return r ? r.sets[0].map((k) => FOODS[k].color) : ['#6d6a3f', '#8f8a58']; };
+// Forma di quello che si affetta: profilo da 0 a 1, larghezza di una fetta, fuori e dentro.
+const oval = (r, p = 0.5) => (t) => r * Math.max(0.12, (1 - (2 * t - 1) ** 2)) ** p;
+const LOAF = {
+  carota: { r: (t) => 0.037 - t * 0.023, w: 0.05, out: '#f08a3c', in: '#f7b06a', leaf: true }, patata: { r: oval(0.05), w: 0.036, out: '#c99a5c', in: '#f4e2a4' },
+  pollo: { r: (t) => 0.05 * Math.max(0.15, Math.sin(Math.PI * Math.min(1, t * 0.8 + 0.16))) ** 0.7, w: 0.042, out: '#f0b9a0', in: '#f7d2c0', flat: 0.75 }, salmone: { r: oval(0.052, 0.3), w: 0.044, out: '#f0805c', in: '#f7a88a', flat: 0.6 },
+  zucca: { r: oval(0.062, 0.3), w: 0.038, out: '#d9772a', in: '#f5b04c' }, mela: { r: oval(0.066), w: 0.03, out: '#d2483f', in: '#fbf0cc', stem: true },
+};
 
 export function makeRoom(style = STYLE) {
   const scene = new THREE.Scene(), l = lights(scene), parts = {};
@@ -137,21 +146,39 @@ export function makeRoom(style = STYLE) {
   const stew = group(kt, PX, 1.015, PZ), broth = cyl(stew, 0.109, 0.109, 0.008, 24, '#ffffff', 0, 0, 0), bits = Array.from({ length: 12 }, (_, i) => ball(stew, 0.02, '#ffffff', Math.cos(i * 2.4) * 0.09 * Math.sqrt((i + 1) / 12), 0.006, Math.sin(i * 2.4) * 0.09 * Math.sqrt((i + 1) / 12), 0)); broth.castShadow = false;
   const ladle = group(kt, PX, 1.02, PZ); { const q = cyl(ladle, 0.009, 0.009, 0.3, 8, '#c99a66', 0.06, 0.13, 0); q.rotation.z = -0.3; ball(ladle, 0.026, '#c99a66', 0.02, 0.0, 0); }
   /** Pentola sul fuoco: `dish` null la richiude; `turn` è quanto hai girato, `done` da 0 a 1. */
-  function cooking(dish, turn = 0, done = 0) {
+  function cooking(dish, turn = 0, done = 0, keys = null) {
     lidPot.visible = !dish; stew.visible = ladle.visible = !!dish; if (!dish) return;
-    const [one, two] = PIECES[dish]; broth.material = mat(DISH[dish]); bits.forEach((o, i) => { o.material = mat(i % 2 ? one : two); o.scale.setScalar(1.25 - done * 0.45); });
+    const c = keys ? keys.map((k) => FOODS[k].color) : looks(dish), mush = dish === 'poltiglia', mix = (a, b, t) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), Math.round(t * 12) / 12).getHexString();
+    broth.material = mat(mix('#ecdcb4', dishOf(dish).broth, done)); bits.forEach((o, i) => { o.material = mat(mush ? mix(c[i % c.length], '#6d6a3f', done * 0.8) : c[i % c.length]); o.scale.setScalar(1.25 - done * 0.45); });
     stew.rotation.y = -turn * 0.6; ladle.position.set(PX + Math.cos(turn) * 0.045, 1.02, PZ + Math.sin(turn) * 0.045);
   }
   cooking(null);
-  // Tagliere: qui si affettano le carote e si fanno le polpette
+  // Tagliere: qui si affetta, si impasta, si sgrana, si rompe e si sciacqua
   const bd = group(kt, -0.28, 0.91, 0.04); box(bd, 0.46, 0.022, 0.32, '#e0b27c', 0, 0.011, 0); cyl(bd, 0.018, 0.018, 0.024, 14, '#b98a58', 0.2, 0.012, -0.12).castShadow = false;
-  const SEG = 7, SW = 0.05, carrot = group(bd, 0, 0.058, 0.01), slices = [], marks = [], rad = (i) => 0.037 - i * 0.0032;
-  for (let i = 0; i < SEG; i++) {
-    const q = group(carrot), m = mesh(q, new THREE.CylinderGeometry(rad(i + 1), rad(i), SW, 18), mat('#f08a3c', { flatShading: false })); m.rotation.z = -Math.PI / 2;
-    const f = mesh(q, new THREE.CylinderGeometry(rad(i + 1) * 0.55, rad(i) * 0.55, SW + 0.001, 14), mat('#f7b06a', { flatShading: false })); f.rotation.z = -Math.PI / 2; f.castShadow = false; slices.push(q);
+  const SEG = 7, loaf = group(bd, 0, 0.058, 0.01), slices = [], marks = []; let LW = 0.05;
+  for (let i = 0; i < SEG; i++) slices.push(group(loaf));
+  for (let j = 0; j < SEG - 1; j++) { const m = mesh(loaf, new THREE.TorusGeometry(1, 0.055, 6, 28), new THREE.MeshBasicMaterial({ color: '#ffffff' })); m.rotation.y = Math.PI / 2; m.castShadow = false; marks.push(m); }
+  /** Mette sul tagliere l'ingrediente da affettare, già diviso in fette. */
+  function layLoaf(food) {
+    const F = LOAF[food]; LW = F.w; loaf.scale.set(1, F.flat || 1, 1); let top = 0; for (let i = 0; i <= 20; i++) top = Math.max(top, F.r(i / 20)); loaf.position.y = 0.022 + top * (F.flat || 1);
+    slices.forEach((q, i) => {
+      for (const o of [...q.children]) { q.remove(o); o.geometry.dispose(); }
+      const pts = Array.from({ length: 7 }, (_, n) => new THREE.Vector2(F.r((i + n / 6) / SEG), (n / 6 - 0.5) * LW)), side = mesh(q, new THREE.LatheGeometry(pts, 28), mat(F.out, { flatShading: false, side: THREE.DoubleSide })); side.rotation.z = -Math.PI / 2;
+      for (const e of [0, 6]) { const c = mesh(q, new THREE.CircleGeometry(pts[e].x, 28), mat((i === 0 && !e) || (i === SEG - 1 && e) ? F.out : F.in, { flatShading: false }), pts[e].y, 0, 0); c.rotation.y = e ? Math.PI / 2 : -Math.PI / 2; c.castShadow = false; }
+      if (!i && F.leaf) for (let n = 0; n < 5; n++) { const lf = box(q, 0.07, 0.008, 0.012, n % 2 ? '#4f9a57' : '#6cb04a', -LW / 2 - 0.03, 0, 0); lf.rotation.set(0, (n - 2) * 0.35, 0.2); }
+      if (i === 3 && F.stem) { cyl(q, 0.004, 0.005, 0.04, 8, '#6b4634', 0, 0.075, 0); const lf = ball(q, 0.018, '#5a9e4f', 0.018, 0.085, 0); lf.scale.set(1.2, 0.3, 0.6); }
+    });
+    marks.forEach((m, j) => m.scale.set(1, 1, 1).multiplyScalar(F.r((j + 1) / SEG) + 0.0015));
   }
-  for (let i = 0; i < 5; i++) { const lf = box(slices[0], 0.07, 0.008, 0.012, i % 2 ? '#4f9a57' : '#6cb04a', -SW / 2 - 0.03, 0, 0); lf.rotation.set(0, (i - 2) * 0.35, 0.2); }
-  for (let j = 0; j < SEG - 1; j++) { const m = mesh(carrot, new THREE.TorusGeometry(rad(j + 1) + 0.002, 0.0022, 6, 24), new THREE.MeshBasicMaterial({ color: '#ffffff' })); m.rotation.y = Math.PI / 2; m.castShadow = false; marks.push(m); }
+  // Uova: due colpi e si aprono
+  const eggs = [-0.095, 0.095].map((x) => {
+    const q = group(bd, x, 0.022, 0), shell = mat('#f3d9bd', { flatShading: false, side: THREE.DoubleSide }), half = (from) => new THREE.SphereGeometry(0.052, 24, 12, 0, Math.PI * 2, from, Math.PI / 2);
+    const up = mesh(q, half(0), shell, 0, 0.05, 0), low = mesh(q, half(Math.PI / 2), shell, 0, 0.05, 0), crack = mesh(q, new THREE.TorusGeometry(0.0525, 0.0022, 5, 14), '#7a5a48', 0, 0.05, 0); crack.rotation.x = Math.PI / 2; up.scale.y = 1.35;
+    const white = cyl(q, 0.066, 0.07, 0.008, 28, '#fffdf4', 0, 0.004, 0), yolk = mesh(q, new THREE.SphereGeometry(0.03, 20, 12), mat('#f7b93a', { flatShading: false }), 0, 0.012, 0); yolk.scale.y = 0.6; return { q, up, low, crack, white, yolk };
+  });
+  // Riso nella ciotola d'acqua: da torbida diventa limpida
+  const rice = group(bd, 0, 0.022, 0.005), tub = mesh(rice, new THREE.CylinderGeometry(0.128, 0.09, 0.07, 32, 1, true), mat('#7ba0b5', { flatShading: false, side: THREE.DoubleSide }), 0, 0.035, 0), water = cyl(rice, 0.117, 0.117, 0.004, 32, '#efe9d8', 0, 0.05, 0), grains = group(rice, 0, 0.052, 0); tub.receiveShadow = false; water.castShadow = false;
+  for (let i = 0; i < 46; i++) { const a = i * 2.4, r = 0.1 * Math.sqrt((i + 0.5) / 46), o = ball(grains, 0.0085, '#fffdf4', Math.cos(a) * r, 0, Math.sin(a) * r); o.scale.set(1.7, 0.8, 0.8); o.rotation.y = i * 1.3; o.castShadow = false; }
   // Baccelli: il coperchio scivola via e si vedono i piselli
   const pods = [[-0.12, -0.06], [0.1, -0.07], [-0.1, 0.08], [0.12, 0.07]].map(([x, z], n) => {
     const q = group(bd, x, 0.036, z), shell = (c, y) => { const m = mesh(q, new THREE.SphereGeometry(1, 24, 12), mat(c, { flatShading: false }), 0, y, 0); m.scale.set(0.09, 0.02, 0.032); return m; };
@@ -161,17 +188,22 @@ export function makeRoom(style = STYLE) {
   const knife = group(bd); box(knife, 0.004, 0.06, 0.2, '#dfe6e8', 0, 0.03, -0.02); box(knife, 0.018, 0.026, 0.11, '#6b4634', 0, 0.045, 0.135);
   const lumps = [[-0.12, -0.06], [0.1, -0.07], [-0.1, 0.08], [0.12, 0.07]].map(([x, z], n) => { const q = group(bd, x, 0.05, z); return { q, rough: mesh(q, new THREE.DodecahedronGeometry(0.05, 0), '#b9624c', 0, 0, 0), round: mesh(q, new THREE.SphereGeometry(0.043, 20, 14), mat('#a9503d', { flatShading: false }), 0, 0, 0), n }; });
   const prep = {
-    marks: SEG - 1, lumps: lumps.length, done: [],
-    /** `step`: 'carote', 'polpette', 'piselli' oppure null per riporre tutto. */
-    show(step) { carrot.visible = knife.visible = step === 'carote'; this.done = []; this.lay(); lumps.forEach((l, i) => { l.q.visible = step === 'polpette'; this.roll(i, 0, 0); }); pods.forEach((l, i) => { l.q.visible = step === 'piselli'; this.open(i, 0); }); if (step === 'carote') this.knife(0.16, 0); },
-    lay() { let n = 0; const all = this.done.filter(Boolean).length, x0 = -SEG * SW / 2 + SW / 2; slices.forEach((q, i) => { if (i && this.done[i - 1]) n++; q.position.x = x0 + i * SW + (n - all / 2) * 0.012; if (i < SEG - 1) { marks[i].position.x = q.position.x + SW / 2; marks[i].visible = !this.done[i]; } }); },
+    marks: SEG - 1, done: [],
+    /** Prepara il tagliere per un ingrediente, oppure `null` per riporre tutto. */
+    show(food) {
+      const work = food && FOODS[food].work; this.done = []; loaf.visible = knife.visible = work === 'chop'; if (work === 'chop') { layLoaf(food); this.lay(); this.knife(0.16, 0); }
+      lumps.forEach((l, i) => { l.q.visible = work === 'roll'; this.roll(i, 0, 0); }); pods.forEach((l, i) => { l.q.visible = work === 'open'; this.open(i, 0); }); eggs.forEach((l, i) => { l.q.visible = work === 'egg'; this.crack(i, 0); }); rice.visible = work === 'rinse'; this.rinse(0, 0);
+    },
+    crack(i, n) { const e = eggs[i], open = n > 1; e.crack.visible = n === 1; e.white.visible = e.yolk.visible = open; e.up.position.set(open ? 0.045 : 0, open ? 0.05 : 0.05, open ? -0.075 : 0); e.up.rotation.x = open ? 2.7 : 0; e.low.position.set(open ? -0.04 : 0, 0.05, open ? -0.075 : 0); },
+    rinse(p, spin) { grains.rotation.y = -spin; water.material = mat('#' + new THREE.Color('#efe9d8').lerp(new THREE.Color('#a9dcec'), Math.round(p * 10) / 10).getHexString()); },
+    lay() { let n = 0; const all = this.done.filter(Boolean).length, x0 = -SEG * LW / 2 + LW / 2; slices.forEach((q, i) => { if (i && this.done[i - 1]) n++; q.position.x = x0 + i * LW + (n - all / 2) * 0.012; if (i < SEG - 1) { marks[i].position.x = q.position.x + LW / 2; marks[i].visible = !this.done[i]; } }); },
     knife(x, down) { knife.position.set(Math.max(-0.21, Math.min(0.21, x)), 0.028 + 0.1 * (1 - down), 0.03); knife.rotation.x = 0.12 * (1 - down); },
     /** Prova a tagliare in `x`: restituisce la distanza dal segno più vicino, o null se non c'era niente da tagliare. */
     cut(x) { let best = null, d = 0.04; marks.forEach((m, j) => { const q = Math.abs(m.position.x - x); if (!this.done[j] && q < d) { d = q; best = j; } }); if (best === null) return null; this.done[best] = true; this.lay(); return d; },
     roll(i, p, spin) { const l = lumps[i]; l.rough.scale.set(1.25 - p * 0.5, 0.75 + p * 0.05, 1.1 - p * 0.35); l.rough.visible = p < 0.95; l.round.scale.setScalar(0.55 + p * 0.45); l.q.rotation.y = spin; },
     open(i, p) { const { lid, peas } = pods[i]; lid.position.z = -p * 0.045; lid.rotation.x = -p * 0.9; peas.forEach((b, j) => { b.position.y = 0.018 + p * 0.008 + (p >= 1 ? (j % 2) * 0.004 : 0); b.position.z = p >= 1 ? 0.012 : 0; }); },
     /** I segni ancora da tagliare, in coordinate del mondo. */
-    marksX() { return marks.filter((m, j) => !this.done[j]).map((m) => m.getWorldPosition(new THREE.Vector3()).toArray()); },
+    marksX() { loaf.updateWorldMatrix(true, true); return marks.filter((m, j) => !this.done[j]).map((m) => m.getWorldPosition(new THREE.Vector3()).toArray()); },
     /** Punto del mondo → coordinate sul tagliere. */
     local(v) { return bd.worldToLocal(v); }, top: 0.97,
   };
@@ -220,19 +252,23 @@ export function makeRoom(style = STYLE) {
     umido: (g, i) => (i % 3 ? ball(g, 0.027, ['#8e4632', '#a65a3e'][i % 2], 0, 0, 0, 1) : cyl(g, 0.026, 0.026, 0.014, 10, '#f08a3c', 0, 0, 0)),
     pollo: (g, i) => (i % 3 ? ball(g, 0.017, '#fffdf4', 0, 0, 0, 0) : box(g, 0.075, 0.026, 0.034, '#f0c98f', 0, 0, 0)),
     verdure: (g, i) => (i % 2 ? cyl(g, 0.03, 0.03, 0.016, 8, '#f08a3c', 0, 0, 0) : ball(g, 0.02, i % 4 ? '#6cb04a' : '#8fce62', 0, 0, 0, 0)),
+    poltiglia: (g, i) => { const o = ball(g, 0.036, ['#7d7a4c', '#6d6a3f', '#8f8a58'][i % 3], 0, 0, 0, 1); o.scale.y = 0.55; return o; },
   };
+  const other = (food) => { const [a, b] = looks(food); return (g, i) => (i % 2 ? ball(g, 0.025, a, 0, 0, 0, 0) : cyl(g, 0.027, 0.027, 0.02, 9, b, 0, 0, 0)); };
   const bag = group(bowl, 0.2, 0.62, 0.18); bag.visible = false; bag.rotation.z = 1.0;
   const bagBody = box(bag, 0.22, 0.32, 0.13, '#ffffff', 0, 0, 0); box(bag, 0.225, 0.05, 0.135, '#fffaf0', 0, 0.12, 0); paw(bag, '#fffaf0', 0, -0.03, 0.068, 0.55);
-  for (const k in piece) {
+  function plate(k) {
+    if (dishes[k]) return; const make = piece[k] || other(k);
     const g = dishes[k] = group(bowl, 0, 0, 0.18); g.visible = false;
     for (let i = 0; i < N; i++) {
       const o = group(g), layer = i < 20 ? 0 : i < 34 ? 1 : 2, a = i * 2.4, rad = [0.108, 0.078, 0.042][layer] * Math.sqrt(((i * 7) % 20 + 1) / 20);
-      piece[k](o, i); o.rotation.set(i * 1.1 % 0.7, i * 1.7, i * 0.9 % 0.6);
+      make(o, i); o.rotation.set(i * 1.1 % 0.7, i * 1.7, i * 0.9 % 0.6);
       o.position.set(Math.cos(a) * rad, 0.14 + layer * 0.027, Math.sin(a) * rad); o.userData.y = o.position.y;
     }
   }
   /** Riempie fino a `level` (0–1): i pezzi nuovi cadono dal sacchetto, quelli mangiati spariscono. */
   function fillBowl(food, level, dt = 0) {
+    if (food) plate(food);
     for (const k in dishes) dishes[k].visible = k === food;
     if (food) dishes[food].children.forEach((o, i) => {
       const f = o.userData.f = i < level * N ? Math.min(1, (o.userData.f || 0) + dt * 3.2) : 0;
@@ -245,7 +281,7 @@ export function makeRoom(style = STYLE) {
   /** La scatola in mano: `lift` segue il dito. */
   function holdBag(food, lift = 0, shake = 0) {
     bag.visible = !!food; if (!food) return;
-    const cooked = food !== 'crocchette'; for (const o of bag.children) o.visible = (o === pan) === cooked; bagBody.material = mat('#4f86b5'); if (cooked) inPan.material = mat(DISH[food]);
+    const cooked = food !== 'crocchette'; for (const o of bag.children) o.visible = (o === pan) === cooked; bagBody.material = mat('#4f86b5'); if (cooked) inPan.material = mat(dishOf(food).broth);
     bag.position.y = 0.66 + lift; bag.rotation.z = 1.05 + shake;
   }
 

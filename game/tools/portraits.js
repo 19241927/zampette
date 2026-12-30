@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Dog, BREEDS } from '../src/dog.js';
+import { NECK, HEAD } from '../src/wardrobe.js';
 
 const S = 176, r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setSize(S * 2, S * 2, false);
 const scene = new THREE.Scene(); scene.add(new THREE.HemisphereLight('#fff', '#c9a585', 2.2)); const sun = new THREE.DirectionalLight('#fff', 2.3); sun.position.set(-2, 4, 4); scene.add(sun);
@@ -14,4 +15,13 @@ for (const b in BREEDS) {
   const x = (lo[0] + hi[0]) / 2, y = (lo[1] + hi[1]) / 2, h = Math.max(hi[0] - lo[0], hi[1] - lo[1]) / 2 * 1.04;
   Object.assign(cam, { left: x - h, right: x + h, top: y + h, bottom: y - h }); cam.updateProjectionMatrix(); r.render(scene, cam); scene.remove(d.root);
   const c = small.getContext('2d'); c.clearRect(0, 0, S, S); c.imageSmoothingQuality = 'high'; c.drawImage(r.domElement, 0, 0, S, S); window.portraits[b] = small.toDataURL('image/webp', 0.86);
+}
+
+// Gli accessori, indossati: per il negozietto
+window.wears = {};
+const pup = new Dog('golden', 0); pup.pose = 'sit'; for (let i = 0; i < 60; i++) pup.update(0.03); scene.add(pup.root); pup.root.rotation.y = 0.35;
+for (const [slot, items] of [['neck', NECK], ['head', HEAD]]) for (const k in items) {
+  pup.wear({ collar: 'azzurro', [slot]: k }); pup.blink = 1; pup.update(0.001); pup.root.updateMatrixWorld(true); const at = pup.headAt();
+  const cam = new THREE.OrthographicCamera(-0.21, 0.21, 0.21, -0.21, 0.1, 20); const y = at.y + (slot === 'head' ? 0.055 : -0.045); cam.position.set(at.x, y + 0.6, at.z + 5); cam.lookAt(at.x, y, at.z); r.render(scene, cam);
+  const c = small.getContext('2d'); c.clearRect(0, 0, S, S); c.drawImage(r.domElement, 0, 0, S, S); window.wears[k] = small.toDataURL('image/webp', 0.8);
 }

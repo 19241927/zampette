@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Care, trial, swap, pupsOf, BREED_LEVEL, levelOf, isNight, TRAITS, STAGES, NEEDS, SKILLS } from '../src/logic.js';
 import { PORTRAITS } from '../src/portraits.js';
+import { FOODS, RECIPES, combine } from '../src/kitchen.js';
+import { stockFor } from '../src/shop.js';
 import { SIGNS, read } from '../src/gestures.js';
 
 test('ogni età ha gli stessi bisogni, ma con ritmi diversi', () => {
@@ -132,21 +134,30 @@ test('ogni giorno tre cuccioli diversi tra loro, solo di razze sbloccate', () =>
   assert.notDeepEqual(pupsOf(20000, 7), pupsOf(20001, 7));
 });
 
-test('si cucina con quello che c\'è in frigo, e la casa resta cambiando cane', () => {
-  let c = Care.adopt('golden', 'A', 0);
-  assert.equal(c.restock(10), false); assert.deepEqual(c.home.food, { manzo: 2, carota: 3, piselli: 2 });
-  assert.equal(c.cook('umido'), false); c.xp = 200; assert.equal(c.cook('verdure'), false); // ricette chiuse
-  assert.ok(c.cook('umido', 3)); assert.equal(c.xp, 216); assert.ok(c.cook('umido')); assert.equal(c.cook('umido'), false);
+test('due ingredienti giusti fanno una ricetta, a caso viene poltiglia', () => {
+  assert.equal(combine(['carota', 'manzo']), 'umido'); assert.equal(combine(['piselli', 'pollo', 'carota']), 'polloverdure'); assert.equal(combine(['mela', 'salmone']), 'poltiglia'); assert.equal(combine(['salmone', 'riso', 'piselli']), 'salmoneriso'); assert.equal(combine(['salmone', 'mela', 'uovo']), 'poltiglia');
+  const seen = new Map(); for (const k in RECIPES) for (const s of RECIPES[k].sets) { assert.equal(combine([...s].reverse()), k); assert.ok(s.every((f) => FOODS[f])); const id = [...s].sort().join(); assert.ok(!seen.has(id), id); seen.set(id, k); }
+  for (const b in TRAITS) assert.ok(RECIPES[TRAITS[b].loves], b);
+  let c = Care.adopt('golden', 'A', 0); assert.deepEqual([c.home.coins, c.home.known.length], [60, 0]);
+  assert.deepEqual(c.cook(['manzo', 'carota'], 3), { dish: 'umido', fresh: true }); assert.equal(c.home.ready.umido, 2); assert.equal(c.home.food.manzo, 1);
+  assert.equal(c.cook(['manzo', 'carota'], 1).fresh, false); assert.equal(c.cook(['manzo', 'carota']), null);
   c.serve('umido'); c.serve('crocchette'); assert.equal(c.home.ready.umido, 3);
-  c.home.bed = 'mare'; c = swap(c, Care.adopt('husky', 'B', 0), 5);
-  assert.deepEqual([c.home.bed, c.home.ready.umido, c.pension[0].home], ['mare', 3, undefined]);
-  assert.equal(c.restock(11), true); assert.deepEqual(c.home.food, { manzo: 1, carota: 3, piselli: 3 }); assert.equal(c.restock(11), false);
+  c.home.bed = 'mare'; c = swap(c, Care.adopt('husky', 'B', 0), 5); assert.deepEqual([c.home.bed, c.home.ready.umido, c.home.known, c.pension[0].home], ['mare', 3, ['umido'], undefined]);
+});
+
+test('al negozietto si compra solo la merce di oggi, e solo con le monete', () => {
+  const c = Care.adopt('golden', 'A', 0), s = c.shop(100); assert.equal(s.food.length, 3); assert.equal(new Set(s.food).size, 3); assert.equal(s.goods.length, 3);
+  const had = c.home.food[s.food[0]] || 0, was = c.home.coins; assert.ok(c.buy(s.food[0])); assert.equal(c.home.food[s.food[0]], had + 1); assert.equal(c.home.coins, was - FOODS[s.food[0]].price);
+  c.home.coins = 1000; assert.ok(c.buy(s.food[0]) && c.buy(s.food[0])); assert.equal(c.buy(s.food[0]), false); assert.ok(c.buy(s.goods[1])); assert.ok(c.owns(s.goods[1])); assert.equal(c.buy(s.goods[1]), false); assert.equal(c.buy('head:corona'), false);
+  assert.equal(c.shop(100), s); c.home.coins = 0; const t = c.shop(101); assert.ok(!t.goods.includes(s.goods[1])); assert.equal(c.buy(t.food[0]), false);
+  for (let d = 0; d < 300; d++) { const q = stockFor(20000 + d, 14, []); assert.equal(new Set(q.food).size, 3); assert.notEqual(combine(q.food.slice(0, 2)), 'poltiglia'); }
+  const old = new Care({ xp: 520, home: { food: { manzo: 1 }, bed: 'sole' } }); assert.ok(old.owns('color:sole') && old.owns('head:cappellino') && !old.owns('head:corona') && !old.owns('head:paglia')); assert.deepEqual(old.home.known, ['umido', 'verdure']); assert.deepEqual(old.home.food, { manzo: 1 });
 });
 
 test('la modalità prova lavora su una copia', () => {
   const real = Care.adopt('beagle', 'Macchia', 0); real.earn(210); const before = JSON.stringify(real), t = trial(real, 9);
   assert.equal(t.level, 14); assert.equal(t.stage, 2); assert.ok(Object.keys(SKILLS).every((k) => !t.locked(k)));
-  t.needs.fame = 1; t.home.food.manzo = 0; t.cook('umido'); assert.equal(JSON.stringify(real), before);
+  t.needs.fame = 1; t.cook(['manzo', 'uovo']); t.home.coins = 0; t.home.owned.pop(); assert.equal(JSON.stringify(real), before);
 });
 
 test('insegnare dà stelline all\'allenatore, non fa crescere il cane', () => {

@@ -12,6 +12,14 @@ export const ICON = {
   boh: s('<path d="M11 12a5 5 0 1 1 7 4.500c-1.500.700-2 1.500-2 3.500M16 25v.100" stroke-width="3.400"/>'),
   riso: s('<path d="M4 16h24c0 7-5 11-12 11S4 23 4 16z" fill="#7ba0b5" stroke="none"/><path d="M7 15c1-5 5-7 9-7s8 2 9 7z" fill="#fffdf4" stroke="#d9cdb8" stroke-width="1.500"/>'),
   piselli: s('<path d="M3 13c5 11 20 13 26 3-8 2-18 1-26-3z" fill="#4f9a57" stroke="none"/><g fill="#8fce62" stroke="none"><circle cx="11" cy="15" r="3.500"/><circle cx="17" cy="16" r="3.500"/><circle cx="23" cy="15.500" r="3"/></g>'),
+  carota: s('<path d="M20 11c3 3-9 17-13 16S16 8 20 11z" fill="#f08a3c" stroke="none"/><path d="M20 11c0-4 2-6 4-7M21 11c3-2 5-2 7-1" stroke="#4f9a57" stroke-width="3"/>'),
+  salmone: s('<path d="M3 17c5-9 16-9 21-2l5-4c1 4 1 8 0 12l-5-4c-5 7-16 7-21-2z" fill="#f08c6a" stroke="none"/><circle cx="9" cy="15" r="1.500" fill="#43302b" stroke="none"/><path d="M14 13c2 2 2 6 0 8" stroke="#fbd0be" stroke-width="2"/>'),
+  uovo: s('<path d="M16 4c6 0 10 9 10 14a10 10 0 0 1-20 0C6 13 10 4 16 4z" fill="#f3d9bd" stroke="none"/><path d="M11 12c1-2 2-3 4-4" stroke="#fffaf0" stroke-width="2.500"/>'),
+  patata: s('<path d="M6 21C3 14 9 8 16 8s13 4 11 11-8 8-13 7-7-2-8-5z" fill="#c99a5c" stroke="none"/><path d="M12 15h.100M19 13h.100M17 20h.100M23 18h.100" stroke="#8a6236" stroke-width="2.600"/>'),
+  zucca: s('<path d="M16 10c-3-3-12-2-12 7s7 11 12 10c5 1 12-1 12-10s-9-10-12-7z" fill="#e8912f" stroke="none"/><path d="M16 11v15M11 11c-3 4-3 10 0 15M21 11c3 4 3 10 0 15" stroke="#c46f1c" stroke-width="1.800"/><path d="M16 10c0-3 1-4 3-5" stroke="#4f9a57" stroke-width="3"/>'),
+  mela: s('<path d="M16 11c-3-3-11-2-11 6 0 6 5 11 8 11 1.500 0 2-1 3-1s1.500 1 3 1c3 0 8-5 8-11 0-8-8-9-11-6z" fill="#d2483f" stroke="none"/><path d="M16 11c0-3 1-5 3-6" stroke="#6b4634" stroke-width="2.500"/>'),
+  moneta: s('<circle cx="16" cy="16" r="12" fill="#f2b632" stroke="#c98a1c" stroke-width="2"/><g fill="#fff3cf" stroke="none"><ellipse cx="16" cy="19" rx="4" ry="3.200"/><circle cx="11" cy="15" r="1.700"/><circle cx="14.200" cy="12" r="1.700"/><circle cx="17.800" cy="12" r="1.700"/><circle cx="21" cy="15" r="1.700"/></g>'),
+  letto: s('<path d="M3 19c0-6 6-9 13-9s13 3 13 9-6 7-13 7-13-1-13-7z" fill="currentColor" stroke="none"/><ellipse cx="16" cy="17" rx="8" ry="4" fill="#fff3dd" stroke="none"/>'),
   vapore: s('<path d="M11 26c-4-5 4-7 0-12M20 26c-4-5 4-7 0-12" stroke="#fff" stroke-width="3.500"/>'),
   face0: s('<circle cx="16" cy="16" r="14" fill="#e8674f" stroke="none"/><circle cx="11" cy="13" r="1"/><circle cx="21" cy="13" r="1"/><path d="M10 23c2-4 10-4 12 0"/>'),
   face1: s('<circle cx="16" cy="16" r="14" fill="#f4c04f" stroke="none"/><circle cx="11" cy="13" r="1"/><circle cx="21" cy="13" r="1"/><path d="M11 21h10"/>'),
@@ -34,3 +42,5 @@ export const ICON = {
   cloth: s('<path d="M10 24c8-6 14 2 22-2s14-2 22 2c-2 8 2 14-1 22-8 5-14 0-22 2S16 50 10 46c2-8-2-14 0-22z" fill="#8fc7e8" stroke="#43302b" stroke-width="2.600"/><path d="M18 32c6-2 10 2 16 0M20 40c8-2 14 2 24-1" stroke="#fff"/>', 64),
   brush: s('<g transform="rotate(-24 32 32)" stroke="#43302b" stroke-width="2.600"><rect x="6" y="18" width="34" height="14" rx="6" fill="#e8674f"/><path d="M40 22h16a4 4 0 0 1 0 7H40" fill="#f4c04f"/><path d="M12 33v11M18 33v12M24 33v12M30 33v12M35 33v11"/></g>', 64),
 };
+/** Una ciotola con dentro i colori del piatto. */
+export const dishIcon = (broth, [a, b]) => s(`<g stroke="none"><ellipse cx="16" cy="14" rx="12" ry="5" fill="${broth}"/><circle cx="10" cy="12.500" r="3.200" fill="${a}"/><circle cx="16.500" cy="11" r="3.200" fill="${b}"/><circle cx="22" cy="13" r="3" fill="${a}"/><circle cx="15" cy="15" r="2.600" fill="${b}"/><path d="M3 15c2 3 7 4.500 13 4.500S27 18 29 15c0 7-4 12-13 12S3 22 3 15z" fill="#7ba0b5"/></g>`);
