@@ -13,7 +13,7 @@ export const STAGES = [
 
 // Voci dei menu. `later`: si vede solo un punto interrogativo, il modo per sbloccarle è ancora da decidere.
 export const MENUS = {
-  pappa: { crocchette: { name: 'Crocchette' }, umido: { name: 'Bocconcini', cook: true }, pollo: { name: 'Pollo e riso', cook: true }, verdure: { name: 'Verdurine', cook: true } },
+  pappa: { crocchette: { name: 'Crocchette' }, umido: { name: 'Polpette e carote' }, pollo: { name: 'Pollo e riso' }, verdure: { name: 'Verdurine' } },
   gioca: { palla: { name: 'Pallina' }, comandi: { name: 'Comandi' }, altro: { name: 'Altro', later: true } },
   pulisci: { spazzola: { name: 'Spazzola' }, bagno: { name: 'Bagnetto', later: true } },
 };
@@ -27,9 +27,14 @@ export const SKILLS = {
 const ENOUGH = 60;
 
 // Frigo e fornelli: ingredienti e ricette.
-export const FOODS = { pollo: 'Pollo', riso: 'Riso', carota: 'Carote', piselli: 'Piselli', manzo: 'Manzo' };
-export const RECIPES = { pollo: ['pollo', 'riso'], verdure: ['carota', 'piselli'], umido: ['manzo', 'carota'] };
-const START = { pollo: 1, riso: 2, carota: 2, piselli: 2, manzo: 1 }, FOOD_MAX = 6;
+export const FOODS = { manzo: 'Carne', carota: 'Carote' };
+export const RECIPES = { umido: ['manzo', 'carota'] };
+const START = { manzo: 2, carota: 2 }, FOOD_MAX = 6;
+
+// A che livello si sbloccano le cose di casa.
+export const COOK_LEVEL = 2;
+export const COLOR_LEVEL = { corallo: 1, sabbia: 1, mare: 2, sole: 3, bosco: 5, lavanda: 6 };
+export const SHAPE_LEVEL = { ciambella: 1, cuscino: 3, cesta: 5 };
 
 // Livello del giocatore: resta anche se cambi cane. `BREED_LEVEL`: quando una razza arriva al canile.
 export const BREED_LEVEL = { golden: 1, bassotto: 1, husky: 1, beagle: 4, corgi: 7 };
@@ -63,17 +68,17 @@ export class Care {
   }
 
   get wants() { return Object.keys(NEEDS); }
-  /** Ogni giorno in frigo si aggiungono tre ingredienti (finché non c'è un negozio). Dice se ne sono arrivati. */
+  /** Ogni giorno in frigo si aggiunge un ingrediente per tipo (finché non c'è un negozio). Dice se ne sono arrivati. */
   restock(day) {
     const h = this.home, first = h.day === null; if (h.day === day) return false; h.day = day; if (first) return false;
-    const keys = Object.keys(FOODS); for (let i = 0; i < 3; i++) { const k = keys[(day * 2 + i) % keys.length]; h.food[k] = Math.min(FOOD_MAX, (h.food[k] || 0) + 1); }
+    for (const k in FOODS) h.food[k] = Math.min(FOOD_MAX, (h.food[k] || 0) + 1);
     return true;
   }
   canCook(dish) { return RECIPES[dish].every((k) => this.home.food[k] > 0); }
   /** Usa gli ingredienti e mette in frigo due porzioni. */
-  cook(dish) { if (!this.canCook(dish)) return false; for (const k of RECIPES[dish]) this.home.food[k]--; this.home.ready[dish] = (this.home.ready[dish] || 0) + 2; this.earn(8); return true; }
+  cook(dish, stars = 1) { if (!this.canCook(dish)) return false; if (!this.home.prova) for (const k of RECIPES[dish]) this.home.food[k]--; this.home.ready[dish] = (this.home.ready[dish] || 0) + 2; this.earn(4 + stars * 4); return true; }
   /** Una porzione finisce nella ciotola; le crocchette non finiscono mai. */
-  serve(dish) { if (RECIPES[dish]) this.home.ready[dish] = Math.max(0, (this.home.ready[dish] || 0) - 1); }
+  serve(dish) { if (dish !== 'crocchette') this.home.ready[dish] = Math.max(0, (this.home.ready[dish] || 0) - 1); }
 
   /** Come sta, in una faccina: 2 bene, 1 così così, 0 male. */
   get face() { const v = this.wants.map((k) => this.needs[k]), low = Math.min(...v), all = v.reduce((a, b) => a + b, 0) / v.length; return low < 15 || all < 35 ? 0 : low < 35 || all < 50 ? 1 : 2; }
@@ -158,6 +163,14 @@ export class Care {
     if (ok) this.give('gioco', 14);
     return ok;
   }
+}
+
+/** Modalità prova: tutto sbloccato, su una copia. Il salvataggio vero resta da parte. */
+export function trial(care, now) {
+  const c = new Care(JSON.parse(JSON.stringify(care)));
+  Object.assign(c, { stage: 2, growth: 0, xp: xpFor(10), last: now }); for (const k in SKILLS) c.skills[k] = 100;
+  Object.assign(c.home, { prova: true, food: { manzo: 6, carota: 6 }, ready: { ...c.home.ready, umido: 2 } });
+  return c;
 }
 
 // ——— pensione ———

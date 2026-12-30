@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Care, swap, pupsOf, BREED_LEVEL, levelOf, isNight, STAGES, NEEDS, SKILLS } from '../src/logic.js';
+import { Care, trial, swap, pupsOf, BREED_LEVEL, levelOf, isNight, STAGES, NEEDS, SKILLS } from '../src/logic.js';
 
 test('ogni età ha gli stessi bisogni, ma con ritmi diversi', () => {
   assert.equal(new Set(STAGES.map((s) => JSON.stringify(s.rate))).size, 3);
@@ -132,12 +132,16 @@ test('ogni giorno tre cuccioli diversi tra loro, solo di razze sbloccate', () =>
 
 test('si cucina con quello che c\'è in frigo, e la casa resta cambiando cane', () => {
   let c = Care.adopt('golden', 'A', 0);
-  assert.equal(c.restock(10), false); const before = { ...c.home.food };
-  assert.ok(c.cook('pollo')); assert.equal(c.home.ready.pollo, 2); assert.equal(c.home.food.pollo, before.pollo - 1);
-  assert.equal(c.cook('pollo'), false); // il pollo è finito
-  c.serve('pollo'); c.serve('crocchette'); assert.equal(c.home.ready.pollo, 1);
+  assert.equal(c.restock(10), false); assert.deepEqual(c.home.food, { manzo: 2, carota: 2 });
+  assert.ok(c.cook('umido', 3)); assert.equal(c.xp, 16); assert.ok(c.cook('umido')); assert.equal(c.cook('umido'), false);
+  c.serve('umido'); c.serve('crocchette'); assert.equal(c.home.ready.umido, 3);
   c.home.bed = 'mare'; c = swap(c, Care.adopt('husky', 'B', 0), 5);
-  assert.deepEqual([c.home.bed, c.home.ready.pollo, c.pension[0].home], ['mare', 1, undefined]);
-  const sum = () => Object.values(c.home.food).reduce((a, b) => a + b, 0), n = sum();
-  assert.equal(c.restock(11), true); assert.equal(sum(), n + 3); assert.equal(c.restock(11), false);
+  assert.deepEqual([c.home.bed, c.home.ready.umido, c.pension[0].home], ['mare', 3, undefined]);
+  assert.equal(c.restock(11), true); assert.deepEqual(c.home.food, { manzo: 1, carota: 1 }); assert.equal(c.restock(11), false);
+});
+
+test('la modalità prova lavora su una copia', () => {
+  const real = Care.adopt('beagle', 'Macchia', 0); real.earn(210); const before = JSON.stringify(real), t = trial(real, 9);
+  assert.equal(t.level, 10); assert.equal(t.stage, 2); assert.ok(Object.keys(SKILLS).every((k) => !t.locked(k)));
+  t.needs.fame = 1; t.home.food.manzo = 0; t.cook('umido'); assert.equal(JSON.stringify(real), before);
 });

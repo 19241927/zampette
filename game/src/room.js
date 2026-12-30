@@ -19,7 +19,7 @@ export const THINGS = {
 };
 /** Da dove si guarda una zona: occhio, punto guardato, larghezza in gradi. */
 export const ZOOM = {
-  cucina: [[0.2, 1.62, 0.45], [0.29, 1.0, -2.1], 46], pentola: [[0.2, 1.72, -1.25], [0.22, 0.98, -2.08], 34], ciotola: [[0.16, 0.95, 0.75], [0.03, -0.2, -0.85], 32],
+  cucina: [[0.2, 1.62, 0.45], [0.29, 1.0, -2.1], 46], pentola: [[0.2, 1.72, -1.25], [0.22, 0.98, -2.08], 34], tagliere: [[-0.44, 1.72, -1.5], [-0.44, 0.86, -2.1], 33], ciotola: [[0.16, 0.95, 0.75], [0.03, -0.2, -0.85], 32],
   cuccia: [[0.6, 1.3, 2.15], [0.76, -0.28, 0.42], 40], porta: [[-0.8, 1.45, 0.1], [-1.14, 0.95, -2.4], 34],
 };
 export const COLORS = { corallo: '#d98a70', sole: '#ecbd5a', bosco: '#7fa377', mare: '#7ba0b5', lavanda: '#a68fbd', sabbia: '#c4b199' };
@@ -143,6 +143,32 @@ export function makeRoom(style = STYLE) {
     stew.rotation.y = -turn * 0.6; ladle.position.set(PX + Math.cos(turn) * 0.045, 1.02, PZ + Math.sin(turn) * 0.045);
   }
   cooking(null);
+  // Tagliere: qui si affettano le carote e si fanno le polpette
+  const bd = group(kt, -0.28, 0.91, 0.04); box(bd, 0.46, 0.022, 0.32, '#e0b27c', 0, 0.011, 0); cyl(bd, 0.018, 0.018, 0.024, 14, '#b98a58', 0.2, 0.012, -0.12).castShadow = false;
+  const SEG = 7, SW = 0.05, carrot = group(bd, 0, 0.058, 0.01), slices = [], marks = [], rad = (i) => 0.037 - i * 0.0032;
+  for (let i = 0; i < SEG; i++) {
+    const q = group(carrot), m = mesh(q, new THREE.CylinderGeometry(rad(i + 1), rad(i), SW, 18), mat('#f08a3c', { flatShading: false })); m.rotation.z = -Math.PI / 2;
+    const f = mesh(q, new THREE.CylinderGeometry(rad(i + 1) * 0.55, rad(i) * 0.55, SW + 0.001, 14), mat('#f7b06a', { flatShading: false })); f.rotation.z = -Math.PI / 2; f.castShadow = false; slices.push(q);
+  }
+  for (let i = 0; i < 5; i++) { const lf = box(slices[0], 0.07, 0.008, 0.012, i % 2 ? '#4f9a57' : '#6cb04a', -SW / 2 - 0.03, 0, 0); lf.rotation.set(0, (i - 2) * 0.35, 0.2); }
+  for (let j = 0; j < SEG - 1; j++) { const m = mesh(carrot, new THREE.TorusGeometry(rad(j + 1) + 0.002, 0.0022, 6, 24), new THREE.MeshBasicMaterial({ color: '#ffffff' })); m.rotation.y = Math.PI / 2; m.castShadow = false; marks.push(m); }
+  const knife = group(bd); box(knife, 0.004, 0.06, 0.2, '#dfe6e8', 0, 0.03, -0.02); box(knife, 0.018, 0.026, 0.11, '#6b4634', 0, 0.045, 0.135);
+  const lumps = [[-0.12, -0.06], [0.1, -0.07], [-0.1, 0.08], [0.12, 0.07]].map(([x, z], n) => { const q = group(bd, x, 0.05, z); return { q, rough: mesh(q, new THREE.DodecahedronGeometry(0.05, 0), '#b9624c', 0, 0, 0), round: mesh(q, new THREE.SphereGeometry(0.043, 20, 14), mat('#a9503d', { flatShading: false }), 0, 0, 0), n }; });
+  const prep = {
+    marks: SEG - 1, lumps: lumps.length, done: [],
+    /** `step`: 'carote', 'polpette' oppure null per riporre tutto. */
+    show(step) { carrot.visible = knife.visible = step === 'carote'; this.done = []; this.lay(); lumps.forEach((l, i) => { l.q.visible = step === 'polpette'; this.roll(i, 0, 0); }); if (step === 'carote') this.knife(0.16, 0); },
+    lay() { let n = 0; const all = this.done.filter(Boolean).length, x0 = -SEG * SW / 2 + SW / 2; slices.forEach((q, i) => { if (i && this.done[i - 1]) n++; q.position.x = x0 + i * SW + (n - all / 2) * 0.012; if (i < SEG - 1) { marks[i].position.x = q.position.x + SW / 2; marks[i].visible = !this.done[i]; } }); },
+    knife(x, down) { knife.position.set(Math.max(-0.21, Math.min(0.21, x)), 0.028 + 0.1 * (1 - down), 0.03); knife.rotation.x = 0.12 * (1 - down); },
+    /** Prova a tagliare in `x`: restituisce la distanza dal segno più vicino, o null se non c'era niente da tagliare. */
+    cut(x) { let best = null, d = 0.04; marks.forEach((m, j) => { const q = Math.abs(m.position.x - x); if (!this.done[j] && q < d) { d = q; best = j; } }); if (best === null) return null; this.done[best] = true; this.lay(); return d; },
+    roll(i, p, spin) { const l = lumps[i]; l.rough.scale.set(1.25 - p * 0.5, 0.75 + p * 0.05, 1.1 - p * 0.35); l.rough.visible = p < 0.95; l.round.scale.setScalar(0.55 + p * 0.45); l.q.rotation.y = spin; },
+    /** I segni ancora da tagliare, in coordinate del mondo. */
+    marksX() { return marks.filter((m, j) => !this.done[j]).map((m) => m.getWorldPosition(new THREE.Vector3()).toArray()); },
+    /** Punto del mondo → coordinate sul tagliere. */
+    local(v) { return bd.worldToLocal(v); }, top: 0.97,
+  };
+  prep.show(null);
   const potAt = new THREE.Vector3(-0.16 + PX, 1.03, B + 0.3 + PZ); for (const q of [-1, 1]) box(kt, 0.05, 0.015, 0.03, S.pot, PX + q * 0.135, 1.02, PZ);
   flatOn(kt, 1.12, 0.42, 0.015, '#dfe7df', 0, 1.12, -0.285); for (let i = 1; i < 5; i++) flatOn(kt, 0.008, 0.42, 0.004, '#cdd8ce', -0.56 + i * 0.224, 1.12, -0.276); flatOn(kt, 1.12, 0.008, 0.004, '#cdd8ce', 0, 1.12, -0.276);
 
@@ -184,7 +210,7 @@ export function makeRoom(style = STYLE) {
   const N = 44, dishes = {};
   const piece = {
     crocchette: (g, i) => ball(g, 0.024, ['#a9713f', '#8c5a30', '#c08a4e'][i % 3], 0, 0, 0, 0),
-    umido: (g, i) => box(g, 0.05, 0.034, 0.042, ['#8e4632', '#a65a3e', '#7a3828'][i % 3], 0, 0, 0),
+    umido: (g, i) => (i % 3 ? ball(g, 0.027, ['#8e4632', '#a65a3e'][i % 2], 0, 0, 0, 1) : cyl(g, 0.026, 0.026, 0.014, 10, '#f08a3c', 0, 0, 0)),
     pollo: (g, i) => (i % 3 ? ball(g, 0.017, '#fffdf4', 0, 0, 0, 0) : box(g, 0.075, 0.026, 0.034, '#f0c98f', 0, 0, 0)),
     verdure: (g, i) => (i % 2 ? cyl(g, 0.03, 0.03, 0.016, 8, '#f08a3c', 0, 0, 0) : ball(g, 0.02, i % 4 ? '#6cb04a' : '#8fce62', 0, 0, 0, 0)),
   };
@@ -238,7 +264,7 @@ export function makeRoom(style = STYLE) {
   const col = (a, b, u) => new THREE.Color(a).lerp(new THREE.Color(b), u);
   let dim = 0, open = 0;
   return {
-    scene, toy, parts, bowl: fillBowl, bag: holdBag, setBed, setBowl, cooking, potAt, puddle, doorOpen: false,
+    scene, toy, parts, bowl: fillBowl, bag: holdBag, setBed, setBowl, cooking, prep, potAt, puddle, doorOpen: false,
     /** Porta e luce, secondo l'ora vera; `asleep` abbassa la luce quando dorme, `yard` porta le ombre in giardino. */
     light(hour, asleep, dt, yard) {
       open += ((this.doorOpen ? 1 : 0) - open) * Math.min(1, dt * 5);

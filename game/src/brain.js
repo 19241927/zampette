@@ -305,7 +305,7 @@ export class Brain {
     }
     this.pour = null; room.bag(null);
     if (p.level < 0.12) { room.bowl(null, 0); dog.joy = 0.3; dog.tilt = 0.35; yield* this.wait(1); return; }
-    care.serve(kind); io.changed(); const best = kind === dog.fav && kind !== 'crocchette';
+    care.serve(kind); io.changed(); const best = kind !== 'crocchette';
     for (let t = 0; t < 0.35; t += this.dt) { room.bowl(kind, p.level, this.dt); yield; }
     yield* this.go(bx + ux * r, bz + uz * r, 0.8); yield* this.turn(bx, bz, 0.08); dog.pose = 'eat'; dog.look = null;
     const E = 2 + 3.5 * p.level;
@@ -316,7 +316,7 @@ export class Brain {
     }
     room.bowl(null, 0); care.bladder = Math.min(95, care.bladder + 25 * p.level);
     dog.jaw = 0; dog.pose = 'stand'; yield* this.turn(this.eye().x, this.eye().z);
-    dog.pose = 'sit'; dog.look = this.eye(); dog.jaw = 0; dog.pant = 1; io.hearts(best ? 7 : 3); if (best) { care.give('coccole', 15); io.sound('bark'); io.say(`${care.name} ha pulito la ciotola: è la sua pappa preferita!`); } io.changed(); yield* this.wait(1.6);
+    dog.pose = 'sit'; dog.look = this.eye(); dog.jaw = 0; dog.pant = 1; io.hearts(best ? 10 : 2); if (best) { care.give('coccole', 15); io.sound('bark'); io.say(`${care.name} ha pulito la ciotola: si vede che l'hai cucinata tu!`); } io.changed(); yield* this.wait(1.6);
   }
 
   /** Movimento del dito sulla scatola: su e giù fa cadere le crocchette. */
