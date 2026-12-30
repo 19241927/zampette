@@ -41,3 +41,6 @@ export class Battle {
   }
   get won() { return this.mine >= this.his; }
 }
+
+/** Si piacciono o no? Ogni incontro è a caso: amico, cosi (niente di che), litiga, offeso. */
+export const chemistry = (r) => (r < 0.45 ? 'amico' : r < 0.65 ? 'cosi' : r < 0.88 ? 'litiga' : 'offeso');

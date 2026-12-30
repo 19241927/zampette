@@ -1,6 +1,6 @@
 import { SPECIALS, perform } from '../src/moves.js';
 import { FINDS, pickFind } from '../src/treasures.js';
-import { Battle, BEAT, INTRO, PAUSE, ROUNDS, MOVES } from '../src/battle.js';
+import { Battle, BEAT, INTRO, PAUSE, ROUNDS, MOVES, chemistry } from '../src/battle.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Care, trial, swap, pupsOf, BREED_LEVEL, levelOf, isNight, TRAITS, STAGES, NEEDS, SKILLS, RUGS } from '../src/logic.js';
@@ -226,4 +226,8 @@ test('le mosse speciali: la prima subito, poi servono punti', () => {
   const c = Care.adopt('corgi', 'A', 0); assert.equal(c.dance(false).learned, null); assert.equal(c.moves.length, 0); assert.ok(c.dance(true).learned); assert.equal(c.moves.length, 1); assert.deepEqual(c.dance(true), { points: 1, learned: null }); assert.deepEqual([c.dance(true, 1, 90).points, c.moves.length, c.groove], [3, 2, 0]);
   let n = 0; while (c.moves.length < 7) { c.dance(true, 0, 0); n++; } assert.equal(n, 21); assert.equal(c.nextMove, 0); assert.equal(c.dance(true, 1, 100).learned, null); assert.equal(new Set(c.moves).size, 7);
   const d = new Care(JSON.parse(JSON.stringify(c))); assert.equal(d.moves.length, 7); assert.deepEqual(new Care({}).moves, []); for (const k in SPECIALS) for (let u = 0; u <= 1; u += 0.01) { const p = perform(k, u); assert.ok(p.pose && Number.isFinite(p.rot) && Number.isFinite(p.y || 0)); }
+});
+
+test('simpatie a caso: escono tutte, e gli amici più spesso', () => {
+  const n = {}; for (let i = 0; i < 1000; i++) { const k = chemistry(i / 1000); n[k] = (n[k] || 0) + 1; } assert.deepEqual(Object.keys(n).sort(), ['amico', 'cosi', 'litiga', 'offeso']); assert.ok(n.amico > n.litiga && n.litiga > n.offeso);
 });

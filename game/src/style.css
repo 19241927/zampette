@@ -196,3 +196,5 @@ header { display: flex; align-items: center; justify-content: space-between; pad
 #dpads { transition: opacity .2s, transform .2s; } #walk[data-turn=his] #dpads, #walk[data-turn=''] #dpads { opacity: .28; transform: translateY(14px) scale(.94); } #walk[data-turn=ours] #dpads button { outline: 4px solid var(--teal); outline-offset: -4px; }
 .vs div { transition: opacity .2s, scale .2s; } [data-turn=his] .vs div:first-child, [data-turn=ours] .vs div + div { opacity: .6; } [data-turn=his] .vs div + div, [data-turn=ours] .vs div:first-child { scale: 1.04; }
 #dslots span { position: relative; } #dslots span::after { content: ''; position: absolute; inset: -4px; border-radius: 18px; border: 4px solid var(--sun); transform: scale(calc(1 + var(--r, 9) * .8)); opacity: calc(1.6 - var(--r, 9) * 1.6); pointer-events: none; } [data-turn=his] #dslots span::after { display: none; } [data-turn=his] #dslots .on { border-color: var(--deep); }
+
+#fx > .grr { width: max-content; height: auto; margin: 0; font-size: 34px; font-weight: 800; line-height: 1; color: #ff8d74; -webkit-text-stroke: 6px #43302b; paint-order: stroke fill; animation: bam .95s ease-out forwards; }

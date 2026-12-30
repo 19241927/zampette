@@ -264,6 +264,8 @@ function openWalk(care) {
     say: tell, changed: save, beat,
     hearts: (n) => { for (let i = 0; i < n; i++) setTimeout(() => { const [x, y] = above(walk.dog.headAt(), -20); float('heart', x + (Math.random() - 0.5) * 60, y); play('heart'); }, i * 140); },
     sound: (n) => { if (['bark', 'yip', 'wuf'].includes(n)) walk.dog.yap = n === 'bark' ? 0.4 : 0.16; play(n, pitch(care.stage, care.breed)); },
+    their: (n) => { const q = walk.rival; if (!q) return; q.dog.yap = n === 'bark' ? 0.4 : 0.16; play(n, pitch(care.stage === 0 ? 1 : 2, q.breed)); },
+    grr: (d) => { const [x, y] = above(d.headAt(), -34); float('grr', Math.max(50, Math.min(innerWidth - 60, x)), y, any(['Grrr!', 'Bau!', 'Uff!'])); },
     huh: () => { const [x, y] = above(walk.dog.headAt(), -50); float('huh', Math.min(innerWidth - 60, x + 30), y, '?'); },
     ring: (p, v) => { const e = $('wring'); if (!p) { e.setAttribute('hidden', ''); return; } e.removeAttribute('hidden'); e.style.setProperty('--v', v); const [x, y] = onScreen(p); e.style.transform = `translate(${Math.max(8, Math.min(innerWidth - 70, x - 31))}px,${y - 31}px)`; },
     found(id, fresh) {
@@ -321,7 +323,7 @@ function openWalk(care) {
   };
   eyeAt.set(0, 1.95, 1.1); look(0);
   // Dietro alla schermata di partenza, un pezzo alla volta
-  [350, 800].forEach((ms) => setTimeout(() => { if (!leaving) walk.guests.push(walk.guest()); }, ms)); setTimeout(() => { if (!leaving && !walk.show && !walk.rival) walk.warm(() => renderer.render(walk.scene, camera)); }, 1250); if (!care.home.walks || !care.home.taught5) setTimeout(() => { care.home.taught5 = 1; tell('Tieni il guinzaglio e spingilo su per camminare. Se lo lasci ti fermi, se lo tiri giù lo richiami.'); }, 1900);
+  [300, 620, 940].forEach((ms) => setTimeout(() => { if (!leaving) walk.guests.push(walk.guest()); }, ms)); setTimeout(() => { if (!leaving && !walk.show && !walk.rival) walk.warm(() => renderer.render(walk.scene, camera)); }, 1300); if (!care.home.walks || !care.home.taught5) setTimeout(() => { care.home.taught5 = 1; tell('Tieni il guinzaglio e spingilo su per camminare. Se lo lasci ti fermi, se lo tiri giù lo richiami.'); }, 1900);
   if (window.__test) Object.assign(window.__test, { walk, camera, care, onScreen, renderer, view: () => view });
 }
 
