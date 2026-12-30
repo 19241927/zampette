@@ -3,10 +3,11 @@ import './style.css';
 import { Care, NEEDS, SKILLS, STAGES, MENUS, BREED_LEVEL, PENSION_MAX, TRAITS, TOP_LEVEL, starsOf, trial, levelOf, xpFor, pupsOf, swap, isNight } from './logic.js';
 import { Dog, BREEDS } from './dog.js';
 import { SIGNS, HOW, read } from './gestures.js';
-import { PORTRAITS, WEARS } from './portraits.js';
+import { PORTRAITS } from './portraits.js';
 import { FOODS, RECIPES, combine, dishOf } from './kitchen.js';
 import { GOODS } from './shop.js';
 import { makeRoom, makeKennel, PEN, AREA, SPOTS, DOOR, EYE, THINGS, ZOOM, COLORS, SHAPES } from './room.js';
+import { makeMarket } from './market.js';
 import { Brain } from './brain.js';
 import { COLLARS, NECK, HEAD } from './wardrobe.js';
 import { ICON, dishIcon } from './icons.js';
@@ -89,7 +90,7 @@ function openKennel(care, xp = 0) {
   $('home').hidden = true; $('kennel').hidden = false; closeModal();
   $('ktitle').textContent = care ? 'Pensione' : 'Zampette'; $('ktitle').classList.toggle('small', !!care);
   $('klead').textContent = !care ? 'Al canile c\'è qualcuno che ti aspetta.' : own.length ? 'I tuoi cani e i cuccioli di oggi.' : 'Ogni giorno arrivano tre cuccioli.';
-  $('khome').hidden = !care; $('khome').onclick = () => { play('tap'); drop(scene); openHome(care, false); };
+  $('khome').hidden = !care; $('khome').onclick = () => { play('tap'); travel('Si torna a casa', care.breed, () => { drop(scene); openHome(care, false, 'Eccovi a casa!'); }); };
   $('dots').innerHTML = list.map(() => '<i></i>').join('');
   const show = (i) => {
     at = (i + list.length) % list.length; const b = list[at];
@@ -156,7 +157,86 @@ const sign = (k) => { const p = SIGNS[k], [a, b] = p.slice(-2), t = Math.atan2(b
 const signIcon = (k) => { const [d, tip] = sign(k); return `<svg viewBox="-0.1 -0.1 1.2 1.2"><path class="sign" d="${d}${tip}"/></svg>`; };
 
 
-function openHome(care, first) {
+// ——— negozietto ———
+const LINES = {
+  manzo: 'Carne tenera, è arrivata stamattina.', pollo: 'Pollo bello fresco. Le ossa non le mettiamo, mi raccomando!', salmone: 'Un salmone così non lo trovi tutti i giorni.', uovo: 'Uova del pollaio qui dietro.', riso: 'Il riso sta bene un po\' con tutto.',
+  patata: 'Patate buone. Vanno sempre cotte, eh!', carota: 'Carote croccanti, dolcissime.', piselli: 'Piselli ancora nel baccello.', zucca: 'Con la zucca viene una crema favolosa.', mela: 'Mele dolci. Hai mai provato a farci un dolcetto?',
+};
+const any = (list) => list[Math.random() * list.length | 0];
+
+/** Mentre si va da un posto all'altro: `go` prepara il posto nuovo dietro la schermata. */
+function travel(text, breed, go) {
+  const e = $('going'); if (!e.hidden) return; $('gotext').textContent = text; $('godog').src = PORTRAITS[breed]; e.classList.remove('bye'); e.hidden = false;
+  setTimeout(() => { closeModal(); go(); }, 420); setTimeout(() => { e.classList.add('bye'); }, 2100); setTimeout(() => { e.hidden = true; }, 2450);
+}
+
+function openMarket(care) {
+  const s = care.shop(dayNow()), dog = new Dog(care.breed, care.stage), shop = makeMarket(s, (id) => care.owns(id), dog), ray = new THREE.Raycaster(), eye = new THREE.Vector3(0, 1.5, 2.95), pina = new THREE.Vector3(0, 1.5, -0.7);
+  dog.wear(care.outfit); dog.root.rotation.y = 0.3; dog.pose = 'sit'; for (let i = 0; i < 40; i++) dog.update(0.04);
+  // Un cane grande si sdraia, così non copre le cassette
+  const tall = dog.headAt().y + 0.12, rest = tall > 0.62 ? 'lie' : 'sit'; dog.pose = rest; if (rest === 'lie') { dog.root.rotation.y = 0.75; for (let i = 0; i < 60; i++) dog.update(0.04); }
+  const dz = Math.max(0.86, Math.min(1.12, 2.95 - (1.5 - dog.headAt().y - 0.1) / 0.43)), dx = -0.172 * (2.95 - dz); dog.root.position.set(dx, 0, dz);
+  dog.dirtU.value = Math.max(0, (68 - care.needs.pulito) / 68);
+  let picked = null, text = '', shown = 0, blip = 0, next = 3, cheer = 0, leaving = false; const save = () => { care.last = Date.now(); store.save(care); };
+  const tell = (t) => { text = t; shown = 0; }, priceOf = (id) => (FOODS[id] || GOODS[id]).price, nameOf = (id) => (FOODS[id] || GOODS[id]).name, wearable = (id) => id && /^(head|neck):/.test(id);
+  const poor = (id) => { const n = Math.ceil(priceOf(id) - care.home.coins); return n > 0 ? `${n === 1 ? 'Ti manca una moneta' : `Ti mancano ${n} monete`}. ${FOODS[id] ? 'Fai due coccole e torna!' : 'Se vuoi, fino a stasera resta qui.'}` : ''; };
+  const pitch = () => [1.8, 1.25, 0.88][care.stage] * VOICE[care.breed];
+  $('home').hidden = $('kennel').hidden = true; $('shop').hidden = false;
+
+  function draw() {
+    $('spurse').innerHTML = purse(care); const id = picked && picked.id;
+    $('sname').textContent = id ? nameOf(id) : 'Pina';
+    $('sbuttons').innerHTML = id ? `<button class="main">Lo prendo ${ICON.moneta}${priceOf(id)}</button><button class="pill">No, grazie</button>` : '<button class="pill">Che cosa mi consigli?</button>';
+    const [a, b] = $('sbuttons').children; if (!id) { a.onclick = advise; return; } a.disabled = care.home.coins < priceOf(id); a.onclick = buy; b.onclick = () => { play('tap'); pick(null); tell(any(['Fai con calma.', 'Guarda pure!', 'Come vuoi tu.'])); };
+  }
+  const tags = {}; $('stags').innerHTML = '';
+  for (const id in shop.things) { const e = tags[id] = document.createElement('button'); e.setAttribute('aria-label', `${nameOf(id)}, ${priceOf(id)} monete`); e.onclick = () => pick(shop.things[id]); $('stags').append(e); }
+  const label = () => { for (const id in tags) { const t = shop.things[id], out = !t || (t.food && !s.left[id]); if (out && !t) { tags[id].remove(); delete tags[id]; continue; } tags[id].innerHTML = out ? 'Finito' : `${ICON.moneta}${priceOf(id)}`; tags[id].disabled = out; } };
+  function pick(t) {
+    if (leaving || (t && t.food && !s.left[t.id])) return; if (t === picked) t = null; const was = picked && picked.id; picked = t; if (t) play('tap');
+    if (wearable(was) || (t && wearable(t.id))) { const [slot, k] = t && wearable(t.id) ? t.id.split(':') : []; dog.wear(slot ? { ...care.outfit, [slot]: k } : care.outfit); if (slot) { dog.joy = 1; cheer = 1.2; } }
+    if (t) { const id = t.id, [kind] = id.split(':'), no = poor(id); tell((FOODS[id] ? LINES[id] : wearable(id) ? any([`Guarda come sta bene a ${care.name}!`, `Fatto apposta per ${care.name}!`, `Ma che eleganza, ${care.name}!`]) : kind === 'color' ? 'Con questo ci dipingi la cuccia o la ciotola.' : 'Morbidissima, ci si dorme da re.') + (no ? ` ${no}` : '')); }
+    draw();
+  }
+  function buy() {
+    const t = picked, id = t.id; if (!care.buy(id)) { play('tap'); tell(poor(id) || 'Ne hai già il frigo pieno! Prima cucina qualcosa.'); draw(); return; }
+    picked = null; play('coin'); setTimeout(() => play('bounce'), 560); shop.pina.nod();
+    if (wearable(id)) { const [slot, k] = id.split(':'); care.outfit = { ...care.outfit, [slot]: k }; delete shop.things[id]; t.item.visible = false; cheer = 1.5; dog.joy = 1; tell(`Glielo lascio addosso! ${care.name} sta benissimo.`); play('bark', pitch()); dog.yap = 0.4; }
+    else { shop.take(t); tell(FOODS[id] ? any(['Ecco a te!', 'Ottima scelta.', 'Te lo metto nella borsa.', 'Buona cucina!']) : 'Te lo porto a casa io. Lo trovi toccando due volte la cuccia o la ciotola.'); }
+    save(); label(); draw();
+  }
+  let told = 0;
+  function advise() {
+    play('tap'); shop.pina.nod(); const [a, b] = s.food.map((k) => FOODS[k].name.toLowerCase()), love = RECIPES[care.trait.loves].sets[0];
+    tell([`Oggi prenderei ${a} e ${b}: insieme stanno proprio bene.`, care.loved ? `${care.name} ha già il suo piatto preferito, vero? Ogni tanto faglielo!` : `Sai che cosa piace a quelli come ${care.name}? Qualcosa con ${any(love.map((k) => FOODS[k].name.toLowerCase()))}.`, 'Domani mi arriva altra roba. Passa a trovarmi!'][told++ % 3]);
+  }
+  function home() { if (leaving) return; leaving = true; play('tap'); save(); travel('Si torna a casa', care.breed, () => { $('shop').hidden = true; drop(shop.scene); openHome(care, false, 'Eccovi a casa!'); }); }
+  $('shome').onclick = home;
+  view = {
+    down(e) {
+      ray.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2), camera); const hit = new THREE.Vector3(); let best = null, near = 99;
+      for (const id in shop.things) { const t = shop.things[id]; if (ray.ray.intersectBox(t.box, hit) && hit.distanceTo(camera.position) < near) { near = hit.distanceTo(camera.position); best = t; } }
+      if (ray.ray.intersectBox(new THREE.Box3().setFromObject(dog.root), hit) && hit.distanceTo(camera.position) < near) { play('yip', pitch()); dog.yap = 0.2; cheer = 0.8; dog.joy = 1; const [x, y] = onScreen(dog.headAt()); float('heart', x, y - 30); return; }
+      if (best) pick(best); else if (ray.ray.intersectBox(new THREE.Box3(new THREE.Vector3(-0.35, 0.95, -0.95), new THREE.Vector3(0.35, 1.52, -0.5)), hit) && !picked) advise();
+    },
+    move() {}, up() {},
+    frame(dt) {
+      const wear = picked && wearable(picked.id); aim(wear ? new THREE.Vector3(dx + 0.2, 1.45, dz + 1.1 + tall * 1.7) : eye, wear ? new THREE.Vector3(dx + 0.1, tall * 0.55, dz - 0.3) : new THREE.Vector3(0, 0.52, 0), wear ? 27 : 33, dt, 3.5, 80);
+      if (shown < text.length) { const was = Math.floor(shown); shown = Math.min(text.length, shown + dt * 38); if ((blip -= dt) < 0 && Math.floor(shown) > was) { blip = 0.085; if ($('going').hidden) play('talk'); } $('stext').innerHTML = ''; $('stext').append(text.slice(0, shown)); const rest = document.createElement('span'); rest.textContent = text.slice(shown); $('stext').append(rest); }
+      shop.pina.update(dt, shown < text.length, picked && picked.tag); shop.update(dt, picked);
+      if ((next -= dt) < 0) { next = 2.5 + Math.random() * 3; dog.tilt = (Math.random() - 0.5) * 0.6; dog.watch = any([0, 0, 1]); }
+      dog.look = picked && !wear ? picked.tag : wear || dog.watch ? camera.position : pina; dog.pant = dog.joy > 0.5 ? 1 : 0; cheer = Math.max(0, cheer - dt); if (!cheer) dog.joy += (0.45 - dog.joy) * Math.min(1, dt); dog.pose = wear || (cheer && rest === 'sit') ? 'stand' : rest; dog.root.position.y = cheer && (wear || rest === 'sit') ? Math.abs(Math.sin(cheer * 7.85)) * 0.06 : 0; dog.update(dt);
+      for (const id in tags) { const t = shop.things[id]; if (!t) continue; const [x, y] = onScreen(t.tag); tags[id].style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`; tags[id].style.opacity = wear ? 0 : 1; }
+      renderer.render(shop.scene, camera);
+    },
+    save, back() { if (picked) pick(null); else home(); return true; },
+  };
+  aim(eye, new THREE.Vector3(0, 0.52, 0), 33, 0); label(); draw(); tell('');
+  setTimeout(() => { if (leaving) return; shop.pina.wave(); tell(care.home.met ? any([`Ciao! E ciao anche a te, ${care.name}!`, `Rieccovi! ${care.name} sta sempre meglio.`, 'Buongiorno! Oggi ho roba buonissima.']) : `Ciao, io sono Pina! E tu devi essere ${care.name}. Toccate quello che vi piace.`); care.home.met = 1; }, 1750);
+  if (window.__test) Object.assign(window.__test, { shop, camera, care, pick: (id) => pick(shop.things[id]) });
+}
+
+function openHome(care, first, greet) {
   const room = makeRoom(), dog = new Dog(care.breed, care.stage); let level = care.level, starsSeen = starsOf(care.xp), cheerIn = 0; dog.wear(care.outfit);
   room.scene.add(dog.root); dog.root.position.set(-0.2, 0, 0.4); dog.root.rotation.y = 0.2;
   const ray = new THREE.Raycaster(), floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -345,24 +425,6 @@ function openHome(care, first) {
     for (const b of c.querySelectorAll('[data-d]')) b.onclick = () => { closeModal(); choose('pappa', b.dataset.d); };
   }
 
-  /** Il negozietto: la merce cambia ogni giorno. */
-  function openShop(leave) {
-    const s = care.shop(dayNow()); let sure = null;
-    const thing = (id) => { const [kind, k] = id.split(':'); return kind === 'color' ? `<u style="--c:${COLORS[k]}"></u>` : kind === 'shape' ? ICON.letto : `<img alt="" src="${WEARS[k]}">`; }, price = (n) => `<em>${ICON.moneta}${n}</em>`;
-    const draw = () => {
-      const top = $('modal').hidden ? 0 : $('modal').firstElementChild.scrollTop, poor = (p) => care.home.coins < p;
-      const c = modal(`<div class="awning"></div><div class="shopname"><h2>Negozietto</h2>${purse(care)}</div><h4>Ingredienti di oggi</h4><div class="shop">${s.food.map((k) => `<button data-buy="${k}" aria-disabled="${!s.left[k] || poor(FOODS[k].price)}"><span>${ICON[k]}</span>${FOODS[k].name}${s.left[k] ? `<i>${s.left[k]}</i>${price(FOODS[k].price)}` : '<em>Finito</em>'}</button>`).join('')}</div>`
-        + `${s.goods.length ? `<h4>Per lui e per la casa</h4><div class="shop">${s.goods.map((id) => { const got = care.owns(id); return `<button data-buy="${id}" class="${sure === id ? 'sure' : ''}" aria-disabled="${got || poor(GOODS[id].price)}"><span>${thing(id)}</span>${GOODS[id].name}${got ? '<em>Preso</em>' : sure === id ? '<em>Lo prendi?</em>' : price(GOODS[id].price)}</button>`; }).join('')}</div>` : '<p>Per ora hai già tutto. Salendo di livello arriva altro.</p>'}<small>Domani arrivano cose diverse.</small><button class="main">Torna a casa</button>`);
-      $('modal').firstElementChild.scrollTop = top; c.querySelector('.main').onclick = leave;
-      for (const b of c.querySelectorAll('[data-buy]')) b.onclick = () => {
-        const id = b.dataset.buy; if (b.getAttribute('aria-disabled') === 'true') { play('tap'); return; }
-        if (GOODS[id] && sure !== id) { sure = id; play('tap'); draw(); return; } // le cose care chiedono conferma
-        sure = null; if (!care.buy(id)) { play('tap'); return; } play('coin'); save(); draw();
-      };
-    };
-    play('door'); draw();
-  }
-
   // ——— in cucina: scegli gli ingredienti, li prepari uno alla volta e vedi che cosa viene ———
   function openBook() {
     play('tap'); const { known } = care.home, all = Object.keys(RECIPES);
@@ -455,8 +517,8 @@ function openHome(care, first) {
     const c = modal(`<h2>Dove andiamo?</h2><div class="places">${place('passeggiata', 'Passeggiata', 1)}${place('negozio', 'Negozietto')}${place('pensione', 'Pensione')}</div><button class="pill">Resto a casa</button>`);
     const stay = () => { closeModal(); leaveZone(); ui(); }; c.querySelector('.pill').onclick = stay;
     for (const b of c.querySelectorAll('[data-to]')) b.onclick = () => {
-      play('tap'); if (b.dataset.to === 'negozio') { openShop(stay); return; } if (b.dataset.to !== 'pensione') { stay(); say('La passeggiata arriva presto.'); return; }
-      closeModal(); save(); brain.putDown(); drop(room.scene); openKennel(care);
+      play('tap'); if (b.dataset.to === 'passeggiata') { stay(); say('La passeggiata arriva presto.'); return; }
+      const shop = b.dataset.to === 'negozio'; closeModal(); save(); brain.putDown(); travel(shop ? 'Si va al negozietto' : 'Si va in pensione', care.breed, () => { drop(room.scene); if (shop) openMarket(care); else openKennel(care); });
     };
   }
 
@@ -608,7 +670,7 @@ function openHome(care, first) {
       const paused = !$('modal').hidden && !growing;
       if (!paused) { care.tick(dt, brain.asleep); brain.update(dt); }
       if ((fun -= dt) < 0 && close && (brain.name === 'near' || brain.name === 'belly')) { dog.shut = 0; dog.joy += (0.7 - dog.joy) * Math.min(1, dt * 2); }
-      room.light(hourNow(), brain.asleep, dt, brain.outside);
+      room.light(hourNow(), dt, brain.outside);
       const p = dog.root.position, s = dog.size, base = new THREE.Vector3(...EYE.home), [fx, fz] = SPOTS.bowl;
       if (brain.name === 'pappa') { if (brain.pour) aim(new THREE.Vector3(fx + 0.32, 1.05, fz + 1.55), new THREE.Vector3(fx - 0.1, 0.4, fz), 30, dt); else aim(new THREE.Vector3(fx + 0.32, 1.0, fz + 1.6), new THREE.Vector3(fx - 0.26, 0.2, fz + 0.1), 40, dt); }
       else if (brain.outside && (brain.recall || p.x < DOOR.x + 0.4)) aim(new THREE.Vector3(0.3, 1.45, SPOTS.door[1] + 0.35), new THREE.Vector3(DOOR.x + 0.4, 0.55, SPOTS.door[1]), 40, dt, 3);
@@ -636,19 +698,19 @@ function openHome(care, first) {
     save, back() { if (!$('modal').hidden) { if (!growing) { closeModal(); if (zone === 'porta') leaveZone(); ui(); } return true; } if (brain.yard) { sendOut(); return true; } if (zone || close || tool || open || brain.pour) { $('back').onclick(); return true; } return false; },
   };
   if (!first) care.away(Date.now());
-  if (!first && io.night()) { brain.name = 'sleep'; brain.script = brain.sleep(true); }
+  if (greet) brain.awake = 240; else if (!first && io.night()) { brain.name = 'sleep'; brain.script = brain.sleep(true); }
   furnish(); const fresh = care.newDay(dayNow());
-  sound.on = !care.mute; $('needs').dataset.stage = ''; buildTools(); ui(); save(); $('kennel').hidden = true; $('home').hidden = false;
+  sound.on = !care.mute; $('needs').dataset.stage = ''; buildTools(); ui(); save(); $('kennel').hidden = $('shop').hidden = true; $('home').hidden = false;
   if (care.puddle) { const [x, z] = care.puddle; room.puddle.position.set(x, 0.003, z); room.puddle.visible = true; }
   $('bubble').dataset.k = ''; $('out').onclick = sendOut;
   aim(new THREE.Vector3(...EYE.home), new THREE.Vector3(0, 0.7, 0), 44, 0, 0, 80);
-  setTimeout(() => say(first ? `Benvenuto a casa, ${care.name}! Tocca il cane per avvicinarti.` : io.night() ? `${care.name} sta dormendo. Se vuoi, toccalo per svegliarlo.` : fresh ? `${care.name} ti stava aspettando! Al negozietto è arrivata merce nuova.` : `${care.name} ti stava aspettando!`), 500);
+  setTimeout(() => say(greet || first ? greet || `Benvenuto a casa, ${care.name}! Tocca il cane per avvicinarti.` : io.night() ? `${care.name} sta dormendo. Se vuoi, toccalo per svegliarlo.` : fresh ? `${care.name} ti stava aspettando! Al negozietto è arrivata merce nuova.` : `${care.name} ti stava aspettando!`), greet ? 1900 : 500);
   if (!care.home.taught && !first) setTimeout(() => { if (!close && !zone && !brain.outside) { care.home.taught = 1; say('Novità: tocca due volte la cucina, la cuccia o le porte per avvicinarti.'); } }, 5600);
   if (window.__test) Object.assign(window.__test, { care, brain, dog, room, use, choose, camera, ui, goTo, zone: () => zone, get tool() { return tool; } });
 }
 
 // ——— ciclo ———
-$('prev').innerHTML = ICON.left; $('next').innerHTML = ICON.right; $('menu').innerHTML = ICON.menu;
+$('steps').innerHTML = [0, 1, 2, 3, 4].map((i) => `<i style="animation-delay:${i * 0.2}s">${ICON.zampa}</i>`).join(''); $('prev').innerHTML = ICON.left; $('next').innerHTML = ICON.right; $('menu').innerHTML = ICON.menu;
 canvas.onpointerdown = (e) => { unlock(); try { canvas.setPointerCapture(e.pointerId); } catch { /* puntatore già finito */ } view.down(e); };
 canvas.onpointermove = (e) => view.move(e);
 canvas.onpointerup = canvas.onpointercancel = (e) => view.up(e);

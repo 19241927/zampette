@@ -39,7 +39,7 @@ export const STYLE = {
 
 const glow = (c, i = 1) => mat(c, { emissive: c, emissiveIntensity: i });
 
-function lights(scene) {
+export function lights(scene) {
   const hemi = new THREE.HemisphereLight('#fff6e8', '#b07a56', 1.7);
   const sun = new THREE.DirectionalLight('#ffe9c9', 2.4);
   sun.position.copy(SUN);
@@ -64,7 +64,7 @@ function planks(p, x0, x1, z0, z1, w, colors) {
 }
 
 const PAW = [[0, -0.05, 0.1, 0.085], [-0.12, 0.06, 0.042, 0.055], [-0.045, 0.12, 0.042, 0.058], [0.045, 0.12, 0.042, 0.058], [0.12, 0.06, 0.042, 0.055]];
-function paw(p, color, x, y, z, s = 1) {
+export function paw(p, color, x, y, z, s = 1) {
   const g = group(p, x, y, z); g.scale.setScalar(s);
   for (const [a, b, rx, ry] of PAW) { const m = mesh(g, new THREE.CircleGeometry(1, 9), color, a, b, 0); m.scale.set(rx, ry, 1); m.castShadow = false; }
   return g;
@@ -305,23 +305,22 @@ export function makeRoom(style = STYLE) {
   for (const [x, z, r] of [[0, 0, 0.15], [0.13, 0.05, 0.09], [-0.11, 0.08, 0.1], [-0.03, -0.12, 0.08]]) { const m = cyl(puddle, r, r, 0.004, 20, wet, x, r * 0.02, z); m.castShadow = false; }
 
   const col = (a, b, u) => new THREE.Color(a).lerp(new THREE.Color(b), u);
-  let dim = 0, open = 0;
+  let open = 0;
   return {
     scene, toy, parts, bowl: fillBowl, bag: holdBag, setBed, setBowl, cooking, prep, potAt, puddle, doorOpen: false,
-    /** Porta e luce, secondo l'ora vera; `asleep` abbassa la luce quando dorme, `yard` porta le ombre in giardino. */
-    light(hour, asleep, dt, yard) {
+    /** Porta e luce, secondo l'ora vera; `yard` porta le ombre in giardino. */
+    light(hour, dt, yard) {
       open += ((this.doorOpen ? 1 : 0) - open) * Math.min(1, dt * 5);
       leaves[0].rotation.y = open * 1.75; leaves[1].rotation.y = -open * 1.75;
       l.sun.target.position.set(yard ? WX + 2 : 0, 0, yard ? DZ : 0); l.sun.position.copy(SUN).add(l.sun.target.position);
       const day = Math.max(0, Math.min(1, Math.min((hour - 6) / 2, (20.5 - hour) / 2.5)));
       const dusk = Math.max(0, 1 - Math.abs(hour - 19) / 1.6);
-      dim += ((asleep ? 1 : 0) - dim) * Math.min(1, dt * 2);
-      const k = (0.5 + 0.5 * day) * (1 - dim * 0.5);
-      l.hemi.intensity = 1.75 * k; l.sun.intensity = 2.3 * (0.42 + 0.58 * day) * (1 - dim * 0.72);
-      l.hemi.color.copy(col('#b9b4ea', '#fff6e8', day * (1 - dim * 0.6)));
+      const k = 0.5 + 0.5 * day;
+      l.hemi.intensity = 1.75 * k; l.sun.intensity = 2.3 * (0.42 + 0.58 * day);
+      l.hemi.color.copy(col('#b9b4ea', '#fff6e8', day));
       l.sun.color.copy(col('#ffc890', '#ffe9c9', day));
-      ceil.material.emissiveIntensity = 0.42 * day * (1 - dim * 0.8);
-      lamp.intensity = (1 - day) * 3.4 * (1 - dim * 0.4) + dim * 0.8;
+      ceil.material.emissiveIntensity = 0.42 * day;
+      lamp.intensity = (1 - day) * 3.4;
       scene.background.copy(col('#27325f', '#9ddcf0', day)).lerp(new THREE.Color('#f5a37a'), dusk * 0.6);
       grass.material.color.copy(col('#4c7a72', '#86c06b', day));
       sunOrb.material.color.set(day > 0.3 ? '#fff3b8' : '#f4f1ff');

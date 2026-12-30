@@ -28,6 +28,7 @@ export function play(name, pitch = 1) {
   else if (name === 'pee') for (let i = 0; i < 16; i++) noise(0.14, 0.05, 2600 + Math.random() * 500, i * 0.11, 2);
   else if (name === 'door') { noise(0.12, 0.16, 500); tone('sine', [[0, 180], [1, 90]], 0.12, 0.25, 0.05); }
   else if (name === 'whine') tone('triangle', [[0, 700 * pitch], [0.4, 980 * pitch], [1, 620 * pitch]], 0.55, 0.16);
+  else if (name === 'talk') { const f = 290 + Math.random() * 130; tone('triangle', [[0, f], [0.4, f * 1.25], [1, f * 0.9]], 0.075, 0.13, 0, 1500); }
   else if (name === 'coin') { tone('sine', [[0, 990], [1, 990]], 0.09, 0.2); tone('sine', [[0, 1320], [1, 1320]], 0.28, 0.2, 0.08); }
   else if (name === 'splat') { noise(0.3, 0.35, 380, 0, 1.4); tone('sine', [[0, 240], [1, 70]], 0.35, 0.3); }
   else if (name === 'crack') { noise(0.05, 0.4, 2600, 0, 2); noise(0.04, 0.3, 1800, 0.05, 2); }

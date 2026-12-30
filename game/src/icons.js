@@ -18,6 +18,7 @@ export const ICON = {
   patata: s('<path d="M6 21C3 14 9 8 16 8s13 4 11 11-8 8-13 7-7-2-8-5z" fill="#c99a5c" stroke="none"/><path d="M12 15h.100M19 13h.100M17 20h.100M23 18h.100" stroke="#8a6236" stroke-width="2.600"/>'),
   zucca: s('<path d="M16 10c-3-3-12-2-12 7s7 11 12 10c5 1 12-1 12-10s-9-10-12-7z" fill="#e8912f" stroke="none"/><path d="M16 11v15M11 11c-3 4-3 10 0 15M21 11c3 4 3 10 0 15" stroke="#c46f1c" stroke-width="1.800"/><path d="M16 10c0-3 1-4 3-5" stroke="#4f9a57" stroke-width="3"/>'),
   mela: s('<path d="M16 11c-3-3-11-2-11 6 0 6 5 11 8 11 1.500 0 2-1 3-1s1.500 1 3 1c3 0 8-5 8-11 0-8-8-9-11-6z" fill="#d2483f" stroke="none"/><path d="M16 11c0-3 1-5 3-6" stroke="#6b4634" stroke-width="2.500"/>'),
+  zampa: s('<g fill="currentColor" stroke="none"><ellipse cx="16" cy="21" rx="7" ry="6"/><circle cx="6.500" cy="14" r="3"/><circle cx="12.500" cy="8.500" r="3"/><circle cx="19.500" cy="8.500" r="3"/><circle cx="25.500" cy="14" r="3"/></g>'),
   moneta: s('<circle cx="16" cy="16" r="12" fill="#f2b632" stroke="#c98a1c" stroke-width="2"/><g fill="#fff3cf" stroke="none"><ellipse cx="16" cy="19" rx="4" ry="3.200"/><circle cx="11" cy="15" r="1.700"/><circle cx="14.200" cy="12" r="1.700"/><circle cx="17.800" cy="12" r="1.700"/><circle cx="21" cy="15" r="1.700"/></g>'),
   letto: s('<path d="M3 19c0-6 6-9 13-9s13 3 13 9-6 7-13 7-13-1-13-7z" fill="currentColor" stroke="none"/><ellipse cx="16" cy="17" rx="8" ry="4" fill="#fff3dd" stroke="none"/>'),
   vapore: s('<path d="M11 26c-4-5 4-7 0-12M20 26c-4-5 4-7 0-12" stroke="#fff" stroke-width="3.500"/>'),
