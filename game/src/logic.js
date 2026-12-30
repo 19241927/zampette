@@ -1,6 +1,7 @@
 import { FOODS, combine } from './kitchen.js';
 import { GOODS, stockFor } from './shop.js';
 import { TOYS } from './toys.js';
+import { FINDS } from './treasures.js';
 
 // Regole del gioco, senza grafica: bisogni, crescita, addestramento.
 export const NEEDS = { fame: 'Pappa', gioco: 'Gioco', coccole: 'Coccole', pulito: 'Pulizia' };
@@ -76,12 +77,12 @@ const clamp = (v) => Math.max(0, Math.min(100, v));
 
 export class Care {
   constructor(data) {
-    Object.assign(this, { breed: 'corgi', name: 'Fido', stage: 0, growth: 0, needs: {}, skills: {}, bladder: 20, toilet: 0, outing: 0, puddle: null, stairs: false, manners: null, outfit: { collar: 'rosso' }, pension: [], home: null, xp: null, born: 0, last: 0 }, data);
+    Object.assign(this, { breed: 'corgi', name: 'Fido', stage: 0, growth: 0, needs: {}, skills: {}, bladder: 20, toilet: 0, outing: 0, puddle: null, stairs: false, leash: 0, manners: null, outfit: { collar: 'rosso' }, pension: [], home: null, xp: null, born: 0, last: 0 }, data);
     // La casa è tua, non del cane: ti segue quando li scambi
-    const h = this.home || {}; this.home = { ready: {}, tasty: {}, day: null, shop: null, broken: {}, toys: {}, bed: 'sabbia', shape: 'ciambella', bowl: 'corallo', ...h, food: { ...(h.food || START) } };
+    const h = this.home || {}; this.home = { ready: {}, tasty: {}, day: null, shop: null, broken: {}, toys: {}, finds: {}, walks: 0, wins: 0, bed: 'sabbia', shape: 'ciambella', bowl: 'corallo', ...h, food: { ...(h.food || START) } };
     const old = this.needs; this.needs = {};
     for (const k in NEEDS) this.needs[k] = Number.isFinite(old[k]) ? clamp(old[k]) : 55;
-    for (const k of ['bladder', 'toilet', 'outing']) this[k] = Number.isFinite(this[k]) ? clamp(this[k]) : 0;
+    for (const k of ['bladder', 'toilet', 'outing', 'leash']) this[k] = Number.isFinite(this[k]) ? clamp(this[k]) : 0;
     for (const k in SKILLS) this.skills[k] = Number.isFinite(this.skills[k]) ? clamp(this.skills[k]) : 0;
     this.stage = Math.max(0, Math.min(STAGES.length - 1, this.stage | 0));
     for (const id in this.home.broken) if (!RUGS[id]) delete this.home.broken[id];
@@ -215,6 +216,14 @@ export class Care {
     if (!list.length || rnd() >= (adult ? (hours >= 24 ? 0.6 : 0) : hours >= 5 ? 0.6 * (1 - this.manners / 100) : 0)) return null;
     const id = list[rnd() * list.length | 0]; this.ruin(id, adult ? 2 : 1); return id;
   }
+
+  // ——— passeggiata ———
+  /** Impara ad andare al guinzaglio, oppure prende un brutto vizio. */
+  train(n) { this.leash = clamp(this.leash + n * (n > 0 ? this.trait.learn || 1 : 1)); if (n > 0) this.gain(4); }
+  /** Un tesoro: vero se non l'avevi ancora. */
+  find(id) { const h = this.home, fresh = !h.finds[id]; h.finds[id] = (h.finds[id] || 0) + 1; h.coins += FINDS[id].coins; this.gain(fresh ? 12 : 3); return fresh; }
+  /** Fine di una gara di ballo. */
+  dance(won) { if (won) { this.home.wins++; this.home.coins += 12; } this.give('gioco', 20); this.gain(won ? 20 : 8); }
 
   // ——— pipì ———
   /** Ogni otto minuti circa gli viene voglia di giardino, anche se non gli scappa. */

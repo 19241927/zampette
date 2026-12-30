@@ -1,3 +1,5 @@
+import { FINDS, pickFind } from '../src/treasures.js';
+import { Battle, BEAT, INTRO, ROUNDS, MOVES } from '../src/battle.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Care, trial, swap, pupsOf, BREED_LEVEL, levelOf, isNight, TRAITS, STAGES, NEEDS, SKILLS, RUGS } from '../src/logic.js';
@@ -200,4 +202,17 @@ test('i giocattoli: due di partenza, gli altri dal negozietto', () => {
   const d = new Care(JSON.parse(JSON.stringify(c))); assert.deepEqual(d.toys, ['palla', 'osso', 'orsetto']); assert.deepEqual(d.home.toys.orsetto, ['camera', 0.1, 0.2, 1]);
   assert.deepEqual(Object.keys(TOYS).filter((k) => !TOYS[k].own).sort(), Object.keys(GOODS).filter((k) => k.startsWith('toy:')).map((k) => k.slice(4)).sort()); assert.deepEqual(Object.keys(SLOT).sort(), Object.keys(TOYS).sort());
   assert.deepEqual(new Care({ stage: 0, home: { ...c.home, broken: { tappeto: 2, zerbino: 1 } } }).home.broken, { zerbino: 1 });
+});
+
+test('la passeggiata: impara il guinzaglio e tiene i tesori', () => {
+  const c = Care.adopt('husky', 'A', 0); assert.deepEqual([c.leash, c.home.finds, c.home.walks], [0, {}, 0]); c.train(9); c.train(-3); assert.equal(c.leash, 6); c.train(-50); assert.equal(c.leash, 0); for (let i = 0; i < 20; i++) c.train(9); assert.equal(c.leash, 100);
+  const m = c.home.coins; assert.equal(c.find('calzino'), true); assert.equal(c.find('calzino'), false); assert.equal(c.home.finds.calzino, 2); assert.ok(c.home.coins >= m + 8);
+  const d = new Care(JSON.parse(JSON.stringify(c))); assert.equal(d.leash, 100); assert.equal(d.home.finds.calzino, 2); const s = swap(d, Care.adopt('corgi', 'B', 0), 5); assert.equal(s.leash, 0); assert.equal(s.home.finds.calzino, 2); assert.equal(s.pension[0].leash, 100);
+  const seen = new Set(); for (let i = 0; i < 4000; i++) seen.add(pickFind({})); assert.equal(seen.size, Object.keys(FINDS).length); assert.equal(new Care({ home: { coins: 5 } }).home.wins, 0);
+});
+
+test('la gara di ballo: a tempo si vince, fermi si perde', () => {
+  const play = (wins, late, wrong) => { const b = new Battle(wins); for (let r = 0; r < ROUNDS; r++) for (let i = 0; i < 4; i++) { const k = b.rounds[r][i], got = b.tap(wrong ? Object.keys(MOVES).find((m) => m !== k) : k, (INTRO + r * 8 + 4 + i) * BEAT + late); assert.equal(got.r, r); assert.equal(got.i, i); assert.equal(b.tap(k, (INTRO + r * 8 + 4 + i) * BEAT + late), null); } return b; };
+  for (const w of [0, 3, 30]) { const b = play(w, 0.05); assert.equal(b.mine, Battle.max); assert.ok(b.won); const l = play(w, 0.25); assert.equal(l.mine, Battle.max * 0.6); assert.equal(l.won, w < 6); assert.ok(!play(w, 0, true).won); assert.ok(!new Battle(w).won); assert.equal(b.rival(999), b.goal); assert.ok(play(w, -0.2).mine > 0); }
+  const b = new Battle(0); assert.equal(b.tap('su', 1), null); assert.equal(b.tap('su', (INTRO + 1) * BEAT), null); assert.equal(b.at(0).turn, 'via'); assert.equal(b.at((INTRO + 0.1) * BEAT).turn, 'lui'); assert.equal(b.at((INTRO + 4.1) * BEAT).turn, 'noi'); assert.equal(b.at((INTRO + 32.1) * BEAT).turn, 'fine');
 });

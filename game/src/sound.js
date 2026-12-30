@@ -18,6 +18,13 @@ function noise(len, vol, freq, at = 0, q = 1) {
   const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
   s.buffer = b; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q; g.gain.value = vol; s.connect(f).connect(g).connect(out); s.start(t);
 }
+/** Una battuta della gara di ballo; `half` conta le mezze battute. */
+export function beat(half, turn) {
+  if (!sound.on || !ctx || ctx.state !== 'running') return; const s = half % 16, bass = [110, 0, 110, 131, 98, 0, 98, 147][half % 8], lead = [440, 523, 0, 587, 659, 0, 587, 523, 440, 0, 523, 440, 392, 440, 0, 392][s];
+  if (half % 2 === 0) tone('sine', [[0, 150], [1, 48]], 0.16, 0.5); else noise(0.04, 0.14, 7000, 0, 1);
+  if (half % 4 === 2) noise(0.13, 0.3, 1900, 0, 0.7); if (bass) tone('triangle', [[0, bass], [1, bass]], 0.22, 0.3, 0, 700);
+  if (lead && turn !== 'fine') tone(turn === 'noi' ? 'triangle' : 'square', [[0, lead * (turn === 'noi' ? 1.5 : 1)], [1, lead * (turn === 'noi' ? 1.5 : 1)]], 0.16, turn === 'noi' ? 0.14 : 0.06, 0, 2400);
+}
 /** `pitch`: i cuccioli hanno la voce più acuta. */
 export function play(name, pitch = 1) {
   if (!sound.on || !ctx || ctx.state !== 'running') return;
@@ -39,6 +46,8 @@ export function play(name, pitch = 1) {
   else if (name === 'splat') { noise(0.3, 0.35, 380, 0, 1.4); tone('sine', [[0, 240], [1, 70]], 0.35, 0.3); }
   else if (name === 'crack') { noise(0.05, 0.4, 2600, 0, 2); noise(0.04, 0.3, 1800, 0.05, 2); }
   else if (name === 'howl') { tone('triangle', [[0, 300 * pitch], [0.25, 560 * pitch], [0.75, 520 * pitch], [1, 330 * pitch]], 1.4, 0.26, 0, 1500); tone('sine', [[0, 302 * pitch], [0.25, 565 * pitch], [0.75, 524 * pitch], [1, 332 * pitch]], 1.4, 0.12); }
+  else if (name === 'sneeze') { noise(0.16, 0.12, 900 * pitch, 0, 2); noise(0.2, 0.42, 2100 * pitch, 0.2, 0.9); tone('triangle', [[0, 620 * pitch], [1, 260 * pitch]], 0.16, 0.18, 0.2, 1800); }
+  else if (name === 'sniff') { noise(0.09, 0.14, 1500, 0, 1.5); noise(0.07, 0.11, 1900, 0.13, 1.5); }
   else if (name === 'snore') { noise(0.55, 0.12, 260 * pitch, 0, 3); noise(0.4, 0.05, 700, 0.7, 2); }
   else if (name === 'munch') noise(0.07, 0.35, 900 + Math.random() * 700, 0, 2);
   else if (name === 'pour') for (let i = 0; i < 12; i++) noise(0.04, 0.3, 1800 + Math.random() * 1600, i * 0.04, 4);

@@ -10,10 +10,13 @@ import { makeBedroom, makeBath, makeHall, makeRug } from './upstairs.js';
 import { TOYS, SLOT, makeToy } from './toys.js';
 import { makeRoom, makeKennel, PLACES, PEN, AREA, SPOTS, DOOR, EYE, THINGS, ZOOM, COLORS, SHAPES } from './room.js';
 import { makeMarket } from './market.js';
+import { Walk } from './walk.js';
+import { MOVES } from './battle.js';
+import { FINDS, makeFind } from './finds.js';
 import { Brain } from './brain.js';
 import { COLLARS, NECK, HEAD } from './wardrobe.js';
 import { ICON, dishIcon } from './icons.js';
-import { play, sound, unlock } from './sound.js';
+import { play, sound, unlock, beat } from './sound.js';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'zampette';
@@ -239,6 +242,69 @@ function openMarket(care) {
   if (window.__test) Object.assign(window.__test, { shop, camera, care, pick: (id) => pick(shop.things[id]) });
 }
 
+// ——— passeggiata ———
+/** Fotografa un tesoro: si disegna una volta sola. */
+const shots = {};
+function shot(id) {
+  if (shots[id]) return shots[id]; const s = new THREE.Scene(); s.background = new THREE.Color('#f4e8d3'); const cam = new THREE.PerspectiveCamera(26, 1, 0.1, 5), g = makeFind(id), sun = new THREE.DirectionalLight('#fff', 2.6); sun.position.set(-1, 2, 3); s.add(g, sun, new THREE.HemisphereLight('#fff', '#d8b48c', 2)); g.rotation.set(id === 'dentiera' ? 0.35 : 0.1, id === 'dentiera' ? 0 : -0.35, 0); cam.position.set(0, 0.03, 0.78); cam.lookAt(0, 0.01, 0);
+  const pr = renderer.getPixelRatio(); renderer.setPixelRatio(1); renderer.setSize(220, 220, false); renderer.render(s, cam); shots[id] = canvas.toDataURL(); renderer.setPixelRatio(pr); resize(); drop(s); return shots[id];
+}
+function openFinds(care) {
+  play('tap'); const list = Object.keys(FINDS), n = care.home.finds;
+  const c = modal(`<h2>I tesori</h2><p>Li trova annusando durante la passeggiata.</p><div class="finds">${list.map((k) => `<div class="${n[k] ? '' : 'shut'}">${n[k] ? `<img alt="" src="${shot(k)}">` : `<span>${ICON.boh}</span>`}${n[k] ? FINDS[k].name + (n[k] > 1 ? ` (${n[k]})` : '') : '???'}</div>`).join('')}</div><button class="main">Chiudi</button>`); c.querySelector('.main').onclick = closeModal;
+}
+function openWalk(care) {
+  let leaving = false, sayT = 0, slots = '', view0 = 0; const el = $('walk'), pitch = (stage, breed) => [1.8, 1.25, 0.88][stage] * VOICE[breed], save = () => { care.last = Date.now(); store.save(care); };
+  const tell = (t) => { const e = $('wsay'); e.textContent = t; e.classList.add('on'); clearTimeout(sayT); sayT = setTimeout(() => e.classList.remove('on'), 4400); };
+  const above = (p, dy) => { const [x, y] = onScreen(p); return [x, y + dy]; };
+  const io = {
+    say: tell, changed: save, beat,
+    hearts: (n) => { for (let i = 0; i < n; i++) setTimeout(() => { const [x, y] = above(walk.dog.headAt(), -20); float('heart', x + (Math.random() - 0.5) * 60, y); play('heart'); }, i * 140); },
+    sound: (n) => { if (['bark', 'yip', 'wuf'].includes(n)) walk.dog.yap = n === 'bark' ? 0.4 : 0.16; play(n, pitch(care.stage, care.breed)); },
+    huh: () => { const [x, y] = above(walk.dog.headAt(), -50); float('huh', Math.min(innerWidth - 60, x + 30), y, '?'); },
+    ring: (p, v) => { const e = $('wring'); if (!p) { e.setAttribute('hidden', ''); return; } e.removeAttribute('hidden'); e.style.setProperty('--v', v); const [x, y] = onScreen(p); e.style.transform = `translate(${Math.max(8, Math.min(innerWidth - 70, x - 31))}px,${y - 31}px)`; },
+    found(id, fresh) {
+      play('coin'); const c = modal(`<h2>${FINDS[id].name}</h2><img class="find" alt="" src="${shot(id)}"><p>${FINDS[id].text}</p><p><b>${fresh ? 'Nuovo tesoro! ' : ''}+${FINDS[id].coins} monete</b></p><button class="main">Grazie!</button>`); c.querySelector('.main').onclick = () => { closeModal(); walk.answer = 'ok'; };
+    },
+    meet(name, breed) {
+      const c = modal(`<h2></h2><p></p><button class="main">Gara di ballo!</button><button class="pill">Annusatevi e basta</button>`); c.querySelector('h2').textContent = name; c.querySelector('p').textContent = any([`${breed}. Batte la zampa a terra: è una sfida.`, `${breed}. Fissa ${care.name} e accende una radio.`, `${breed}. Dice che questo marciapiede è suo. Si decide ballando.`]);
+      const go = (a) => () => { closeModal(); walk.answer = a; }; c.querySelector('.main').onclick = go('ballo'); c.querySelector('.pill').onclick = go('ciao');
+    },
+    dance(b, name) { el.classList.add('dancing'); $('dance').hidden = false; const [a, z] = el.querySelectorAll('.vs b'); a.textContent = care.name; z.textContent = name; slots = ''; },
+    stage(b, w) {
+      $('dmine').style.setProperty('--v', b.mine / 20); $('dhis').style.setProperty('--v', b.rival(walk.show.t) / 20); const his = w.turn === 'lui', ours = w.turn === 'noi';
+      const text = w.turn === 'via' ? ['Pronti', 'Tre', 'Due', 'Uno'][w.i] : his ? 'Guarda lui' : ours ? 'Tocca a noi!' : b.won ? 'Avete vinto!' : 'Ha vinto lui!'; if ($('dturn').textContent !== text) $('dturn').textContent = text; $('dance').classList.toggle('wait', !ours);
+      const marks = b.rounds[w.r].map((k, i) => { const how = b.done[`${w.r}.${i}`], seen = w.turn !== 'via' && w.turn !== 'fine' && (his ? i <= w.i : !b.hidden(w.r) || how || i < w.i); return `<span class="${(his || ours) && i === w.i ? 'on' : ''} ${how || ''}">${seen ? ICON[k] : ''}</span>`; }).join(''); if (marks !== slots) $('dslots').innerHTML = slots = marks;
+    },
+    hit({ how }) { const [x, y] = above(walk.dog.headAt(), -40); float('good', Math.max(20, x - 40), y, { perfetto: 'Perfetto!', bene: 'Bene!', sbagliato: 'Ops!' }[how]); },
+    result(b, name) {
+      const c = modal(`<h2>${b.won ? 'Che ballerino!' : 'Per un pelo!'}</h2><p></p>${b.won ? '<p><b>+12 monete</b></p>' : ''}<button class="main">Andiamo</button>`); c.querySelector('p').textContent = b.won ? any([`${name} si inchina e promette vendetta.`, `${name} dice che il pavimento era scivoloso.`, `${name} vuole l'autografo di ${care.name}.`]) : any([`${name} se ne va senza voltarsi. Che stile.`, `${care.name} dice che la musica era troppo alta.`]);
+      c.querySelector('.main').onclick = () => { closeModal(); el.classList.remove('dancing'); $('dance').hidden = true; walk.endDance(); save(); };
+    },
+  };
+  const walk = new Walk(care, io, hourNow()); care.outing = 0; el.hidden = false; $('home').hidden = $('kennel').hidden = $('shop').hidden = true; $('wsay').classList.remove('on'); el.classList.remove('dancing'); $('dance').hidden = true; io.ring(null);
+  $('wgo').onclick = () => { unlock(); play('tap'); walk.toggle(); }; $('wbravo').onclick = () => { unlock(); walk.bravo(); }; $('wqui').onclick = () => { unlock(); walk.qui(); };
+  $('dpads').innerHTML = Object.keys(MOVES).map((k) => `<button data-m="${k}"><span>${ICON[k]}</span>${MOVES[k]}</button>`).join('');
+  for (const b of $('dpads').children) b.onpointerdown = (e) => { e.preventDefault(); unlock(); walk.move(b.dataset.m); b.classList.add('press'); setTimeout(() => b.classList.remove('press'), 120); };
+  function home() {
+    if (leaving || walk.show) return; play('tap'); const m = Math.round(walk.dist);
+    const c = modal(`<h2>Bella passeggiata!</h2><div class="gift"><div>${m} metri insieme</div><div>${walk.sniffs} ${walk.sniffs === 1 ? 'cosa annusata' : 'cose annusate'}${walk.found.length ? `, ${walk.found.length} ${walk.found.length === 1 ? 'tesoro' : 'tesori'}` : ''}</div></div><div class="coach"><b>Al guinzaglio</b><i style="--v:${care.leash}"></i><p>${care.leash >= 100 ? 'Cammina accanto a te che è una meraviglia.' : care.leash > 50 ? 'Tira sempre meno: sta imparando.' : 'Quando tira fermati, e premialo appena si gira.'}</p></div><button class="main">A casa</button><button class="pill">Ancora un po'</button>`);
+    c.querySelector('.pill').onclick = closeModal; c.querySelector('.main').onclick = () => { leaving = true; closeModal(); if (m >= 10) care.home.walks++; care.outing = 0; save(); travel('Si torna a casa', care.breed, () => { el.hidden = true; clearTimeout(sayT); drop(walk.scene); openHome(care, false, 'Eccovi a casa!'); }); };
+  }
+  $('whome').onclick = home; const eye = new THREE.Vector3(), at = new THREE.Vector3();
+  const look = (dt) => { const z = walk.me.z, s = walk.show; if (s) { eye.set(0, 1.0, s.z + 3.1); at.set(0, 0.62, s.z); aim(eye, at, 36, dt, 3, 80); return; } const bob = Math.sin(walk.step) * 0.014; eye.set(0.03 + (walk.tug ? Math.sin(now * 13) * 0.008 : 0), 1.95 + bob, z + 1.1); at.set(-0.02, bob, z - 1.42); if (dt) { const m = walk.v * dt; eyeAt.z -= m; lookAt.z -= m; } aim(eye, at, 25 + 9 * Math.min(1, walk.dog.size), dt, 6, 74); };
+  view = {
+    down(e) { const [x, y] = onScreen(walk.dog.root.position.clone().setY(0.25)); if (!walk.show && Math.hypot(e.clientX - x, e.clientY - y) < 80) { play('yip', pitch(care.stage, care.breed)); walk.dog.yap = 0.2; walk.dog.joy = 1; } }, move() {}, up() {},
+    frame(dt) {
+      const open = !$('modal').hidden; walk.update(dt); if (!open) care.tick(dt * 0.4); look(dt); renderer.render(walk.scene, camera);
+      const g = walk.good, b = $('wbravo'); b.classList.toggle('now', !!g); if (g) b.style.setProperty('--v', (g.t / g.all).toFixed(2)); const t = walk.walking ? 'Fermati' : 'Cammina'; if ($('wgo').textContent !== t) $('wgo').textContent = t; if ((view0 -= dt) < 0) { view0 = 0.3; $('wfar').textContent = `${Math.round(walk.dist)} metri`; }
+    },
+    save, back() { if (walk.show || walk.rival || walk.name === 'porta') return true; if (!$('modal').hidden) closeModal(); else home(); return true; },
+  };
+  eyeAt.set(0, 1.95, 1.1); look(0); if (!care.home.walks) setTimeout(() => tell('Tocca «Cammina» per partire, e di nuovo per fermarti.'), 1900);
+  if (window.__test) Object.assign(window.__test, { walk, camera, care, onScreen });
+}
+
 function openHome(care, first, greet) {
   const room = makeRoom(), dog = new Dog(care.breed, care.stage); let level = care.level, starsSeen = starsOf(care.xp), cheerIn = 0; dog.wear(care.outfit);
   room.scene.add(dog.root); dog.root.position.set(-0.2, 0, 0.4); dog.root.rotation.y = 0.2;
@@ -259,7 +325,7 @@ function openHome(care, first, greet) {
   }
   const save = () => { care.last = Date.now(); care.home.toys = {}; for (const t of toyList()) if (PLACES[t.where]) care.home.toys[t.id] = [t.where, +t.g.position.x.toFixed(2), +t.g.position.z.toFixed(2), t.by ? 1 : 0]; store.save(care); };
   const hearts = (n) => { for (let i = 0; i < n; i++) setTimeout(() => { if (!sees()) return; const [x, y] = onScreen(dog.headAt()); float('heart', x + (Math.random() - 0.5) * 60, y - 20); play('heart'); }, i * 140); };
-  const io = { camera, care, room, say, hearts, sound: (n) => { if (!sees()) { if (n === 'rip') play(n); return; } if (n === 'bark' || n === 'yip' || n === 'wuf') dog.yap = n === 'bark' ? 0.4 : 0.16; play(n, pitch()); }, huh: () => { const [x, y] = onScreen(dog.headAt()); float('huh', Math.min(innerWidth - 60, x + 62), Math.max(130, y - 120), '?'); }, tuft: () => { if (!sees()) return; const [x, y] = onScreen(dog.root.position.clone().setY(0.35 * dog.size)); float('tuft', x + (Math.random() - 0.5) * 80, y - 20); }, zzz: (p) => { if (!sees()) return; const [x, y] = onScreen(p); float('z', x + 14, y - 20, 'z'); }, changed: () => { ui(); save(); }, night: () => isNight(Math.floor(hourNow()), care.stage) };
+  const io = { camera, care, room, say, hearts, tell: (t) => { if (sees() && !zone) say(t); }, sound: (n) => { if (!sees()) { if (n === 'rip') play(n); return; } if (n === 'bark' || n === 'yip' || n === 'wuf') dog.yap = n === 'bark' ? 0.4 : 0.16; play(n, pitch()); }, huh: () => { const [x, y] = onScreen(dog.headAt()); float('huh', Math.min(innerWidth - 60, x + 62), Math.max(130, y - 120), '?'); }, tuft: () => { if (!sees()) return; const [x, y] = onScreen(dog.root.position.clone().setY(0.35 * dog.size)); float('tuft', x + (Math.random() - 0.5) * 80, y - 20); }, zzz: (p) => { if (!sees()) return; const [x, y] = onScreen(p); float('z', x + 14, y - 20, 'z'); }, changed: () => { ui(); save(); }, night: () => isNight(Math.floor(hourNow()), care.stage) };
   const brain = new Brain(dog, io);
   Object.assign(io, {
     sees, moved: () => { const { scene } = at(brain.room); scene.add(dog.root); const id = brain.held && brain.held.userData.toy; if (id) { T[id].where = brain.room; scene.add(brain.held); } },
@@ -650,10 +716,10 @@ function openHome(care, first, greet) {
   function leaveHome() {
     if (!free()) { closeModal(); leaveZone(); ui(); return; }
     const place = (i, n, later) => `<button data-to="${i}" aria-disabled="${!!later}"><span>${ICON[i]}</span>${n}${later ? '<small>Presto</small>' : ''}</button>`;
-    const c = modal(`<h2>Dove andiamo?</h2><div class="places">${place('passeggiata', 'Passeggiata', 1)}${place('negozio', 'Negozietto')}${place('pensione', 'Pensione')}</div><button class="pill">Resto a casa</button>`);
+    const c = modal(`<h2>Dove andiamo?</h2><div class="places">${place('passeggiata', 'Passeggiata')}${place('negozio', 'Negozietto')}${place('pensione', 'Pensione')}</div><button class="pill">Resto a casa</button>`);
     const stay = () => { closeModal(); leaveZone(); ui(); }; c.querySelector('.pill').onclick = stay;
     for (const b of c.querySelectorAll('[data-to]')) b.onclick = () => {
-      play('tap'); if (b.dataset.to === 'passeggiata') { stay(); say('La passeggiata arriva presto.'); return; }
+      play('tap'); if (b.dataset.to === 'passeggiata') { closeModal(); save(); brain.putDown(); travel('Guinzaglio e via!', care.breed, () => { dropHome(); openWalk(care); }); return; }
       const shop = b.dataset.to === 'negozio'; closeModal(); save(); brain.putDown(); travel(shop ? 'Si va al negozietto' : 'Si va in pensione', care.breed, () => { dropHome(); if (shop) openMarket(care); else openKennel(care); });
     };
   }
@@ -661,8 +727,8 @@ function openHome(care, first, greet) {
   function menu() {
     unlock(); play('tap');
     const prova = !!care.home.prova;
-    const c = modal(`${coach()}<button class="pill" id="breeds">Le razze: ${Object.values(BREED_LEVEL).filter((l) => l <= care.level).length} su ${Object.keys(BREED_LEVEL).length}</button><div class="row"><button class="pill">Suoni: ${sound.on ? 'sì' : 'no'}</button><button class="pill" id="all" aria-pressed="${prova}">Sblocca tutto: ${prova ? 'sì' : 'no'}</button></div>${prova ? '<p>Stai provando su una copia: quando spegni «Sblocca tutto» torni a com\'eri prima.</p>' : ''}${prova ? '<div class="row"><button class="pill" id="tools-prova">Strumenti di prova</button></div>' : ''}<button class="main">Continua</button><small>Versione 1.${VERSION}</small>`);
-    const [album, snd, all] = c.querySelectorAll('button'); album.onclick = openAlbum; c.querySelector('.main').onclick = closeModal; all.onclick = prova ? lockAgain : unlockAll;
+    const c = modal(`${coach()}<button class="pill" id="breeds">Le razze: ${Object.values(BREED_LEVEL).filter((l) => l <= care.level).length} su ${Object.keys(BREED_LEVEL).length}</button><button class="pill" id="finds">Tesori: ${Object.keys(care.home.finds).length} su ${Object.keys(FINDS).length}</button><div class="row"><button class="pill">Suoni: ${sound.on ? 'sì' : 'no'}</button><button class="pill" id="all" aria-pressed="${prova}">Sblocca tutto: ${prova ? 'sì' : 'no'}</button></div>${prova ? '<p>Stai provando su una copia: quando spegni «Sblocca tutto» torni a com\'eri prima.</p>' : ''}${prova ? '<div class="row"><button class="pill" id="tools-prova">Strumenti di prova</button></div>' : ''}<button class="main">Continua</button><small>Versione 1.${VERSION}</small>`);
+    const [album, , snd, all] = c.querySelectorAll('button'); c.querySelector('#finds').onclick = () => openFinds(care); album.onclick = openAlbum; c.querySelector('.main').onclick = closeModal; all.onclick = prova ? lockAgain : unlockAll;
     snd.onclick = () => { sound.on = !sound.on; care.mute = !sound.on; snd.textContent = `Suoni: ${sound.on ? 'sì' : 'no'}`; save(); };
     if (prova) c.querySelector('#tools-prova').onclick = provaTools;
   }
@@ -694,13 +760,13 @@ function openHome(care, first, greet) {
     fakeHour = null; closeModal(); dropHome(); const back = new Care({ ...real, last: Date.now() }); store.save(back); keep.clear(); openHome(back, false); setTimeout(() => say(`Sei di nuovo al livello ${back.level}, con il vero ${back.name}.`), 1200);
   }
   function provaTools() {
-    const c = modal(`<h2>Strumenti di prova</h2><div class="row">${STAGES.map((g, i) => `<button class="pill" data-age="${i}">${g.name}</button>`).join('')}</div><div class="row"><button class="pill" data-do="fame">Affamato e sporco</button><button class="pill" data-do="pipi">Gli scappa</button><button class="pill" data-do="bene">Sta benissimo</button><button class="pill" data-do="ora">${fakeHour === 23 ? 'Torna l\'ora vera' : fakeHour === null ? 'Fai giorno' : 'Fai notte'}</button><button class="pill" data-do="guaio">Combina un guaio</button><button class="pill" data-do="liv1">Livello 1</button><button class="pill" data-do="liv10">Livello ${TOP_LEVEL}</button></div><button class="main">Chiudi</button>`);
+    const c = modal(`<h2>Strumenti di prova</h2><div class="row">${STAGES.map((g, i) => `<button class="pill" data-age="${i}">${g.name}</button>`).join('')}</div><div class="row"><button class="pill" data-do="fame">Affamato e sporco</button><button class="pill" data-do="pipi">Gli scappa</button><button class="pill" data-do="bene">Sta benissimo</button><button class="pill" data-do="ora">${fakeHour === 23 ? 'Torna l\'ora vera' : fakeHour === null ? 'Fai giorno' : 'Fai notte'}</button><button class="pill" data-do="guaio">Combina un guaio</button><button class="pill" data-do="strano">Fai una cosa strana</button><button class="pill" data-do="liv1">Livello 1</button><button class="pill" data-do="liv10">Livello ${TOP_LEVEL}</button></div><button class="main">Chiudi</button>`);
     c.querySelector('.main').onclick = closeModal; const again = () => { closeModal(); save(); dropHome(); openHome(new Care(JSON.parse(JSON.stringify(care))), false); };
     for (const b of c.querySelectorAll('[data-age]')) b.onclick = () => { care.stage = +b.dataset.age; care.growth = 0; again(); };
     for (const b of c.querySelectorAll('[data-do]')) b.onclick = () => {
       const k = b.dataset.do; play('tap');
       if (k === 'fame') Object.assign(care.needs, { fame: 15, pulito: 8 }); else if (k === 'pipi') { care.bladder = 70; care.toilet = Math.min(care.toilet, 50); } else if (k === 'bene') for (const q in care.needs) care.needs[q] = 95;
-      else if (k === 'guaio') { const id = io.toChew(brain.room); if (id && !brain.busy) { brain.wake(); brain.start('chew', brain.chew(id)); } } else if (k === 'ora') fakeHour = fakeHour === null ? 13 : fakeHour === 13 ? 23 : null; else { care.xp = k === 'liv1' ? 0 : xpFor(TOP_LEVEL); again(); return; }
+      else if (k === 'guaio') { const id = io.toChew(brain.room); if (id && !brain.busy) { brain.wake(); brain.start('chew', brain.chew(id)); } } else if (k === 'strano') { if (!brain.busy && !brain.outside) { brain.wake(); brain.start('odd', brain.odd()); } } else if (k === 'ora') fakeHour = fakeHour === null ? 13 : fakeHour === 13 ? 23 : null; else { care.xp = k === 'liv1' ? 0 : xpFor(TOP_LEVEL); again(); return; }
       closeModal(); save(); ui();
     };
   }
@@ -859,7 +925,7 @@ function openHome(care, first, greet) {
   $('bubble').dataset.k = ''; $('out').onclick = sendOut;
   aim(new THREE.Vector3(...EYE.sotto), new THREE.Vector3(-0.4, 0.7, 1.1), 44, 0, 0, 80);
   setTimeout(() => say(greet || first ? greet || `Benvenuto a casa, ${care.name}! Tocca il cane per avvicinarti.` : care.news ? `Mentre non c'eri, ${care.name} ha ${care.stage === 2 ? 'distrutto' : 'morsicato'} ${RUGS[care.news].name}!` : io.night() ? `${care.name} sta dormendo. Se vuoi, toccalo per svegliarlo.` : fresh ? `${care.name} ti stava aspettando! Al negozietto è arrivata merce nuova.` : `${care.name} ti stava aspettando!`), greet ? 1900 : 500);
-  if (!care.home.taught3 && !first) setTimeout(() => { if (!close && !zone && !brain.outside && !moving) { care.home.taught3 = 1; say('Novità: tocca due volte la scatola dei giochi, o le scale per salire.'); } }, 5600);
+  if (!care.home.taught4 && !first) setTimeout(() => { if (!close && !zone && !brain.outside && !moving) { care.home.taught4 = 1; say('Novità: tocca due volte la porta di casa per la passeggiata.'); } }, 5600);
   if (window.__test) Object.assign(window.__test, { care, brain, dog, room, use, choose, camera, ui, goTo, visit, caught, at, sees, here: () => here, T, toyAt, onScreen, inHand, wash: () => wash, zone: () => zone, get tool() { return tool; } });
 }
 

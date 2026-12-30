@@ -73,6 +73,7 @@ const POSES = {
   eat: { r: 1, f: 0.72, rz: 0, fz: 0.3, head: -0.8, neck: 1.0 },
   paw: { r: 0.34, f: 1.02, rz: 0.55, fz: 0.02, head: 0.12, paw: 1 },
   pee: { r: 0.55, f: 0.98, rz: 0.12, fz: 0, head: 0.1 },
+  su: { r: 0.92, f: 1.95, rz: 0.12, fz: 0.45, head: 0.1, neck: 0.55 },
   belly: { r: 0.62, f: 0.62, rz: 0.2, fz: 0.25, head: 0.1, neck: 0.95, roll: 1 },
 };
 const KEYS = ['r', 'f', 'rz', 'fz', 'head', 'neck', 'paw', 'roll'];
