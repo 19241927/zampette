@@ -393,25 +393,24 @@ function openHome(care, first) {
     unlock(); play('tap');
     const days = Math.max(1, Math.floor((Date.now() - care.born) / 864e5) + 1);
     const prova = !!care.home.prova;
-    const c = modal(`<h2></h2><p></p><div class="row"><button class="pill">Suoni: ${sound.on ? 'sì' : 'no'}</button><button class="pill">Cosa si sblocca</button></div>${prova ? '<div class="row"><button class="pill" id="tools-prova">Strumenti di prova</button></div>' : ''}<button class="main">Continua</button><small id="ver">Versione 1.${VERSION}${prova ? ', modalità prova' : ''}</small>`);
+    const c = modal(`<h2></h2><p></p><div class="row"><button class="pill">Suoni: ${sound.on ? 'sì' : 'no'}</button><button class="pill" id="all" aria-pressed="${prova}">Sblocca tutto: ${prova ? 'sì' : 'no'}</button></div>${prova ? '<p>Stai provando su una copia: quando spegni «Sblocca tutto» torni a com\'eri prima.</p>' : ''}${prova ? '<div class="row"><button class="pill" id="tools-prova">Strumenti di prova</button></div>' : ''}<button class="main">Continua</button><small>Versione 1.${VERSION}</small>`);
     c.querySelector('h2').textContent = care.name; c.querySelector('p').textContent = `Insieme da ${days} ${days === 1 ? 'giorno' : 'giorni'}. ${care.info.name}, livello ${care.level}. ${care.info.intro}`;
-    const [snd, lev] = c.querySelectorAll('button'); c.querySelector('.main').onclick = closeModal; lev.onclick = showLevels;
+    const [snd, all] = c.querySelectorAll('button'); c.querySelector('.main').onclick = closeModal; all.onclick = prova ? lockAgain : unlockAll;
     snd.onclick = () => { sound.on = !sound.on; care.mute = !sound.on; snd.textContent = `Suoni: ${sound.on ? 'sì' : 'no'}`; save(); };
-    let taps = 0; c.querySelector('#ver').onclick = () => { if (++taps >= 5) prova ? provaTools() : provaAsk(); };
     if (prova) c.querySelector('#tools-prova').onclick = provaTools;
   }
-  function showLevels() {
-    play('tap'); const c = modal(`<h2>Cosa si sblocca</h2><p>Sei al livello ${care.level}. Sali prendendoti cura del cane.</p><div class="levels">${unlocks().map(([l, t]) => `<div class="${l <= care.level ? 'got' : ''}"><em>${l}</em><span>${t.join('<br>')}</span></div>`).join('')}</div><button class="main">Chiudi</button>`); c.querySelector('.main').onclick = closeModal;
+  // ——— «Sblocca tutto»: si gioca su una copia, la partita vera resta da parte ———
+  function unlockAll() {
+    play('tap'); save();
+    if (!keep.set(localStorage.getItem(KEY))) { closeModal(); say('Non riesco a mettere al sicuro la partita: meglio non provare.'); return; }
+    closeModal(); drop(room.scene); openHome(trial(care, Date.now()), false); setTimeout(() => say('Tutto sbloccato! Ripremi il pulsante nel menu per tornare com\'eri.'), 1200);
   }
-
-  // ——— modalità prova: si apre toccando cinque volte la versione nel menu ———
-  function provaAsk() {
-    const c = modal('<h2>Modalità prova</h2><p class="who-safe"></p><button class="main">Sblocca tutto</button><button class="pill">Annulla</button>'), [go, no] = c.querySelectorAll('button');
-    c.querySelector('p').textContent = `Provi tutto al livello 10 su una copia. Il vero ${care.name} resta al sicuro com'è adesso, e lo ritrovi quando finisci.`;
-    no.onclick = closeModal; go.onclick = () => { save(); if (!keep.set(localStorage.getItem(KEY))) { closeModal(); say('Non riesco a mettere al sicuro la partita: meglio non provare.'); return; } closeModal(); drop(room.scene); openHome(trial(care, Date.now()), false); setTimeout(() => say('Tutto sbloccato! Gli strumenti di prova sono nel menu.'), 1200); };
+  function lockAgain() {
+    play('tap'); const real = keep.get(); if (!real) { closeModal(); say('Non trovo la partita vera.'); return; }
+    fakeHour = null; closeModal(); drop(room.scene); const back = new Care({ ...real, last: Date.now() }); store.save(back); keep.clear(); openHome(back, false); setTimeout(() => say(`Sei di nuovo al livello ${back.level}, con il vero ${back.name}.`), 1200);
   }
   function provaTools() {
-    const c = modal(`<h2>Strumenti di prova</h2><div class="row">${STAGES.map((g, i) => `<button class="pill" data-age="${i}">${g.name}</button>`).join('')}</div><div class="row"><button class="pill" data-do="fame">Affamato e sporco</button><button class="pill" data-do="pipi">Gli scappa</button><button class="pill" data-do="bene">Sta benissimo</button><button class="pill" data-do="ora">${fakeHour === 23 ? 'Torna l\'ora vera' : fakeHour === null ? 'Fai giorno' : 'Fai notte'}</button><button class="pill" data-do="liv1">Livello 1</button><button class="pill" data-do="liv10">Livello 10</button></div><button class="main">Chiudi</button><button class="pill" id="end">Finisci la prova</button>`);
+    const c = modal(`<h2>Strumenti di prova</h2><div class="row">${STAGES.map((g, i) => `<button class="pill" data-age="${i}">${g.name}</button>`).join('')}</div><div class="row"><button class="pill" data-do="fame">Affamato e sporco</button><button class="pill" data-do="pipi">Gli scappa</button><button class="pill" data-do="bene">Sta benissimo</button><button class="pill" data-do="ora">${fakeHour === 23 ? 'Torna l\'ora vera' : fakeHour === null ? 'Fai giorno' : 'Fai notte'}</button><button class="pill" data-do="liv1">Livello 1</button><button class="pill" data-do="liv10">Livello 10</button></div><button class="main">Chiudi</button>`);
     c.querySelector('.main').onclick = closeModal; const again = () => { closeModal(); save(); drop(room.scene); openHome(new Care(JSON.parse(JSON.stringify(care))), false); };
     for (const b of c.querySelectorAll('[data-age]')) b.onclick = () => { care.stage = +b.dataset.age; care.growth = 0; again(); };
     for (const b of c.querySelectorAll('[data-do]')) b.onclick = () => {
@@ -420,7 +419,6 @@ function openHome(care, first) {
       else if (k === 'ora') fakeHour = fakeHour === null ? 13 : fakeHour === 13 ? 23 : null; else { care.xp = k === 'liv1' ? 0 : xpFor(10); again(); return; }
       closeModal(); save(); ui();
     };
-    c.querySelector('#end').onclick = () => { const real = keep.get(); if (!real) { say('Non trovo la partita vera.'); return; } fakeHour = null; closeModal(); drop(room.scene); const back = new Care({ ...real, last: Date.now() }); store.save(back); keep.clear(); openHome(back, false); setTimeout(() => say(`Prova finita: ecco il vero ${real.name}.`), 1200); };
   }
 
   function growUp() {
