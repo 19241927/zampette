@@ -67,14 +67,14 @@ export function sculpt(sticks, cell, soft) {
 }
 
 /** Il pelo è disegnato punto per punto dalla scheda grafica: macchie nitide e simmetriche a ogni distanza. */
-function coat(uniforms, body, dirt) {
+function coat(uniforms, body, dirt, gape = { value: 0 }) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.85 });
-  const u = { ...Object.fromEntries(Object.entries(uniforms).map(([k, v]) => [k, { value: typeof v === 'string' ? new THREE.Color(v) : v }])), dirt };
+  const u = { ...Object.fromEntries(Object.entries(uniforms).map(([k, v]) => [k, { value: typeof v === 'string' ? new THREE.Color(v) : v }])), dirt, gape };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = position;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vRest; uniform float dirt;
+      varying vec3 vRest; uniform float dirt; uniform float gape;
       ${Object.entries(uniforms).map(([k, v]) => `uniform ${typeof v === 'string' ? 'vec3' : 'float'} ${k};`).join('\n')}
       float edge(float f, float e) { return smoothstep(-e, e, f); }
       vec3 mud(vec3 c, vec3 q) {
@@ -100,12 +100,12 @@ export const bodyCoat = (u, dirt) => coat(u, `
   float fore = smoothstep(0.08, 0.3, l);
   float leg = socks > 0.5 ? smoothstep(mix(sock0, -0.5 * R, fore), mix(sock1, -1.0 * R, fore), p.y) : smoothstep(-(up + lo * 0.45), -(up + lo * 0.95), p.y);
   // La pancia chiara non scende lungo le zampe
-  pale *= 1.0 - smoothstep(0.74, 0.95, -h) * smoothstep(0.2, 0.36, u);
+  pale *= 1.0 - smoothstep(0.74, 0.95, -h) * smoothstep(0.2, 0.36, u) * (socks > 0.5 ? 1.0 - smoothstep(-0.2, 0.05, l) : 1.0);
   pale = max(pale * step(-0.5 * L, p.z), leg);
   pale = max(pale, tip * smoothstep(tailN - 1.5, tailN - 1.25, t));
   return mud(mix(c, light, pale), p / R);`, dirt);
 
-export const faceCoat = (u, dirt) => coat(u, `
+export const faceCoat = (u, dirt, gape) => coat(u, `
   vec3 q = p / H; float u = abs(q.x);
   float pale = edge(q.z - q.y * 0.9 - u * 0.3 - cheek, 0.04);
   float w = (0.05 + 0.2 * smoothstep(-0.1, 0.85, q.z)) * smoothstep(-0.3, 0.1, q.z);
@@ -113,9 +113,13 @@ export const faceCoat = (u, dirt) => coat(u, `
   vec3 c = mud(mix(base, light, pale), q * 1.1 + 2.0);
   // Bocca: una linea scende dal naso e si apre in un sorriso
   if (q.z > tipZ - 0.35) {
-    float line = u < 0.02 ? 0.0 : u - 0.0, mouthY = -0.335;
+    float mouthY = -0.335;
+    // Quando la apre, sotto il sorriso si vede l'interno
+    float lip = mouthY - sqrt(max(0.0, 0.0132 - (u - 0.115) * (u - 0.115))) / 1.35, deep = 0.02 + 0.2 * gape;
+    float in1 = 1.0 - length(vec2(q.x / 0.185, (q.y - mouthY - 0.02) / deep));
+    c = mix(c, vec3(0.19, 0.035, 0.045), smoothstep(0.05, 0.2, gape) * smoothstep(-0.03, 0.03, in1) * step(q.y, lip));
     float d = q.y < -0.05 && q.y > mouthY ? abs(q.x) : 9.0;
     vec2 k = vec2(u - 0.115, q.y - mouthY); if (k.y < 0.02) d = min(d, abs(length(k * vec2(1.0, 1.35)) - 0.115));
     c = mix(c, vec3(0.05, 0.025, 0.025), 1.0 - smoothstep(0.011, 0.02, d));
   }
-  return c;`, dirt);
+  return c;`, dirt, gape);

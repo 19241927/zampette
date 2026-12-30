@@ -51,7 +51,7 @@ export class Dog {
     this.pose = 'stand';
     this.k = { r: 1, f: 1, rz: 0, fz: 0, head: 0, neck: 0, paw: 0, roll: 0 };
     this.look = null; this.joy = 0.4; this.shut = 0; this.gait = 0; this.speed = 0;
-    this.pant = 0; this.jaw = 0; this.tilt = 0; this.t = Math.random() * 9; this.blink = 2; this.yap = 0; this.dirtU = { value: 0 }; this.outfit = {};
+    this.pant = 0; this.jaw = 0; this.tilt = 0; this.t = Math.random() * 9; this.blink = 2; this.yap = 0; this.dirtU = { value: 0 }; this.gapeU = { value: 0 }; this.outfit = {};
     this.build(breed, stage);
   }
 
@@ -115,14 +115,16 @@ export class Dog {
     skin(head, [[-H * 0.7, H * 0.4, H * 0.4, 0], [-H * 0.5, H * 0.76, H * 0.72, H * 0.02], [-H * 0.12, H * 1.04, H * 0.98, H * 0.04],
       [H * 0.36, H * 0.96, H * 0.88, 0], [H * 0.66, H * 0.7, H * 0.68, -H * 0.1], [H * 0.84, H * 0.49, H * 0.44, -H * 0.2],
       [H * 0.84 + (M - H * 0.84) * 0.55, H * 0.4, H * 0.33, -H * 0.24], [M * 0.97, H * 0.32, H * 0.25, -H * 0.24]], 12,
-    faceCoat({ base: b.mask ? b.dark : b.main, light: b.light, H, cheek: b.mask ? 0.3 : b.blaze ? 0.68 : 0.78, blaze: +!!b.blaze, tipZ: M / H }, this.dirtU)).userData.part = 'head';
+    faceCoat({ base: b.mask ? b.dark : b.main, light: b.light, H, cheek: b.mask ? 0.3 : b.blaze ? 0.68 : 0.78, blaze: +!!b.blaze, tipZ: M / H }, this.dirtU, this.gapeU)).userData.part = 'head';
     // Naso: poggia sulla punta del muso, tutto fuori
     const nose = ball(head, H * 0.165, mat('#2b2024', { roughness: 0.3, flatShading: false }), 0, -H * 0.02, M + H * 0.075);
     nose.scale.set(1.25, 0.85, 0.75); nose.userData.part = 'head';
-    // Bocca, con la lingua
-    const jaw = this.jawG = group(head, 0, -H * 0.38, H * 0.55);
-    skin(jaw, [[-H * 0.1, H * 0.32, H * 0.12], [(M - H * 0.55) * 0.6, H * 0.27, H * 0.1], [(M - H * 0.55) * 0.88, H * 0.14, H * 0.06]], 7, b.light).userData.part = 'head';
-    this.tongue = skin(jaw, [[0, H * 0.17, H * 0.04], [(M - H * 0.55) * 0.75, H * 0.17, H * 0.045], [(M - H * 0.55) * 1.12, H * 0.12, H * 0.035, -H * 0.12]], 6, '#f2788a', 0, H * 0.1, 0);
+    // Lingua: esce dal sorriso (che è disegnato sul muso) e penzola davanti al mento
+    const jaw = this.jawG = group(head, 0, -H * 0.4, M + H * 0.035); jaw.rotation.x = 0.16;
+    const pink = mat('#f2788a', { flatShading: false, roughness: 0.6 }), tg = this.tongue = group(jaw);
+    const lick = mesh(tg, new THREE.SphereGeometry(H * 0.1, 18, 12), pink, 0, -H * 0.075, 0); lick.scale.set(1, 1.15, 0.42); lick.castShadow = false;
+    const root = mesh(tg, new THREE.SphereGeometry(H * 0.1, 18, 12), pink, 0, -H * 0.01, -H * 0.02); root.scale.set(0.98, 0.7, 0.4); root.castShadow = false;
+    const fold = mesh(tg, new THREE.CapsuleGeometry(H * 0.007, H * 0.09, 3, 6), mat('#cf5a70', { flatShading: false }), 0, -H * 0.055, H * 0.041); fold.castShadow = false;
     this.mouth = group(head, 0, -H * 0.42, M * 0.92);
 
     // Occhi
@@ -275,8 +277,8 @@ export class Dog {
       e.brow.position.y = e.y * (1 + this.joy * 0.1);
     }
     const open = Math.max(this.jaw, this.yap > 0 ? 0.9 : 0, this.pant * (0.55 + 0.2 * Math.sin(t * 9)));
-    this.jawG.rotation.x = damp(this.jawG.rotation.x, open * 0.55, 18, dt);
-    this.tongue.visible = this.pant > 0.25;
+    this.gapeU.value = damp(this.gapeU.value, open, 18, dt);
+    this.tongue.visible = this.pant > 0.25 && this.jaw < 0.5; this.tongue.scale.y = 0.85 + this.gapeU.value * 0.35;
     for (const e of this.ears) {
       const flap = Math.sin(t * 9) * 0.03 * this.joy + bounce * 2.5;
       e.rotation.z = damp(e.rotation.z, e.userData.rest + e.userData.s * (flap + this.shut * 0.18) - (this.earsUp ? e.userData.s * k.roll * 1.25 : 0), 10, dt);

@@ -8,9 +8,14 @@ export const DOOR = { x: WX, z0: DZ - DW / 2, z1: DZ + DW / 2, h: DH };
 // Dove può camminare il cane, dentro e fuori, e dove sono le sue cose.
 export const AREA = { x0: -1.1, x1: 1.05, z0: -0.6, z1: 1.35 };
 export const YARD = { x0: WX + 0.9, x1: WX + 3.6, z0: DZ - 1.5, z1: DZ + 1.4 };
-export const SPOTS = { bowl: [-0.6, -0.8], bed: [0.78, 0.42], crate: [-1.02, 0.4], door: [WX, DZ], garden: [WX + 1.9, DZ + 0.2], front: [-0.1, 0.95] };
+export const SPOTS = { bowl: [0.02, -0.85], bed: [0.78, 0.42], crate: [-1.02, 0.4], door: [WX, DZ], garden: [WX + 1.9, DZ + 0.2], front: [-0.1, 0.95] };
 /** Cose da aggirare: [x, z, raggio]. */
-export const SOLID = [[...SPOTS.crate, 0.4], [WX + 3.0, DZ + 1.28, 0.4]];
+export const SOLID = [[...SPOTS.crate, 0.4], [WX + 3.3, DZ + 0.95, 0.4]];
+/** Cose da toccare con il cursore: nome, punto dove sta il pallino, e se è un passaggio. */
+export const THINGS = {
+  fuori: { name: 'Esci', at: [-1.14, 1.15, B], go: 'su' }, cucina: { name: 'Cucina', at: [-0.17, 1.2, -2.05] }, frigo: { name: 'Frigo', at: [0.74, 1.35, -1.95] },
+  ciotola: { name: 'Ciotola', at: [0.02, 0.22, -0.8] }, giochi: { name: 'Giochi', at: [-1.02, 0.42, 0.4] }, cuccia: { name: 'Cuccia', at: [0.78, 0.28, 0.42] }, giardino: { name: 'Giardino', at: [WX, 1.1, DZ], go: 'right' },
+};
 /** Da dove guardi: in casa e affacciato sul giardino. */
 export const EYE = { home: [-0.2, 1.85, 3.75], yard: [WX + 0.05, 1.5, DZ] };
 const SUN = new THREE.Vector3(-1.7, 3.9, 4.2);
@@ -20,7 +25,7 @@ export const STYLE = {
   walls: '#e9e4d6', trim: '#fffaf0', floor: ['#dcb98d', '#e0be93', '#d8b487', '#debb90'],
   counter: { body: '#f7f0e2', panel: '#eee4d0', top: '#c99a66' }, fridge: { body: '#a9c5bf', edge: '#94b3ac', handle: '#fffaf0' },
   stools: { seat: '#d98a70', leg: '#b9824c' }, bed: { rim: '#c4b199', base: '#b9a58c', pillow: '#fff3dd' },
-  bowls: { food: '#d98a70', foodIn: '#a8604a', water: '#7ba0b5', waterIn: '#8fd6ea' }, crate: { wood: '#d9a066', dark: '#b9824c' }, lamp: '#ffd98a',
+  bowls: { food: '#d98a70', foodIn: '#a8604a', water: '#7ba0b5', waterIn: '#8fd6ea' }, crate: { wood: '#d9a066', dark: '#b9824c' }, stove: { body: '#f7f0e2', panel: '#eee4d0', top: '#c99a66', oven: '#5b6668', hob: '#3d4448', pot: '#d98a70' }, front: { wood: '#c98a5e', panel: '#b97a50' }, lamp: '#ffd98a',
 };
 
 const glow = (c, i = 1) => mat(c, { emissive: c, emissiveIntensity: i });
@@ -84,37 +89,50 @@ export function makeRoom(style = STYLE) {
     box(g, 0.02, 0.12, 0.09, '#c98f3f', s * (w - 0.035), 1.02, 0); return g;
   });
 
-  // Giardino recintato, con il vialetto che parte dalla porta
+  // Giardino recintato: prato libero e un albero
   const B0 = -2.6, g = group(door, -0.72, 0, 2.6), grass = flatOn(g, 22, 0.1, 11, '#86c06b', 0.7, -0.075, B0 - 5.6);
-  for (let i = 0; i < 5; i++) { const m = cyl(g, 0.24, 0.24, 0.02, 9, i % 2 ? '#d9cdb8' : '#cbbfa9', 0.72 + Math.sin(i * 1.9) * 0.12, -0.02, B0 - 0.42 - i * 0.52); m.scale.x = 1.25; }
-  { const x = 2.0, z = -5.6; cyl(g, 0.1, 0.16, 1.4, 7, '#8a5c36', x, 0.65, z); ball(g, 0.75, '#6fb35f', x, 1.75, z); ball(g, 0.5, '#7fc06c', x - 0.55, 1.45, z + 0.2); for (let i = 0; i < 6; i++) ball(g, 0.07, '#e8674f', x - 0.5 + (i % 3) * 0.45, 1.4 + (i % 2) * 0.5, z + 0.62, 0); }
-  for (const [x, z, r] of [[-1.6, -6.6, 0.5], [-0.8, -6.9, 0.38], [0.2, -7, 0.32]]) { const m = ball(g, r, '#5fa45c', x, r * 0.55, z); m.scale.y = 0.85; }
-  for (let i = 0; i < 16; i++) { const x = -0.9 + (i * 0.73) % 3.1, z = B0 - 1.3 - (i * 1.37) % 3.2; if (Math.abs(x - 0.75) < 0.35) continue; cyl(g, 0.01, 0.01, 0.14, 4, '#4f8a4a', x, 0.04, z); ball(g, 0.045, ['#f4c04f', '#f58d9c', '#ffffff'][i % 3], x, 0.13, z, 0); }
-
+  { const x = 1.67, z = B0 - 3.3; cyl(g, 0.12, 0.19, 1.5, 8, '#8a5c36', x, 0.7, z); ball(g, 0.85, '#6fb35f', x, 1.95, z); ball(g, 0.55, '#7fc06c', x - 0.65, 1.6, z + 0.2); ball(g, 0.5, '#64a856', x + 0.6, 1.7, z + 0.1); for (let i = 0; i < 6; i++) ball(g, 0.07, '#e8674f', x - 0.6 + (i % 3) * 0.5, 1.55 + (i % 2) * 0.5, z + 0.72, 0); }
+  for (const [x, z, c] of [[-1.5, -6.9, 0], [-1.25, -7.1, 1], [-1.7, -7.2, 2], [3.1, -7.1, 1], [3.35, -6.9, 0]]) { cyl(g, 0.01, 0.01, 0.16, 4, '#4f8a4a', x, 0.05, z); ball(g, 0.05, ['#f4c04f', '#f58d9c', '#ffffff'][c], x, 0.15, z, 0); }
   const fence = (x, z, len, turn) => { const f = group(g, x, 0, z); f.rotation.y = turn; const n = Math.round(len / 0.42); for (let i = 0; i <= n; i++) box(f, 0.26, 0.95, 0.05, '#fffaf0', (i - n / 2) * 0.42, 0.42, 0); for (const y of [0.25, 0.68]) box(f, len, 0.09, 0.05, '#efe4cf', 0, y, 0.04); };
   fence(0.72, -7.9, 9.2, 0); fence(-3.9, -5.3, 5.2, Math.PI / 2); fence(5.34, -5.3, 5.2, -Math.PI / 2);
-  for (const [x, z, h] of [[-4.6, -8.9, 2.8], [-2.6, -9.4, 3.3], [-0.8, -9, 2.4], [1.1, -9.8, 3], [2.9, -9, 2.5], [5, -9.4, 3.1], [-5.3, -6.6, 3], [-5.6, -4.4, 2.5], [6.6, -6.4, 2.8], [6.8, -4.2, 2.6]]) { cyl(g, 0.12, 0.16, 1, 6, '#8a5c36', x, 0.4, z); ball(g, h * 0.4, '#5c9f5e', x, h * 0.72, z); }
+  for (const [x, z, h] of [[-3.2, -10.6, 2.6], [-0.6, -11, 2.2], [3.6, -10.8, 2.7], [-5.6, -7.4, 2.6], [6.6, -7, 2.6]]) { cyl(g, 0.12, 0.16, 1, 6, '#8a5c36', x, 0.4, z); ball(g, h * 0.4, '#5c9f5e', x, h * 0.72, z); }
   const sunOrb = mesh(g, new THREE.CircleGeometry(0.7, 20), new THREE.MeshBasicMaterial({ color: '#fff3b8' }), -2.2, 6.2, -14); sunOrb.castShadow = false;
 
   // Bancone della cucina
-  const cw = 1.5, cx = 0.5, cz = -1.5, cn = parts.counter = group(scene, cx, 0, cz), C = style.counter;
+  const cw = 1.2, cx = 0.92, cz = -1.5, cn = parts.counter = group(scene, cx, 0, cz), C = style.counter;
   box(cn, cw, 0.84, 0.42, C.body, 0, 0.45, -0.03); flatOn(cn, cw - 0.06, 0.06, 0.36, '#8d7a66', 0, 0.03, -0.03);
   for (let i = 0; i < 3; i++) flatOn(cn, cw / 3 - 0.06, 0.66, 0.02, C.panel, (i - 1) * cw / 3, 0.46, 0.185);
   box(cn, cw + 0.1, 0.06, 0.62, C.top, 0, 0.9, 0.03);
   cyl(cn, 0.15, 0.09, 0.08, 16, '#fffaf0', -0.42, 0.97, 0); ball(cn, 0.06, '#e2705a', -0.46, 1.03, 0.02); ball(cn, 0.06, '#f0b64a', -0.37, 1.03, -0.02); ball(cn, 0.055, '#8bb95e', -0.42, 1.04, 0.07);
   // Sgabelli
-  parts.stools = [-0.45, 0.2].map((x) => {
+  parts.stools = [-0.32, 0.26].map((x) => {
     const st = group(scene, cx + x, 0, cz + 0.52); cyl(st, 0.16, 0.15, 0.06, 20, style.stools.seat, 0, 0.62, 0);
     for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + i * Math.PI / 2, k = cyl(st, 0.016, 0.018, 0.61, 8, style.stools.leg, Math.cos(a) * 0.12, 0.3, Math.sin(a) * 0.12); k.rotation.set(Math.sin(a) * -0.09, 0, Math.cos(a) * 0.09); }
     mesh(st, new THREE.TorusGeometry(0.135, 0.009, 6, 24), style.stools.leg, 0, 0.22, 0).rotation.x = Math.PI / 2; return st;
   });
   // Frigo
-  const fr = parts.fridge = group(scene, 1.25, 0, B + 0.34), F = style.fridge;
+  const fr = parts.fridge = group(scene, 0.74, 0, B + 0.34), F = style.fridge;
   box(fr, 0.66, 1.72, 0.6, F.edge, 0, 0.9, 0); for (const [y, h] of [[0.6, 1.02], [1.44, 0.6]]) { box(fr, 0.64, h, 0.05, F.body, 0, y, 0.32); box(fr, 0.03, 0.24, 0.04, F.handle, -0.25, y > 1 ? 1.32 : 0.9, 0.36); }
   paw(fr, '#d98a70', 0.13, 1.5, 0.348, 0.45);
 
+  // Cucinetta accanto al frigo: due moduli, uno con il forno e i fornelli
+  const kt = parts.stove = group(scene, -0.16, 0, B + 0.3), S = style.stove;
+  box(kt, 1.12, 0.82, 0.52, S.body, 0, 0.45, 0); box(kt, 1.14, 0.05, 0.58, S.top, 0, 0.885, 0.01);
+  flatOn(kt, 0.5, 0.68, 0.02, S.oven, 0.28, 0.45, 0.265); flatOn(kt, 0.38, 0.26, 0.02, '#2f3739', 0.28, 0.4, 0.275); box(kt, 0.38, 0.025, 0.03, S.panel, 0.28, 0.6, 0.29);
+  for (let i = 0; i < 3; i++) { const k = cyl(kt, 0.022, 0.022, 0.03, 12, '#fffaf0', 0.16 + i * 0.12, 0.71, 0.285); k.rotation.x = Math.PI / 2; }
+  for (const [y, h] of [[0.68, 0.18], [0.35, 0.42]]) { flatOn(kt, 0.48, h, 0.02, S.panel, -0.28, y, 0.265); box(kt, 0.14, 0.02, 0.03, S.top, -0.28, y + h / 2 - 0.06, 0.285); }
+  flatOn(kt, 0.46, 0.012, 0.42, S.hob, 0.28, 0.915, 0); for (const x of [0.18, 0.39]) { const h = mesh(kt, new THREE.TorusGeometry(0.06, 0.008, 6, 20), '#7d878a', x, 0.924, 0.02); h.rotation.x = Math.PI / 2; h.castShadow = false; }
+  cyl(kt, 0.1, 0.09, 0.12, 20, S.pot, 0.39, 0.985, 0.02); cyl(kt, 0.105, 0.105, 0.015, 20, S.pot, 0.39, 1.05, 0.02); ball(kt, 0.018, '#fffaf0', 0.39, 1.07, 0.02); for (const q of [-1, 1]) box(kt, 0.05, 0.015, 0.03, S.pot, 0.39 + q * 0.12, 1.02, 0.02);
+  flatOn(kt, 1.12, 0.42, 0.015, '#dfe7df', 0, 1.12, -0.285); for (let i = 1; i < 5; i++) flatOn(kt, 0.008, 0.42, 0.004, '#cdd8ce', -0.56 + i * 0.224, 1.12, -0.276); flatOn(kt, 1.12, 0.008, 0.004, '#cdd8ce', 0, 1.12, -0.276);
+
+  // Porta d'ingresso, in fondo a sinistra
+  const fd = parts.front = group(scene, -1.14, 0, B), P = style.front;
+  for (const q of [-1, 1]) flatOn(fd, 0.07, 2.02, 0.09, style.trim, q * 0.375, 1.01, 0.03); flatOn(fd, 0.82, 0.07, 0.09, style.trim, 0, 2.03, 0.03);
+  flatOn(fd, 0.68, 2, 0.05, P.wood, 0, 1, 0.02); for (const [y, h] of [[0.5, 0.66], [1.42, 0.8]]) flatOn(fd, 0.46, h, 0.02, P.panel, 0, y, 0.045);
+  ball(fd, 0.035, '#f0c04f', 0.26, 0.98, 0.08); flatOn(fd, 0.7, 0.012, 0.4, '#9fb0a4', 0, 0.006, 0.32);
+
   // Lampade sopra il bancone
-  parts.lamps = [-0.4, 0.4].map((x) => { const p = group(scene, cx + x, 0, cz + 0.05); cyl(p, 0.008, 0.008, 0.75, 6, '#6b5a4c', 0, 2.38, 0).castShadow = false; const sh = cyl(p, 0.05, 0.16, 0.16, 20, glow(style.lamp, 0.3), 0, 1.95, 0); sh.castShadow = false; return p; });
+  parts.lamps = [-0.3, 0.3].map((x) => { const p = group(scene, cx + x, 0, cz + 0.05); cyl(p, 0.008, 0.008, 0.75, 6, '#6b5a4c', 0, 2.38, 0).castShadow = false; const sh = cyl(p, 0.05, 0.16, 0.16, 20, glow(style.lamp, 0.3), 0, 1.95, 0); sh.castShadow = false; return p; });
   const lamp = new THREE.PointLight('#ffc476', 0, 7, 1.4); lamp.position.set(cx - 0.2, 1.75, cz + 0.7); scene.add(lamp);
 
   // Cuccia
@@ -207,7 +225,7 @@ export function makeRoom(style = STYLE) {
 }
 
 export const PEN = 2.1; // distanza tra un box e l'altro
-export function makeKennel(count) {
+export function makeKennel(count, own = 0) {
   const scene = new THREE.Scene(); lights(scene).sun.shadow.camera.right = 3.4;
   scene.background = new THREE.Color('#a9dcea'); scene.fog = new THREE.Fog('#a9dcea', 9, 19);
   const W = count * PEN;
@@ -225,6 +243,7 @@ export function makeKennel(count) {
     for (const s of [-1, 1]) { const r = box(g, 0.86, 0.09, 1.06, c, s * 0.35, 1.106, -1.17); r.rotation.z = -s * 0.62; }
     const ridge = box(g, 0.13, 0.13, 1.1, c, 0, 1.335, -1.17); ridge.rotation.z = Math.PI / 4;
     paw(g, c, 0, 0.98, -0.79, 0.75);
+    if (i < own) { ball(g, 0.075, '#f4d03f', -0.62, 0.075, 0.45); }
     // Staccionata ai lati
     for (const s of [-1, 1]) for (let j = 0; j < 5; j++) box(g, 0.05, 0.62, 0.13, '#fffaf0', s * PEN / 2, 0.31, -0.85 + j * 0.4);
     for (const s of [-1, 1]) for (const y of [0.2, 0.46]) box(g, 0.03, 0.06, 1.85, '#fffaf0', s * PEN / 2, y, -0.02);

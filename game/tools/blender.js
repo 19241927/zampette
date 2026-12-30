@@ -24,7 +24,7 @@ function bake(o) {
 window.dogs = Object.keys(BREEDS);
 window.make = async (breed, stage) => {
   const dog = new Dog(breed, stage); dog.wear({ collar: 'rosso' }); for (let i = 0; i < 60; i++) dog.update(0.03);
-  dog.root.name = breed; dog.body.name = 'corpo'; dog.neck.name = 'collo'; dog.head.name = 'testa'; dog.jawG.name = 'mandibola'; dog.tail.forEach((b, i) => { b.name = `coda${i + 1}`; });
+  dog.root.name = breed; dog.body.name = 'corpo'; dog.neck.name = 'collo'; dog.head.name = 'testa'; dog.jawG.name = 'lingua'; dog.tail.forEach((b, i) => { b.name = `coda${i + 1}`; });
   dog.legs.forEach((l) => { const n = `${l.hind ? 'dietro' : 'davanti'}_${l.s < 0 ? 'dx' : 'sx'}`; l.upper.name = `coscia_${n}`; l.lower.name = `gamba_${n}`; l.foot.name = `zampa_${n}`; });
   const bones = [], hidden = [];
   dog.root.traverse((o) => { if (o.isSkinnedMesh) { o.name = 'pelle'; bones.push(...o.skeleton.bones); } if (o.isMesh && !o.visible) hidden.push(o); if (o.isMesh && o.material.userData.own) bake(o); });

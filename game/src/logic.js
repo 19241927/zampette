@@ -41,7 +41,7 @@ const clamp = (v) => Math.max(0, Math.min(100, v));
 
 export class Care {
   constructor(data) {
-    Object.assign(this, { breed: 'corgi', name: 'Fido', stage: 0, growth: 0, needs: {}, skills: {}, bladder: 20, toilet: 0, outing: 0, puddle: null, outfit: { collar: 'rosso' }, xp: null, born: 0, last: 0 }, data);
+    Object.assign(this, { breed: 'corgi', name: 'Fido', stage: 0, growth: 0, needs: {}, skills: {}, bladder: 20, toilet: 0, outing: 0, puddle: null, outfit: { collar: 'rosso' }, pension: [], xp: null, born: 0, last: 0 }, data);
     const old = this.needs; this.needs = {};
     for (const k in NEEDS) this.needs[k] = Number.isFinite(old[k]) ? clamp(old[k]) : 55;
     for (const k of ['bladder', 'toilet', 'outing']) this[k] = Number.isFinite(this[k]) ? clamp(this[k]) : 0;
@@ -56,6 +56,8 @@ export class Care {
   }
 
   get wants() { return Object.keys(NEEDS); }
+  /** Come sta, in una faccina: 2 bene, 1 così così, 0 male. */
+  get face() { const v = this.wants.map((k) => this.needs[k]), low = Math.min(...v), all = v.reduce((a, b) => a + b, 0) / v.length; return low < 15 || all < 35 ? 0 : low < 35 || all < 50 ? 1 : 2; }
   get level() { return levelOf(this.xp); }
   get levelProgress() { const a = xpFor(this.level), b = xpFor(this.level + 1); return (this.xp - a) / (b - a); }
   earn(n) { this.growth += n; this.xp += n; }
@@ -137,4 +139,21 @@ export class Care {
     if (ok) this.give('gioco', 14);
     return ok;
   }
+}
+
+// ——— pensione ———
+export const PENSION_MAX = 5;
+/** Il cane di casa va in pensione e al suo posto arriva `next`; livello e suoni restano a te. */
+export function swap(care, next, now) {
+  const { pension, xp, mute, ...self } = care, rest = pension.filter((c) => c !== next);
+  return new Care({ ...next, needs: Object.fromEntries(Object.entries(next.needs).map(([k, v]) => [k, Math.max(v, 65)])), bladder: 20, puddle: null, xp, mute, pension: [...rest, JSON.parse(JSON.stringify({ ...self, puddle: null }))], last: now });
+}
+
+const NAMES = { golden: ['Miele', 'Oscar', 'Biondo', 'Sole'], bassotto: ['Wurstel', 'Pepe', 'Otto', 'Cacao'], husky: ['Neve', 'Luna', 'Artico', 'Zara'], beagle: ['Macchia', 'Toby', 'Birba', 'Nocciola'], corgi: ['Biscotto', 'Pagnotta', 'Leo', 'Zenzero'] };
+/** I tre cuccioli di oggi, tra le razze sbloccate: ogni giorno cambiano. */
+export function pupsOf(day, level) {
+  let s = (day * 48271 + 11) % 2147483647; const rnd = (n) => (s = s * 16807 % 2147483647) % n;
+  const list = Object.keys(BREED_LEVEL).filter((b) => BREED_LEVEL[b] <= level), out = [];
+  while (out.length < 3 && list.length) { const [breed] = list.splice(rnd(list.length), 1); out.push({ breed, name: NAMES[breed][rnd(4)] }); }
+  return out;
 }

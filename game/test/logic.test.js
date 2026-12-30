@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Care, levelOf, isNight, STAGES, NEEDS, SKILLS } from '../src/logic.js';
+import { Care, swap, pupsOf, BREED_LEVEL, levelOf, isNight, STAGES, NEEDS, SKILLS } from '../src/logic.js';
 
 test('ogni età ha gli stessi bisogni, ma con ritmi diversi', () => {
   assert.equal(new Set(STAGES.map((s) => JSON.stringify(s.rate))).size, 3);
@@ -110,4 +110,22 @@ test('ogni tanto vuole uscire anche senza pipì', () => {
   const c = Care.adopt('husky', 'A', 0);
   assert.equal(c.wantsOut, false); for (let i = 0; i < 500; i++) c.tick(1);
   assert.equal(c.wantsOut, true); c.outing = 0; assert.equal(c.wantsOut, false);
+});
+
+test('la pensione scambia i cani senza perderne nessuno', () => {
+  let c = Care.adopt('golden', 'A', 0); c.earn(300); c.skills.seduto = 100; c.stage = 2;
+  c = swap(c, Care.adopt('husky', 'B', 0), 5);
+  assert.deepEqual([c.name, c.xp, c.pension.map((p) => p.name)], ['B', 300, ['A']]);
+  c.earn(50); c = new Care(JSON.parse(JSON.stringify(c)));
+  c = swap(c, c.pension[0], 9);
+  assert.deepEqual([c.name, c.xp, c.stage, c.skills.seduto, c.pension.map((p) => p.name)], ['A', 350, 2, 100, ['B']]);
+  assert.equal(c.pension[0].pension, undefined);
+});
+
+test('ogni giorno tre cuccioli diversi tra loro, solo di razze sbloccate', () => {
+  for (let d = 20000; d < 20100; d++) for (const l of [1, 4, 7]) {
+    const p = pupsOf(d, l); assert.equal(new Set(p.map((q) => q.breed)).size, 3);
+    for (const q of p) assert.ok(BREED_LEVEL[q.breed] <= l && q.name);
+  }
+  assert.notDeepEqual(pupsOf(20000, 7), pupsOf(20001, 7));
 });

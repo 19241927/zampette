@@ -12,8 +12,8 @@
 <div id="hand" hidden></div>
 
 <section id="kennel" class="layer" hidden>
-  <h1>Zampette</h1>
-  <p class="lead">Al canile c'è qualcuno che ti aspetta.</p>
+  <h1 id="ktitle">Zampette</h1>
+  <p class="lead" id="klead"></p>
   <div class="sheet">
     <div class="pick">
       <button id="prev" class="round" aria-label="Cane precedente"></button>
@@ -21,21 +21,22 @@
       <button id="next" class="round" aria-label="Cane successivo"></button>
     </div>
     <p id="ktext"></p>
-    <button id="adopt" class="main">Portalo a casa</button>
+    <div class="row"><button id="khome" class="pill" hidden>Indietro</button><button id="adopt" class="main">Portalo a casa</button></div>
   </div>
 </section>
 
 <section id="home" class="layer" hidden>
   <header>
-    <div class="id">
-      <div id="level" aria-label="Livello"></div>
-      <div class="who"><b id="name"></b><span id="age"></span></div>
-      <div id="grow"><i></i></div>
-    </div>
+    <button class="id" id="id" aria-label="Come sta">
+      <span id="face"></span>
+      <span class="who"><b id="name"></b><span id="age"></span></span>
+      <span id="grow"><i></i></span>
+    </button>
     <button id="menu" class="round" aria-label="Menu"></button>
   </header>
   <div id="needs"></div>
-  <button id="closet"></button>
+  <button id="cursor" class="round" aria-label="Tocca le cose"></button>
+  <div id="things"></div>
   <div id="wardrobe" hidden></div>
   <p id="say" aria-live="polite"></p>
   <button id="back" class="pill" hidden>Allontanati</button>
