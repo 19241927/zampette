@@ -32,7 +32,7 @@ h2 { font-size: 28px; font-weight: 800; line-height: 1.1; }
 
 header { display: flex; align-items: center; justify-content: space-between; padding: calc(var(--t) + 12px) 14px 0; }
 .id { display: grid; grid-template-columns: 42px 1fr; column-gap: 10px; align-items: center; text-align: left; background: var(--paper); border-radius: 27px; padding: 6px 18px 6px 6px; min-height: 54px; box-shadow: 0 3px 0 #43302b2e; }
-#face { width: 42px; height: 42px; grid-row: 1 / 3; }
+#face { width: 46px; height: 46px; margin: -2px; padding: 5px; border-radius: 50%; grid-row: 1 / 3; background: radial-gradient(circle, var(--paper) 19px, transparent 19.500px), conic-gradient(var(--c) calc(var(--v) * 1%), var(--line) 0); } #face svg { display: block; }
 .who { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 #name { font-size: 21px; font-weight: 800; line-height: 1.2; } #age { color: var(--soft); font-size: 15px; font-weight: 600; }
 #grow { display: block; height: 7px; border-radius: 4px; background: var(--line); overflow: hidden; } #grow i { display: block; height: 100%; width: 0; border-radius: 4px; background: var(--sun); transition: width .5s; }
@@ -109,7 +109,6 @@ header { display: flex; align-items: center; justify-content: space-between; pad
 #tricks small { display: block; font-size: 13px; font-weight: 500; }
 #tricks .pee { background: #fdeeb4; }
 #tricks i { display: block; height: 6px; margin-top: 4px; border-radius: 3px; background: linear-gradient(var(--teal), var(--teal)) no-repeat 0 0 / calc(var(--v) * 1%) 100%, var(--line); }
-#bravo { position: absolute; left: 50%; margin-left: -80px; width: 160px; bottom: calc(var(--b) + 250px); font-size: 24px; animation: pop .25s; }
 @keyframes pop { from { transform: scale(.6); } }
 
 #hand { position: fixed; left: 0; top: 0; width: 74px; height: 74px; margin: -22px 0 0 -30px; pointer-events: none; will-change: transform; }
@@ -127,5 +126,17 @@ header { display: flex; align-items: center; justify-content: space-between; pad
 .card .row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
 .card .pill { background: var(--line); box-shadow: none; } .card small { color: var(--soft); font-size: 14px; }
 #modal.clear { background: none; align-items: flex-end; padding-bottom: calc(var(--b) + 20px); }
-@media (max-height: 520px) { #needs { position: absolute; left: 250px; top: 0; width: 330px; } #say { bottom: calc(var(--b) + 100px); } #tricks { left: auto; right: 12px; transform: none; width: 340px; bottom: calc(var(--b) + 110px); } #bravo { left: 100px; bottom: calc(var(--b) + 120px); } #kennel h1 { font-size: 38px; } .lead { display: none; } #home.trick #say { bottom: calc(var(--b) + 200px); } }
-@media (prefers-reduced-motion: reduce) { #bravo { animation: none; } }
+@media (max-height: 520px) { #needs { position: absolute; left: 250px; top: 0; width: 330px; } #say { bottom: calc(var(--b) + 100px); } #tricks { left: auto; right: 12px; transform: none; width: 340px; bottom: calc(var(--b) + 110px); } #kennel h1 { font-size: 38px; } .lead { display: none; } #home.trick #say { bottom: calc(var(--b) + 200px); } }
+@media (prefers-reduced-motion: reduce) { #demo path { animation-duration: .01s !important; } }
+
+#trail { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; } #trail polyline { fill: none; stroke: #fff; stroke-width: 12; stroke-linecap: round; stroke-linejoin: round; opacity: .9; }
+#trail.ok polyline { stroke: var(--sun); } #trail.fade { opacity: 0; transition: opacity .5s; }
+#demo { position: absolute; left: 50%; top: 40%; width: 190px; height: 190px; margin: -95px; pointer-events: none; overflow: visible; }
+.sign { fill: none; stroke: currentColor; stroke-width: .13; stroke-linecap: round; stroke-linejoin: round; } #demo .sign { stroke: #fff; stroke-width: .085; stroke-dasharray: 1; animation: draw 1.1s ease-in-out forwards; } #demo .under { stroke: #43302b; stroke-width: .125; opacity: .55; } #demo circle { fill: var(--coral); stroke: none; animation: gone .3s 1.5s forwards; }
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } } @keyframes gone { to { opacity: 0; } }
+#tricks svg { display: block; width: 26px; height: 26px; margin: 2px auto 4px; overflow: visible; color: var(--coral); } #tricks .pee svg { color: inherit; }
+.who-card { display: grid; justify-items: center; gap: 2px; } .who-card img { width: 150px; height: 150px; } .who-card p { margin: 0; color: var(--soft); font-weight: 600; }
+.meters { width: 100%; display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; align-items: center; text-align: left; font-weight: 700; } .meters i { height: 10px; border-radius: 5px; background: linear-gradient(var(--c, var(--teal)) 0 0) 0 / calc(var(--v) * 1%) 100% no-repeat, var(--line); }
+.trait { width: 100%; background: #f4e8d3; border-radius: 18px; padding: 11px 14px; text-align: left; line-height: 1.3; } .trait b { display: block; font-size: 18px; }
+.album { width: 100%; max-height: 58vh; overflow-y: auto; touch-action: pan-y; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .album button { position: relative; background: #f4e8d3; border-radius: 18px; padding: 6px 4px 9px; font-size: 14px; font-weight: 700; line-height: 1.1; min-width: 0; } .album img { display: block; width: 100%; aspect-ratio: 1; }
+.album .shut img { filter: brightness(0); opacity: .22; } .album .shut::after { content: '?'; position: absolute; left: 0; right: 0; top: 50%; margin-top: -44px; font-size: 40px; font-weight: 800; color: var(--paper); text-shadow: 0 2px 0 #43302b66; } .album .shut { color: var(--soft); } .album .mine { background: #fbe0a0; }

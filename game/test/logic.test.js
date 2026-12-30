@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Care, trial, swap, pupsOf, BREED_LEVEL, levelOf, isNight, STAGES, NEEDS, SKILLS } from '../src/logic.js';
+import { Care, trial, swap, pupsOf, BREED_LEVEL, levelOf, isNight, TRAITS, STAGES, NEEDS, SKILLS } from '../src/logic.js';
+import { PORTRAITS } from '../src/portraits.js';
+import { SIGNS, read } from '../src/gestures.js';
 
 test('ogni età ha gli stessi bisogni, ma con ritmi diversi', () => {
   assert.equal(new Set(STAGES.map((s) => JSON.stringify(s.rate))).size, 3);
@@ -59,13 +61,13 @@ test('a gioco chiuso i bisogni calano, ma mai sotto la soglia', () => {
   assert.equal(c.needs.fame, 15);
 });
 
-test('il premio al momento giusto insegna, quello sbagliato confonde', () => {
-  const c = new Care({ stage: 1 });
-  assert.notEqual(c.obey('seduto', () => 0.99), 'seduto');
-  assert.equal(c.praise('seduto', 'rotola'), false);
-  assert.equal(c.skills.seduto, 0);
-  for (let i = 0; i < 5; i++) assert.ok(c.praise('seduto', 'seduto'));
-  for (let i = 0; i < 50; i++) assert.equal(c.obey('seduto'), 'seduto');
+test('provando un comando lo impara, e la razza conta', () => {
+  const c = new Care({ stage: 1, breed: 'golden' });
+  assert.equal(c.obey('seduto', () => 0.7), false); assert.equal(c.practise('seduto', false), false); assert.equal(c.skills.seduto, 6);
+  let n = 0; while (!c.practise('seduto', true)) n++; assert.equal(n, 4);
+  for (let i = 0; i < 50; i++) assert.ok(c.obey('seduto'));
+  const g = new Care({ breed: 'border' }); n = 1; while (!g.practise('seduto', true)) n++; assert.equal(n, 4);
+  const miss = new Care({ breed: 'golden' }); for (let i = 0; i < 60; i++) miss.practise('seduto', false); assert.equal(miss.skills.seduto, 99);
 });
 
 test('un salvataggio rovinato non rompe il gioco', () => {
@@ -143,14 +145,31 @@ test('si cucina con quello che c\'è in frigo, e la casa resta cambiando cane', 
 
 test('la modalità prova lavora su una copia', () => {
   const real = Care.adopt('beagle', 'Macchia', 0); real.earn(210); const before = JSON.stringify(real), t = trial(real, 9);
-  assert.equal(t.level, 10); assert.equal(t.stage, 2); assert.ok(Object.keys(SKILLS).every((k) => !t.locked(k)));
+  assert.equal(t.level, 14); assert.equal(t.stage, 2); assert.ok(Object.keys(SKILLS).every((k) => !t.locked(k)));
   t.needs.fame = 1; t.home.food.manzo = 0; t.cook('umido'); assert.equal(JSON.stringify(real), before);
 });
 
 test('insegnare dà stelline all\'allenatore, non fa crescere il cane', () => {
   const c = Care.adopt('beagle', 'A', 0); c.needs.gioco = 100;
-  for (let i = 0; i < 5; i++) c.praise('seduto', 'seduto');
+  for (let i = 0; i < 5; i++) c.practise('seduto', true);
   assert.deepEqual([c.xp, c.growth, c.skills.seduto], [100, 0, 100]);
-  c.praise('seduto', 'seduto'); assert.equal(c.xp, 102); c.praise('zampa', 'seduto'); assert.equal(c.xp, 102);
+  c.practise('seduto', true); assert.equal(c.xp, 102); c.practise('zampa', false); assert.equal(c.xp, 102);
   assert.equal(c.starsLeft, 10);
+});
+
+test('ogni razza ha livello, carattere e figurina', () => {
+  const k = Object.keys(BREED_LEVEL); assert.equal(k.length, 16); assert.deepEqual(Object.keys(TRAITS).sort(), [...k].sort()); assert.deepEqual(Object.keys(PORTRAITS).sort(), [...k].sort());
+  for (let l = 1; l <= 14; l++) for (let d = 0; d < 40; d++) { const p = pupsOf(20000 + d, l); assert.equal(new Set(p.map((q) => q.breed)).size, 3); assert.ok(p.every((q) => q.name && BREED_LEVEL[q.breed] <= l)); assert.ok(l === 1 || p.some((q) => BREED_LEVEL[q.breed] === l)); }
+});
+
+test('riconosce i segni anche se tremolanti, grandi o schiacciati', () => {
+  let s = 7; const r = () => (s = s * 16807 % 2147483647) / 2147483647 - 0.5; let bad = [], n = 0;
+  for (const k in SIGNS) for (let t = 0; t < 200; t++) {
+    const p = SIGNS[k], w = 110 + 90 * (r() + 0.5), h = w * (1 + 0.5 * r()), a = r() * 0.35, out = [];
+    for (let i = 1; i < p.length; i++) { const m = k === 'rotola' ? 2 : 14; for (let j = 0; j < m; j++) { const u = j / m, x = (p[i - 1][0] + (p[i][0] - p[i - 1][0]) * u) * w, y = (p[i - 1][1] + (p[i][1] - p[i - 1][1]) * u) * h; out.push([100 + x * Math.cos(a) - y * Math.sin(a) + r() * 5, 300 + x * Math.sin(a) + y * Math.cos(a) + r() * 5]); } }
+    n++; const got = read(out); if (got !== k) bad.push(`${k}>${got}`);
+  }
+  assert.ok(bad.length < n * 0.01, bad.join(' '));
+  const ccw = SIGNS.rotola.map(([x, y]) => [200 - x * 120, y * 120]); assert.equal(read(ccw), 'rotola');
+  assert.equal(read([[0, 0], [5, 3], [8, 4]]), null); assert.equal(read([[0, 0], [60, 60], [120, 120]]), null);
 });

@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import './style.css';
-import { Care, NEEDS, SKILLS, STAGES, MENUS, BREED_LEVEL, PENSION_MAX, FOODS, RECIPES, RECIPE_LEVEL, starsOf, COLOR_LEVEL, SHAPE_LEVEL, trial, levelOf, xpFor, pupsOf, swap, isNight } from './logic.js';
+import { Care, NEEDS, SKILLS, STAGES, MENUS, BREED_LEVEL, PENSION_MAX, FOODS, RECIPES, RECIPE_LEVEL, TRAITS, TOP_LEVEL, starsOf, COLOR_LEVEL, SHAPE_LEVEL, trial, levelOf, xpFor, pupsOf, swap, isNight } from './logic.js';
 import { Dog, BREEDS } from './dog.js';
+import { SIGNS, HOW, read } from './gestures.js';
+import { PORTRAITS } from './portraits.js';
 import { makeRoom, makeKennel, PEN, AREA, SPOTS, DOOR, EYE, THINGS, ZOOM, COLORS, SHAPES } from './room.js';
 import { Brain } from './brain.js';
 import { COLLARS, NECK, HEAD } from './wardrobe.js';
@@ -59,7 +61,7 @@ function unlocks() {
   for (const a of [...Object.values(NECK), ...Object.values(HEAD)]) put(a.level, a.name);
   for (const k in SHAPE_LEVEL) put(SHAPE_LEVEL[k], `Cuccia a ${SHAPES[k].toLowerCase()}`);
   for (const k in COLOR_LEVEL) put(COLOR_LEVEL[k], `Colore ${k}`);
-  for (const b in BREED_LEVEL) put(BREED_LEVEL[b], `Cuccioli di ${b} in pensione`);
+  for (const b in BREED_LEVEL) put(BREED_LEVEL[b], `Razza: ${TRAITS[b].breed}`);
   return Object.entries(m).sort((a, b) => a[0] - b[0]);
 }
 let fakeHour = null; // solo per la modalità prova
@@ -93,7 +95,7 @@ function openKennel(care, xp = 0) {
     at = (i + list.length) % list.length; const b = list[at];
     $('kname').textContent = b.name; $('adopt').textContent = b.mine ? 'Riportalo a casa' : care ? 'Adottalo' : 'Portalo a casa';
     const known = b.mine && Object.values(b.skills).filter((v) => v >= 100).length;
-    $('ktext').textContent = b.mine ? `${STAGES[b.stage].name}, uno dei tuoi. Gioca tutto il giorno${known ? ` e ricorda ${known === 1 ? 'il suo comando' : `i suoi ${known} comandi`}` : ''}.` : BREEDS[b.breed].text;
+    $('ktext').textContent = `${TRAITS[b.breed].breed}. ` + (b.mine ? `${STAGES[b.stage].name}, uno dei tuoi. Gioca tutto il giorno${known ? ` e ricorda ${known === 1 ? 'il suo comando' : `i suoi ${known} comandi`}` : ''}.` : `${TRAITS[b.breed].name}: ${TRAITS[b.breed].does[0].toLowerCase()}${TRAITS[b.breed].does.slice(1)}`);
     [...$('dots').children].forEach((d, j) => d.classList.toggle('on', j === at));
     if (!pups[at].lap) pups[at].hop = 1.2; play('tap');
   };
@@ -144,28 +146,33 @@ function openKennel(care, xp = 0) {
 
 // ——— cameretta ———
 const TOOLS = [['pappa', 'Pappa', 'fame'], ['gioca', 'Gioca', 'gioco'], ['coccole', 'Coccole', 'coccole'], ['pulisci', 'Pulisci', 'pulito'], ['vesti', 'Vesti', 'vesti']];
-const VOICE = { corgi: 1.08, beagle: 1, golden: 0.86, husky: 0.92, bassotto: 1.14 };
+const VOICE = { corgi: 1.08, beagle: 1, golden: 0.86, husky: 0.92, bassotto: 1.14, labrador: 0.84, shiba: 1.1, dalmata: 0.95, carlino: 1.02, border: 1, barboncino: 1.2, pastore: 0.8, chihuahua: 1.5, bulldog: 0.88, samoiedo: 0.92, sanbernardo: 0.66 };
+/** Il disegno del segno di un comando. */
+const sign = (k) => { const p = SIGNS[k], [a, b] = p.slice(-2), t = Math.atan2(b[1] - a[1], b[0] - a[0]), tip = [2.55, -2.55].map((q) => `M${b[0]} ${b[1]}L${(b[0] + Math.cos(t + q) * 0.27).toFixed(3)} ${(b[1] + Math.sin(t + q) * 0.27).toFixed(3)}`).join(''); return [`M${p.map((q) => q.map((v) => +v.toFixed(3)).join(' ')).join('L')}`, tip]; };
+const signIcon = (k) => { const [d, tip] = sign(k); return `<svg viewBox="-0.1 -0.1 1.2 1.2"><path class="sign" d="${d}${tip}"/></svg>`; };
+
 
 function openHome(care, first) {
   const room = makeRoom(), dog = new Dog(care.breed, care.stage); let level = care.level, starsSeen = starsOf(care.xp), cheerIn = 0; dog.wear(care.outfit);
   room.scene.add(dog.root); dog.root.position.set(-0.2, 0, 0.4); dog.root.rotation.y = 0.2;
   const ray = new THREE.Raycaster(), floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-  let tool = null, open = null, love = 0, close = false, pan = 0, panTo = 0, press = null, stroke = 0, back = 0, fun = 0, heartIn = 0, task = null, saveIn = 5, growing = false, uiIn = 0, lastBrush = 0, info = false, zone = null, pot = null, tap = null, hintAt = 0;
+  let tool = null, open = null, love = 0, close = false, pan = 0, panTo = 0, press = null, stroke = 0, back = 0, fun = 0, heartIn = 0, task = null, saveIn = 5, growing = false, uiIn = 0, lastBrush = 0, zone = null, pot = null, tap = null, hintAt = 0;
   const pitch = () => [1.8, 1.25, 0.88][care.stage] * VOICE[care.breed];
   const save = () => { care.last = Date.now(); store.save(care); };
   const hearts = (n) => { for (let i = 0; i < n; i++) setTimeout(() => { const [x, y] = onScreen(dog.headAt()); float('heart', x + (Math.random() - 0.5) * 60, y - 20); play('heart'); }, i * 140); };
-  const io = { camera, care, room, say, hearts, sound: (n) => { if (n === 'bark' || n === 'yip' || n === 'wuf') dog.yap = n === 'bark' ? 0.4 : 0.16; play(n, pitch()); }, zzz: (p) => { const [x, y] = onScreen(p); float('z', x + 14, y - 20, 'z'); }, changed: () => { ui(); save(); }, night: () => isNight(Math.floor(hourNow()), care.stage) };
+  const io = { camera, care, room, say, hearts, sound: (n) => { if (n === 'bark' || n === 'yip' || n === 'wuf') dog.yap = n === 'bark' ? 0.4 : 0.16; play(n, pitch()); }, tuft: () => { const [x, y] = onScreen(dog.root.position.clone().setY(0.35 * dog.size)); float('tuft', x + (Math.random() - 0.5) * 80, y - 20); }, zzz: (p) => { const [x, y] = onScreen(p); float('z', x + 14, y - 20, 'z'); }, changed: () => { ui(); save(); }, night: () => isNight(Math.floor(hourNow()), care.stage) };
   const brain = new Brain(dog, io);
 
   function ui() {
     $('name').textContent = care.name; $('age').textContent = care.info.name;
     const f = care.face; if ($('face').dataset.f !== String(f)) { $('face').dataset.f = f; $('face').innerHTML = ICON[`face${f}`]; }
+    $('face').style.setProperty('--v', Math.round(care.mood)); $('face').style.setProperty('--c', ['#e8674f', '#f4c04f', '#6fb85c'][f]);
     const stars = starsOf(care.xp), more = Math.min(6, stars - starsSeen); starsSeen = stars;
     for (let i = 0; i < more; i++) setTimeout(() => { const [x, y] = brain.outside || zone ? [innerWidth / 2, innerHeight * 0.4] : onScreen(dog.headAt()); float('stella', x + (Math.random() - 0.5) * 90, y - 40); }, i * 130);
     if (care.level > level && $('modal').hidden && !growing && !brain.pour && !pot && !press && !task) { if (!cheerIn) cheerIn = now + 2.2; else if (now >= cheerIn) { cheerIn = 0; level = care.level; levelUp(); } }
     const dressing = tool === 'vesti'; $('wardrobe').hidden = !dressing; $('tools').hidden = !close || dressing || growing;
     const decor = zone === 'cuccia' || zone === 'ciotola'; if (decor) $('wardrobe').hidden = false;
-    $('home').classList.toggle('far', !close && !brain.pour && !decor); $('home').classList.toggle('info', (close || info) && !dressing); $('home').classList.toggle('dress', dressing || decor); $('home').classList.toggle('stirring', !!pot); $('stir').hidden = !pot;
+    $('home').classList.toggle('far', !close && !brain.pour && !decor); $('home').classList.toggle('info', close && !dressing); $('home').classList.toggle('dress', dressing || decor); $('home').classList.toggle('stirring', !!pot); $('stir').hidden = !pot;
     $('grow').firstElementChild.style.width = `${care.progress * 100}%`;
     const n = $('needs');
     if (n.dataset.stage !== String(care.stage)) { n.dataset.stage = care.stage; n.innerHTML = care.wants.map((k) => `<div class="need" data-k="${k}"><span>${ICON[k]}</span>${NEEDS[k]}<i></i></div>`).join(''); }
@@ -195,9 +202,9 @@ function openHome(care, first) {
   /** La lista dei comandi: quelli chiusi dicono che cosa manca. In fondo, la pipì fuori. */
   function drawTricks() {
     const key = JSON.stringify([care.skills, care.stage, Math.round(care.toilet), !!task]); if (key === trickKey) return; trickKey = key;
-    $('tricks').innerHTML = Object.entries(SKILLS).map(([k, s]) => { const no = care.locked(k); return no ? `<button class="no" data-s="${k}" aria-disabled="true">${s.name}<small>${no}</small></button>` : `<button data-s="${k}" style="--v:${care.skills[k]}" ${task ? 'disabled' : ''}>${s.name}<i></i></button>`; }).join('')
-      + `<button class="pee" style="--v:${care.toilet}">Pipì fuori<i></i></button>`;
-    for (const b of $('tricks').children) b.onclick = () => (b.dataset.s ? ask(b.dataset.s) : say(care.toilet >= 100 ? `${care.name} sa che la pipì si fa in giardino.` : 'Questa la impara ogni volta che gli apri la porta in tempo.'));
+    $('tricks').innerHTML = Object.entries(SKILLS).map(([k, s]) => { const no = care.locked(k); return no ? `<button class="no" data-s="${k}" aria-disabled="true">${s.name}<small>${no}</small></button>` : `<button data-s="${k}" style="--v:${care.skills[k]}" aria-label="${s.name}: ${HOW[k]}">${signIcon(k)}${s.name}<i></i></button>`; }).join('')
+      + `<button class="pee" style="--v:${care.toilet}">${ICON.goccia}Pipì fuori<i></i></button>`;
+    for (const b of $('tricks').children) b.onclick = () => (b.dataset.s ? showSign(b.dataset.s) : say(care.toilet >= 100 ? `${care.name} sa che la pipì si fa in giardino.` : 'Questa la impara ogni volta che gli apri la porta in tempo.'));
   }
   function drawPick() {
     const kind = open, key = `${kind}${tool}`;
@@ -207,7 +214,7 @@ function openHome(care, first) {
     for (const b of $('pick').children) b.onclick = () => choose(kind, b.dataset.p);
   }
   function leave() { if (close) { close = brain.close = false; brain.start('idle', brain.idle()); } endTask(); }
-  function endTask() { task = null; $('bravo').hidden = true; if (tool === 'comandi') drawTricks(); }
+  function endTask() { task = null; if (tool === 'comandi') drawTricks(); }
 
   /** Sei salito di livello: che cosa puoi fare di nuovo. */
   function levelUp() {
@@ -261,31 +268,39 @@ function openHome(care, first) {
       if (care.needs.fame > 92) say(`${care.name} è sazio.`);
       else { tool = null; wake(); leave(); brain.start('pappa', brain.eat(k), true); say(k === 'crocchette' ? 'Scuoti la scatola su e giù con il dito!' : 'Scuoti il pentolino su e giù con il dito!'); }
     } else if (k === 'palla') { tool = k; wake(); leave(); say('Tocca il pavimento dove vuoi lanciarla.'); }
-    else { tool = k; wake(); approach(); say(k === 'comandi' ? 'Scegli un comando. Se lo fa giusto, premi subito Bravo!' : 'Passa la spazzola su tutto il corpo.'); }
+    else { tool = k; wake(); approach(); k === 'comandi' ? (care.skills.seduto ? say('Disegna un segno sullo schermo. Tocca un comando per rivederlo.') : showSign('seduto')) : say('Passa la spazzola su tutto il corpo.'); }
     setHand(); ui();
   }
 
+  /** Perché un comando è ancora chiuso, detto per intero. */
+  function closed(skill) {
+    const no = care.locked(skill), s = SKILLS[skill]; if (!no) return false; play('tap');
+    say(no.startsWith('Prima') ? `Per imparare «${s.name}» deve prima sapere bene «${SKILLS[s.after].name}».` : `«${s.name}» si sblocca quando è ${STAGES[s.stage].name.toLowerCase()}.`); return true;
+  }
+  let demoOff = 0;
+  /** Fa vedere come si disegna il segno. */
+  function showSign(skill) {
+    if (closed(skill)) return; play('tap'); const [d] = sign(skill), dot = (t) => `<circle r=".075"><animateMotion dur="1.1s" fill="freeze" calcMode="spline" keyTimes="0;1" keySplines=".42 0 .58 1" path="${t}"/></circle>`;
+    const e = $('demo'); e.innerHTML = `<path class="sign under" pathLength="1" d="${d}"/><path class="sign" pathLength="1" d="${d}"/>${dot(d)}`; e.setCurrentTime && e.setCurrentTime(0); clearTimeout(demoOff); demoOff = setTimeout(() => { e.innerHTML = ''; }, 1900);
+    say(`${SKILLS[skill].name}: ${HOW[skill]}. Prova tu!`);
+  }
   function ask(skill) {
-    unlock(); if (task || growing) return;
-    const no = care.locked(skill); if (no) { say(no.startsWith('Prima') ? `Per imparare «${SKILLS[skill].name}» deve prima sapere bene «${SKILLS[SKILLS[skill].after].name}».` : `«${SKILLS[skill].name}» si sblocca quando è ${STAGES[SKILLS[skill].stage].name.toLowerCase()}.`); return; }
-    const did = care.obey(skill); task = { skill, did }; drawTricks();
-    say(`«${care.name}, ${SKILLS[skill].name.toLowerCase().replace('!', '')}!»`);
-    const mine = task;
-    brain.start('trick', brain.trick(skill, did, () => {
-      if (task !== mine) return;
-      $('bravo').hidden = false;
-      setTimeout(() => { if (task === mine) { endTask(); if (did !== skill) say('Giusto non premiarlo: gli avevi chiesto altro. Riprova!'); } }, 3200);
+    if (task || growing || closed(skill)) return; $('demo').innerHTML = '';
+    const ok = care.obey(skill), mine = task = { skill }, name = SKILLS[skill].name.replace('!', ''); say(`«${care.name}, ${name.toLowerCase()}!»`);
+    brain.start('trick', brain.trick(ok ? skill : null, () => {
+      if (task !== mine) return; endTask(); const learnt = care.practise(skill, ok);
+      if (ok) hearts(learnt ? 8 : 4);
+      if (learnt) play('grow'); say(learnt ? `${care.name} ha imparato «${name}»!` : !ok ? 'Non ha capito bene. Rifai il segno!' : care.skills[skill] >= 100 ? 'Bravissimo!' : 'Bravo! Ancora qualche volta e lo sa.'); io.changed();
     }));
   }
-  $('bravo').onclick = () => {
-    if (!task) return; const { skill, did } = task, ok = care.praise(skill, did); endTask();
-    brain.start('cheer', brain.cheer(ok)); if (ok) hearts(4);
-    say(ok ? (care.skills[skill] >= 100 ? `${care.name} ha imparato «${SKILLS[skill].name}»!` : 'Bravissimo! Ha capito un po\' meglio.') : `Gli avevi chiesto «${SKILLS[skill].name}», ma ha fatto «${SKILLS[did].name}». Così si confonde.`);
-    io.changed();
-  };
+  const trail = (pts, how = '') => { $('trail').setAttribute('class', how); if (pts) $('trail').firstElementChild.setAttribute('points', pts.map((p) => p.join(',')).join(' ')); };
+  function signDone(pts) {
+    const k = read(pts); trail(null, k ? 'ok fade' : 'fade');
+    if (k) ask(k); else if (pts.length > 4) say('Non riconosco questo segno. Tocca un comando per vedere come si fa.');
+  }
   $('back').onclick = () => { play('tap'); if (brain.pour) { brain.pour.stop = true; setTimeout(ui, 100); return; } if (zone) { leaveZone(); ui(); return; } tool = open = null; leave(); ui(); };
   $('menu').onclick = menu;
-  $('id').onclick = () => { play('tap'); if (!close) info = !info; ui(); };
+  $('id').onclick = dogCard;
 
   // ——— due tocchi e ti avvicini a un angolo della casa ———
   /** Che cosa c'è sotto il dito. */
@@ -299,7 +314,7 @@ function openHome(care, first) {
     unlock(); if (growing || brain.pour || brain.outside) return; play('tap');
     if (z === 'finestra') { leaveZone(); sendOut(); return; }
     if (z === 'giochi') { leaveZone(); choose('gioca', 'palla'); return; }
-    leaveZone(); tool = open = null; info = false; zone = z; panTo = 0;
+    leaveZone(); tool = open = null; zone = z; panTo = 0;
     if (z === 'cucina') say('Tocca il frigo per vedere che cosa c\'è, i fornelli per cucinare.');
     if (z === 'cuccia' || z === 'ciotola') drawDecor(); if (z === 'ciotola') openFood();
     if (z === 'porta') { const c = modal('<h2>Vuoi uscire?</h2><div class="row"><button class="pill">No</button><button class="main">Sì</button></div>', true), [no, yes] = c.querySelectorAll('button'); no.onclick = () => { closeModal(); leaveZone(); ui(); }; yes.onclick = leaveHome; }
@@ -399,13 +414,28 @@ function openHome(care, first) {
 
   function menu() {
     unlock(); play('tap');
-    const days = Math.max(1, Math.floor((Date.now() - care.born) / 864e5) + 1);
     const prova = !!care.home.prova;
-    const c = modal(`<h2></h2><p></p>${coach()}<div class="row"><button class="pill">Suoni: ${sound.on ? 'sì' : 'no'}</button><button class="pill" id="all" aria-pressed="${prova}">Sblocca tutto: ${prova ? 'sì' : 'no'}</button></div>${prova ? '<p>Stai provando su una copia: quando spegni «Sblocca tutto» torni a com\'eri prima.</p>' : ''}${prova ? '<div class="row"><button class="pill" id="tools-prova">Strumenti di prova</button></div>' : ''}<button class="main">Continua</button><small>Versione 1.${VERSION}</small>`);
-    c.querySelector('h2').textContent = care.name; c.querySelector('p').textContent = `Insieme da ${days} ${days === 1 ? 'giorno' : 'giorni'}. ${care.info.name}. ${care.info.intro}`;
-    const [snd, all] = c.querySelectorAll('button'); c.querySelector('.main').onclick = closeModal; all.onclick = prova ? lockAgain : unlockAll;
+    const c = modal(`${coach()}<button class="pill" id="breeds">Le razze: ${Object.values(BREED_LEVEL).filter((l) => l <= care.level).length} su ${Object.keys(BREED_LEVEL).length}</button><div class="row"><button class="pill">Suoni: ${sound.on ? 'sì' : 'no'}</button><button class="pill" id="all" aria-pressed="${prova}">Sblocca tutto: ${prova ? 'sì' : 'no'}</button></div>${prova ? '<p>Stai provando su una copia: quando spegni «Sblocca tutto» torni a com\'eri prima.</p>' : ''}${prova ? '<div class="row"><button class="pill" id="tools-prova">Strumenti di prova</button></div>' : ''}<button class="main">Continua</button><small>Versione 1.${VERSION}</small>`);
+    const [album, snd, all] = c.querySelectorAll('button'); album.onclick = openAlbum; c.querySelector('.main').onclick = closeModal; all.onclick = prova ? lockAgain : unlockAll;
     snd.onclick = () => { sound.on = !sound.on; care.mute = !sound.on; snd.textContent = `Suoni: ${sound.on ? 'sì' : 'no'}`; save(); };
     if (prova) c.querySelector('#tools-prova').onclick = provaTools;
+  }
+  /** Chi è: la scheda del cane, toccando la faccina. */
+  function dogCard() {
+    unlock(); play('tap'); if (growing) return; const t = care.trait, days = Math.max(1, Math.floor((Date.now() - care.born) / 864e5) + 1), known = Object.values(care.skills).filter((v) => v >= 100).length, grown = care.info.grow === Infinity;
+    const c = modal(`<div class="who-card"><img alt="" src="${PORTRAITS[care.breed]}"><h2></h2><p>${t.breed}, ${care.info.name.toLowerCase()}</p></div><div class="meters">${care.wants.map((k) => `<span>${NEEDS[k]}</span><i style="--v:${care.needs[k]}${care.needs[k] < 35 ? ';--c:var(--coral)' : ''}"></i>`).join('')}${grown ? '' : `<span>Crescita</span><i style="--v:${care.progress * 100};--c:var(--sun)"></i>`}</div><div class="trait"><b>${t.name}</b>${t.does}</div><p>${BREEDS[care.breed].text}</p><small>Insieme da ${days} ${days === 1 ? 'giorno' : 'giorni'}, sa ${known} ${known === 1 ? 'comando' : 'comandi'} su ${Object.keys(SKILLS).length}</small><button class="main">Chiudi</button>`);
+    c.querySelector('h2').textContent = care.name; c.querySelector('.main').onclick = closeModal;
+  }
+  /** L'album delle razze: quelle ancora chiuse sono solo un'ombra. */
+  function openAlbum() {
+    play('tap'); const list = Object.keys(BREED_LEVEL), mine = (b) => [care, ...care.pension].filter((d) => d.breed === b), open = (b) => care.level >= BREED_LEVEL[b] || mine(b).length;
+    const c = modal(`<h2>Le razze</h2><div class="album">${list.map((b) => `<button data-b="${b}" class="${open(b) ? (mine(b).length ? 'mine' : '') : 'shut'}"><img alt="" src="${PORTRAITS[b]}">${open(b) ? TRAITS[b].breed : `Livello ${BREED_LEVEL[b]}`}</button>`).join('')}</div><button class="main">Chiudi</button>`);
+    c.querySelector('.main').onclick = closeModal;
+    for (const q of c.querySelectorAll('[data-b]')) q.onclick = () => {
+      play('tap'); const b = q.dataset.b; if (!open(b)) { say(`Questa razza si sblocca al livello allenatore ${BREED_LEVEL[b]}. Tu sei al ${care.level}.`); return; }
+      const t = TRAITS[b], own = mine(b), k = modal(`<div class="who-card"><img alt="" src="${PORTRAITS[b]}"><h2>${t.breed}</h2></div><div class="trait"><b>${t.name}</b>${t.does}</div><p>${BREEDS[b].text}</p><small></small><button class="main">Indietro</button>`);
+      k.querySelector('small').textContent = own.length ? `È con te: ${own.map((d) => d.name).join(', ')}` : 'Lo trovi in pensione, tra i cuccioli del giorno.'; k.querySelector('.main').onclick = openAlbum;
+    };
   }
   // ——— «Sblocca tutto»: si gioca su una copia, la partita vera resta da parte ———
   function unlockAll() {
@@ -418,13 +448,13 @@ function openHome(care, first) {
     fakeHour = null; closeModal(); drop(room.scene); const back = new Care({ ...real, last: Date.now() }); store.save(back); keep.clear(); openHome(back, false); setTimeout(() => say(`Sei di nuovo al livello ${back.level}, con il vero ${back.name}.`), 1200);
   }
   function provaTools() {
-    const c = modal(`<h2>Strumenti di prova</h2><div class="row">${STAGES.map((g, i) => `<button class="pill" data-age="${i}">${g.name}</button>`).join('')}</div><div class="row"><button class="pill" data-do="fame">Affamato e sporco</button><button class="pill" data-do="pipi">Gli scappa</button><button class="pill" data-do="bene">Sta benissimo</button><button class="pill" data-do="ora">${fakeHour === 23 ? 'Torna l\'ora vera' : fakeHour === null ? 'Fai giorno' : 'Fai notte'}</button><button class="pill" data-do="liv1">Livello 1</button><button class="pill" data-do="liv10">Livello 10</button></div><button class="main">Chiudi</button>`);
+    const c = modal(`<h2>Strumenti di prova</h2><div class="row">${STAGES.map((g, i) => `<button class="pill" data-age="${i}">${g.name}</button>`).join('')}</div><div class="row"><button class="pill" data-do="fame">Affamato e sporco</button><button class="pill" data-do="pipi">Gli scappa</button><button class="pill" data-do="bene">Sta benissimo</button><button class="pill" data-do="ora">${fakeHour === 23 ? 'Torna l\'ora vera' : fakeHour === null ? 'Fai giorno' : 'Fai notte'}</button><button class="pill" data-do="liv1">Livello 1</button><button class="pill" data-do="liv10">Livello ${TOP_LEVEL}</button></div><button class="main">Chiudi</button>`);
     c.querySelector('.main').onclick = closeModal; const again = () => { closeModal(); save(); drop(room.scene); openHome(new Care(JSON.parse(JSON.stringify(care))), false); };
     for (const b of c.querySelectorAll('[data-age]')) b.onclick = () => { care.stage = +b.dataset.age; care.growth = 0; again(); };
     for (const b of c.querySelectorAll('[data-do]')) b.onclick = () => {
       const k = b.dataset.do; play('tap');
       if (k === 'fame') Object.assign(care.needs, { fame: 15, pulito: 8 }); else if (k === 'pipi') { care.bladder = 70; care.toilet = Math.min(care.toilet, 50); } else if (k === 'bene') for (const q in care.needs) care.needs[q] = 95;
-      else if (k === 'ora') fakeHour = fakeHour === null ? 13 : fakeHour === 13 ? 23 : null; else { care.xp = k === 'liv1' ? 0 : xpFor(10); again(); return; }
+      else if (k === 'ora') fakeHour = fakeHour === null ? 13 : fakeHour === 13 ? 23 : null; else { care.xp = k === 'liv1' ? 0 : xpFor(TOP_LEVEL); again(); return; }
       closeModal(); save(); ui();
     };
   }
@@ -489,9 +519,11 @@ function openHome(care, first) {
     down(e) {
       if (brain.pour) { press = { ly: e.clientY }; return; }
       if (pot) { cookIn.down(e); return; }
+      if (close && tool === 'comandi' && !open && !growing) { press = { pts: [[e.clientX, e.clientY]] }; $('demo').innerHTML = ''; trail(press.pts); return; }
       press = { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, moved: 0, part: hitDog(e), scrub: onPuddle(e) }; if (press.scrub) setHand(true); moveHand(e);
     },
     move(e) {
+      if (press && press.pts) { press.pts.push([e.clientX, e.clientY]); trail(press.pts); return; }
       if (press && press.sx !== undefined) { if (pot) cookIn.move(e); return; }
       if (brain.pour || (press && press.lx === undefined)) { if (press) { brain.shake(e.clientY - press.ly); press.ly = e.clientY; } return; }
       moveHand(e); if (!press) return;
@@ -502,7 +534,7 @@ function openHome(care, first) {
       else panTo = Math.max(-0.75, Math.min(0.75, panTo + dx / innerWidth * 1.6));
     },
     up(e) {
-      const p = press; press = null; if (p && p.sx !== undefined) { press = p; if (pot) cookIn.up(e); press = null; return; } if (p && p.lx === undefined) return; setHand(); if (p && p.scrub) { $('hand').hidden = true; if (p.moved < 14) say('Strofina avanti e indietro per pulire.'); return; } if (e.pointerType === 'touch') $('hand').hidden = true;
+      const p = press; press = null; if (p && p.pts) { if (e.type === 'pointercancel') trail(null, 'fade'); else signDone(p.pts); return; } if (p && p.sx !== undefined) { press = p; if (pot) cookIn.up(e); press = null; return; } if (p && p.lx === undefined) return; setHand(); if (p && p.scrub) { $('hand').hidden = true; if (p.moved < 14) say('Strofina avanti e indietro per pulire.'); return; } if (e.pointerType === 'touch') $('hand').hidden = true;
       if (open && p && p.moved <= 14) { open = null; ui(); return; }
       if (!p || p.moved > 14 || growing || e.type === 'pointercancel') return;
       if (brain.outside) { if (p.part) { hearts(2); io.sound('bark'); care.give('coccole', 2); } return; }
@@ -553,12 +585,12 @@ function openHome(care, first) {
       if ((saveIn -= dt) < 0) { saveIn = 5; save(); }
       if (care.readyToGrow && !growing && !brain.busy && !task && !brain.asleep && !paused && !press) growUp();
     },
-    save, back() { if (!$('modal').hidden) { if (!growing) { closeModal(); if (zone === 'porta') leaveZone(); ui(); } return true; } if (brain.yard) { sendOut(); return true; } if (info) { info = false; ui(); return true; } if (zone || close || tool || open || brain.pour) { $('back').onclick(); return true; } return false; },
+    save, back() { if (!$('modal').hidden) { if (!growing) { closeModal(); if (zone === 'porta') leaveZone(); ui(); } return true; } if (brain.yard) { sendOut(); return true; } if (zone || close || tool || open || brain.pour) { $('back').onclick(); return true; } return false; },
   };
   if (!first) care.away(Date.now());
   if (!first && io.night()) { brain.name = 'sleep'; brain.script = brain.sleep(true); }
   furnish(); const fresh = care.restock(Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5));
-  sound.on = !care.mute; $('needs').dataset.stage = ''; buildTools(); ui(); save(); $('kennel').hidden = true; $('home').hidden = false; $('bravo').hidden = true;
+  sound.on = !care.mute; $('needs').dataset.stage = ''; buildTools(); ui(); save(); $('kennel').hidden = true; $('home').hidden = false;
   if (care.puddle) { const [x, z] = care.puddle; room.puddle.position.set(x, 0.003, z); room.puddle.visible = true; }
   $('bubble').dataset.k = ''; $('out').onclick = sendOut;
   aim(new THREE.Vector3(...EYE.home), new THREE.Vector3(0, 0.7, 0), 44, 0, 0, 80);

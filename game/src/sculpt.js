@@ -81,6 +81,15 @@ function coat(uniforms, body, dirt, gape = { value: 0 }) {
         float n = sin(q.x * 3.7 + 1.3) * sin(q.y * 3.1 + q.x) * sin(q.z * 3.9 + 0.7) + 0.35 * sin(q.x * 7.1 + q.z * 5.3) * sin(q.y * 6.7 + 2.0);
         return mix(c, vec3(0.16, 0.085, 0.04), 0.85 * step(0.02, dirt) * smoothstep(0.0, 0.05, n - 1.05 + dirt * 0.85));
       }
+      // Macchie tonde sparse, una per cella
+      float dots(vec3 q) {
+        vec3 c = floor(q); float m = 1.0;
+        for (int i = -1; i < 2; i++) for (int j = -1; j < 2; j++) for (int k = -1; k < 2; k++) {
+          vec3 n = c + vec3(float(i), float(j), float(k)), o = fract(sin(vec3(dot(n, vec3(12.7, 31.1, 7.4)), dot(n, vec3(26.9, 18.3, 24.6)), dot(n, vec3(11.3, 27.1, 12.4)))) * 437.58);
+          m = min(m, length(q - n - 0.2 - 0.6 * o) - 0.17 - 0.16 * o.x);
+        }
+        return smoothstep(0.03, -0.03, m);
+      }
       vec3 fur(vec3 p) { ${body} }`)
       .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = fur(vRest);');
   };
@@ -103,14 +112,16 @@ export const bodyCoat = (u, dirt) => coat(u, `
   pale *= 1.0 - smoothstep(0.74, 0.95, -h) * smoothstep(0.2, 0.36, u) * (socks > 0.5 ? 1.0 - smoothstep(-0.2, 0.05, l) : 1.0);
   pale = max(pale * step(-0.5 * L, p.z), leg);
   pale = max(pale, tip * smoothstep(tailN - 1.5, tailN - 1.25, t));
-  return mud(mix(c, light, pale), p / R);`, dirt);
+  c = mix(c, light, pale); if (spots > 0.5) c = mix(light, dark, dots(p / R * 2.3));
+  return mud(c, p / R);`, dirt);
 
 export const faceCoat = (u, dirt, gape) => coat(u, `
   vec3 q = p / H; float u = abs(q.x);
   float pale = edge(q.z - q.y * 0.9 - u * 0.3 - cheek, 0.04);
   float w = (0.05 + 0.2 * smoothstep(-0.1, 0.85, q.z)) * smoothstep(-0.3, 0.1, q.z);
   if (blaze > 0.5 && q.y > -0.2 && q.z > -0.3) pale = max(pale, edge(w - u, 0.018) * smoothstep(-0.3, -0.2, q.z));
-  vec3 c = mud(mix(base, light, pale), q * 1.1 + 2.0);
+  vec3 c = mix(base, light, pale); if (spots > 0.5) c = mix(light, dark, dots(q * 2.4 + 5.0) * smoothstep(0.95, 0.6, q.z));
+  c = mud(c, q * 1.1 + 2.0);
   // Bocca: una linea scende dal naso e si apre in un sorriso
   if (q.z > tipZ - 0.35) {
     float mouthY = -0.335;
