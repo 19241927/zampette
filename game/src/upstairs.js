@@ -36,13 +36,13 @@ export function makeRug(scene, id) {
 function shell({ wall, floor, trim = '#fffaf0', tiles, hall }) {
   const scene = new THREE.Scene(), l = lights(scene), W = hall ? 1.35 : 1.6, B = -2.4, Z1 = 4.4, TOP = 2.75, flat = (...a) => { const m = box(scene, ...a); m.castShadow = false; return m; }; scene.background = new THREE.Color('#9ddcf0');
   if (hall) { /* il pavimento lo mette il corridoio, attorno al buco delle scale */ } else if (tiles) { flat(W * 2, 0.03, Z1 - B, '#d8e4e0', 0, -0.04, 1); const n = 8, s = W * 2 / n, im = [0, 1].map((k) => { const q = new THREE.InstancedMesh(new THREE.BoxGeometry(s * 0.975, 0.03, s * 0.975), mat(floor[k]), 160); q.receiveShadow = true; q.count = 0; scene.add(q); return q; }), m = new THREE.Matrix4(); for (let i = 0; i < n; i++) for (let j = 0; j < 17; j++) { const q = im[(i + j) % 2]; q.setMatrixAt(q.count++, m.makeTranslation(-W + (i + 0.5) * s, -0.015, B + (j + 0.5) * s)); } } else { flat(W * 2, 0.02, Z1 - B, '#7a5236', 0, -0.05, 1); planks(scene, -W, W - 0.01, B, Z1, W * 2 / 12, floor); }
-  const side = mat(wall, { emissive: wall, emissiveIntensity: 0.12 }); flat(0.1, TOP, Z1 - B, side, -W - 0.05, TOP / 2, 1); flat(0.1, TOP, Z1 - B, side, W + 0.05, TOP / 2, 1);
+  const side = mat(wall, { emissive: wall, emissiveIntensity: 0.12 }); flat(0.1, TOP, Z1 - B, side, -W - 0.05, TOP / 2, 1); if (!hall) flat(0.1, TOP, Z1 - B, side, W + 0.05, TOP / 2, 1);
   const ceil = flat(W * 2 + 0.3, 0.1, Z1 - B, new THREE.MeshStandardMaterial({ color: '#fbf6ea', emissive: '#fbf1de' }), 0, TOP + 0.05, 1);
   // Parete di fondo con il vano della porta
   if (!hall) { const dx = -1.14, dw = 0.74, dh = 2.02; flat(dx - dw / 2 + W, TOP, 0.12, wall, (dx - dw / 2 - W) / 2, TOP / 2, B - 0.06); flat(W - dx - dw / 2, TOP, 0.12, wall, (dx + dw / 2 + W) / 2, TOP / 2, B - 0.06); flat(dw, TOP - dh, 0.12, wall, dx, (TOP + dh) / 2, B - 0.06);
   for (const s of [-1, 1]) flat(0.06, dh, 0.16, trim, dx + s * dw / 2, dh / 2, B - 0.02); flat(dw + 0.06, 0.06, 0.16, trim, dx, dh, B - 0.02);
   flat(1.4, 0.02, 1.2, '#c99a6a', dx, -0.02, B - 0.6); flat(1.6, TOP, 0.06, '#f0dcb4', dx, TOP / 2, B - 1.2); const leaf = group(scene, dx - dw / 2 + 0.03, 0, B - 0.1); leaf.rotation.y = 1.25; box(leaf, dw - 0.05, dh - 0.03, 0.045, '#c98a5e', dw / 2, dh / 2, 0); ball(leaf, 0.032, '#f0c04f', dw - 0.12, 0.98, 0.05); flat(W - dx - dw / 2, 0.1, 0.03, trim, (dx + dw / 2 + W) / 2, 0.05, B + 0.015); }
-  flat(0.03, 0.1, Z1 - B, trim, -W + 0.015, 0.05, 1); flat(0.03, 0.1, Z1 - B, trim, W - 0.015, 0.05, 1);
+  flat(0.03, 0.1, Z1 - B, trim, -W + 0.015, 0.05, 1); if (!hall) flat(0.03, 0.1, Z1 - B, trim, W - 0.015, 0.05, 1);
   const lamp = new THREE.PointLight('#ffc476', 0, 7, 1.4); scene.add(lamp);
   /** Finestra sulla parete di fondo, con il cielo di quest'ora. */
   const sky = new THREE.MeshBasicMaterial({ color: '#9ddcf0' }), orb = new THREE.MeshBasicMaterial({ color: '#fff3b8' });
@@ -60,22 +60,29 @@ export function makeHall() {
   const { scene, flat, lamp, light, B, W } = shell({ wall: '#efe4cc', hall: true }), F = ['#c99f78', '#cfa680', '#c4986f', '#cca27a'], T = '#fffaf0', H = 2.75, dw = 0.9, dh = 2.02, X = 0.6, L = [-W, -0.675, -0.95, 0.75];
   flat(W * 2, 0.02, L[2] - B, '#8a5c36', 0, -0.05, (B + L[2]) / 2); flat(W - L[1], 0.02, 5.4, '#8a5c36', (W + L[1]) / 2, -0.05, L[2] + 2.7); flat(L[1] - L[0], 0.02, 3.6, '#8a5c36', (L[0] + L[1]) / 2, -0.05, L[3] + 1.8); flat(W * 2, 0.02, 2.1, '#8a5c36', 0, -0.05, B - 1.05);
   planks(scene, -W, W - 0.01, B, L[2], 0.2249, F); planks(scene, L[1], W - 0.01, L[2], 4.4, 0.2249, F); planks(scene, L[0], L[1], L[3], 4.4, 0.2249, F); flat(1, 0.02, 2.4, '#8a6a4a', -1, -2.05, -0.1);
-  for (const [a, b] of [[-W, -X - dw / 2], [-X + dw / 2, X - dw / 2], [X + dw / 2, W]]) { flat(b - a, H, 0.12, '#efe4cc', (a + b) / 2, H / 2, B - 0.06); flat(b - a, 0.1, 0.03, T, (a + b) / 2, 0.05, B + 0.015); }
-  lamp.position.set(0.2, 2.3, 0.2); scene.background = new THREE.Color('#cdb48c');
-  // Dietro le porte si intravedono le stanze
-  const Z = B - 0.12, D = 1.9; flat(0.08, H, D, '#e6e2dc', 0, H / 2, Z - D / 2);
-  for (const [s, wall] of [[-1, '#d9dcea'], [1, '#f4ead8']]) { const g = mat(wall, { emissive: wall, emissiveIntensity: 0.22 }); flat(W, H, 0.06, g, s * W / 2, H / 2, Z - D); flat(0.06, H, D, g, s * (W + 0.03), H / 2, Z - D / 2); flat(dw, H - dh, 0.12, '#efe4cc', s * X, (H + dh) / 2, B - 0.06); for (const q of [-1, 1]) flat(0.06, dh, 0.16, T, s * X + q * dw / 2, dh / 2, B - 0.02); flat(dw + 0.06, 0.06, 0.16, T, s * X, dh, B - 0.02); }
-  planks(scene, -W, -0.04, Z - D, B, 0.22, F); for (let i = 0; i < 6; i++) for (let j = 0; j < 9; j++) flat(0.215, 0.03, 0.215, (i + j) % 2 ? '#a9cfc9' : '#f7f4ea', 0.15 + i * 0.22, -0.015, B - 0.1 - j * 0.22);
-  { const b = group(scene, -0.55, 0, Z - 1.25); box(b, 0.95, 0.95, 0.07, '#b98457', 0, 0.475, -0.6); box(b, 0.9, 0.3, 1.15, '#a87348', 0, 0.2, 0); box(b, 0.96, 0.16, 0.85, '#7f97c4', 0, 0.42, 0.17); box(b, 0.94, 0.13, 0.35, '#fffaf0', 0, 0.42, -0.42); const p = mesh(b, new THREE.SphereGeometry(0.24, 18, 12), soft('#fffdf6'), 0, 0.52, -0.42); p.scale.set(1.2, 0.38, 0.7); paw(b, '#a9bbdc', 0.12, 0.505, 0.25, 0.8).rotation.x = -Math.PI / 2; }
-  tubAt(scene, 0.62, Z - 1.2).scale.setScalar(0.86); flat(W, 0.95, 0.02, '#bfe0da', W / 2, 0.475, Z - D + 0.045); flat(W, 0.04, 0.05, T, W / 2, 0.97, Z - D + 0.05);
-  const leaves = [-1, 1].map((s) => { const g = group(scene, s * (X + dw / 2 - 0.03), 0, B - 0.08); box(g, dw - 0.07, dh - 0.04, 0.045, '#c98a5e', -s * (dw - 0.07) / 2, dh / 2, 0); for (const [y, h] of [[0.52, 0.66], [1.42, 0.8]]) flatIn(g, 0.48, h, 0.052, '#b97a50', -s * (dw - 0.07) / 2, y, 0); for (const q of [-1, 1]) ball(g, 0.032, '#f0c04f', -s * (dw - 0.15), 0.98, q * 0.05); g.rotation.y = -s * 1.2; return g; });
-  const lock = group(scene, X, 1.12, B - 0.03); box(lock, 0.13, 0.11, 0.05, '#f0c04f', 0, 0, 0); mesh(lock, new THREE.TorusGeometry(0.042, 0.011, 8, 18, Math.PI), '#9aa3a6', 0, 0.055, 0); cyl(lock, 0.013, 0.013, 0.056, 10, '#6b4634', 0, 0, 0).rotation.x = Math.PI / 2;
-  // Quadretto tra le porte e scala che scende verso di te
-  flat(0.26, 0.32, 0.025, '#b98457', 0, 1.5, B + 0.015); flat(0.21, 0.27, 0.01, T, 0, 1.5, B + 0.03); paw(scene, '#d98a70', 0, 1.5, B + 0.037, 0.65);
+  const EW = '#efe4cc', R = -1.5; for (const [a, b] of [[-W, -X - dw / 2], [-X + dw / 2, W]]) { flat(b - a, H, 0.12, EW, (a + b) / 2, H / 2, B - 0.06); flat(b - a, 0.1, 0.03, T, (a + b) / 2, 0.05, B + 0.015); }
+  { const e = mat(EW, { emissive: EW, emissiveIntensity: 0.12 }); for (const [a, b] of [[B, R - dw / 2], [R + dw / 2, 4.4]]) { flat(0.12, H, b - a, e, W + 0.06, H / 2, (a + b) / 2); flat(0.03, 0.1, b - a, T, W - 0.015, 0.05, (a + b) / 2); } flat(0.12, H - dh, dw, e, W + 0.06, (H + dh) / 2, R); }
+  lamp.position.set(0.2, 2.3, 0.2); scene.background = new THREE.Color('#cdb48c'); const lit = (c) => mat(c, { emissive: c, emissiveIntensity: 0.22 });
+  // Una porta socchiusa: `at` è già girato verso il corridoio, `s` dice da che lato sono i cardini
+  const door = (at, s) => {
+    for (const q of [-1, 1]) flatIn(at, 0.06, dh, 0.16, T, q * dw / 2, dh / 2, -0.02); flatIn(at, dw + 0.06, 0.06, 0.16, T, 0, dh, -0.02);
+    const g = group(at, s * (dw / 2 - 0.03), 0, -0.08); box(g, dw - 0.07, dh - 0.04, 0.045, '#c98a5e', -s * (dw - 0.07) / 2, dh / 2, 0); for (const [y, h] of [[0.52, 0.66], [1.42, 0.8]]) flatIn(g, 0.48, h, 0.052, '#b97a50', -s * (dw - 0.07) / 2, y, 0); for (const q of [-1, 1]) ball(g, 0.032, '#f0c04f', -s * (dw - 0.15), 0.98, q * 0.05); g.rotation.y = -s * 1.2; return g;
+  };
+  // In fondo la camera: il letto sta a destra, lontano dalla porta che si apre
+  const Z = B - 0.12, D = 2.4; { const g = lit('#d9dcea'); flat(W * 2, H, 0.06, g, 0, H / 2, Z - D); for (const q of [-1, 1]) flat(0.06, H, D, g, q * (W + 0.03), H / 2, Z - D / 2); flat(dw, H - dh, 0.12, EW, -X, (H + dh) / 2, B - 0.06); planks(scene, -W, W, Z - D, B, 0.2249, F); }
+  door(group(scene, -X, 0, B), -1);
+  { const b = group(scene, -0.02, 0, Z - 1.72); box(b, 1.1, 0.95, 0.07, '#b98457', 0, 0.475, -0.6); box(b, 1.04, 0.3, 1.15, '#a87348', 0, 0.2, 0); box(b, 1.1, 0.16, 0.85, '#7f97c4', 0, 0.42, 0.17); box(b, 1.08, 0.13, 0.35, '#fffaf0', 0, 0.42, -0.42); for (const q of [-1, 1]) { const p = mesh(b, new THREE.SphereGeometry(0.22, 18, 12), soft('#fffdf6'), q * 0.26, 0.52, -0.42); p.scale.set(1.1, 0.38, 0.7); paw(b, '#a9bbdc', q * 0.25, 0.505, 0.2, 0.8).rotation.x = -Math.PI / 2; } }
+  // Sulla parete destra il bagno, con le sue piastrelle
+  const side = group(scene, W, 0, R); side.rotation.y = -Math.PI / 2; const leaf = door(side, 1), x0 = W + 0.12, x1 = x0 + 2, z0 = -3.1, z1 = -0.7;
+  { const g = lit('#f4ead8'), cxx = (x0 + x1) / 2; flat(x1 - x0, H, 0.06, g, cxx, H / 2, z0); flat(x1 - x0, H, 0.06, g, cxx, H / 2, z1); flat(0.06, H, z1 - z0, g, x1, H / 2, (z0 + z1) / 2); flat(x1 - x0, 1.1, 0.02, '#bfe0da', cxx, 0.55, z0 + 0.045); flat(x1 - x0, 0.04, 0.05, T, cxx, 1.12, z0 + 0.05); flat(0.02, 1.1, z1 - z0, '#bfe0da', x1 - 0.045, 0.55, (z0 + z1) / 2);
+    flat(x1 - W, 0.02, z1 - z0, '#d8e4e0', (W + x1) / 2, -0.045, (z0 + z1) / 2); const n = 0.24; for (let i = 0; i < 9; i++) for (let j = 0; j < 10; j++) flat(n * 0.975, 0.03, n * 0.975, (i + j) % 2 ? '#a9cfc9' : '#f7f4ea', W + n / 2 + 0.005 + i * n, -0.016, z0 + n / 2 + j * n); tubAt(scene, x0 + 0.85, z0 + 0.55); }
+  const lock = group(side, 0, 1.12, -0.03); box(lock, 0.13, 0.11, 0.05, '#f0c04f', 0, 0, 0); mesh(lock, new THREE.TorusGeometry(0.042, 0.011, 8, 18, Math.PI), '#9aa3a6', 0, 0.055, 0); cyl(lock, 0.013, 0.013, 0.056, 10, '#6b4634', 0, 0, 0).rotation.x = Math.PI / 2;
+  // Quadretto e scala che scende verso di te
+  flat(0.44, 0.52, 0.025, '#b98457', 0.6, 1.5, B + 0.015); flat(0.36, 0.44, 0.01, T, 0.6, 1.5, B + 0.03); paw(scene, '#d98a70', 0.6, 1.5, B + 0.037, 1.1);
   const cx = (L[0] + L[1]) / 2, w = L[1] - L[0]; for (let i = 0; i < 9; i++) { const z = L[2] + 0.1 + i * 0.2, y = -0.2 * (i + 1); flat(w, 0.2, 0.2, '#fbf3e2', cx, y - 0.1, z); flat(w, 0.03, 0.22, '#c99a66', cx, y, z); flat(w * 0.56, 0.012, 0.2, '#b8604a', cx, y + 0.02, z); }
   flat(0.04, 2, L[3] - L[2], '#e3d6ba', L[1] + 0.02, -1.03, (L[2] + L[3]) / 2); flat(w, 2, 0.04, '#e3d6ba', cx, -1.03, L[3] + 0.02); flat(0.04, 2, L[3] - L[2], '#e3d6ba', L[0] - 0.02, -1.03, (L[2] + L[3]) / 2);
   for (const z of [L[2] + 0.2, L[3]]) { box(scene, 0.07, 0.86, 0.07, '#c99a66', L[1], 0.43, z); ball(scene, 0.05, '#c99a66', L[1], 0.9, z, 2); } box(scene, 0.05, 0.045, L[3] - L[2] - 0.2, '#c99a66', L[1], 0.8, (L[2] + L[3] + 0.2) / 2); for (let i = 1; i < 8; i++) cyl(scene, 0.014, 0.014, 0.8, 8, T, L[1], 0.4, L[2] + 0.2 + i * 0.187); box(scene, w, 0.045, 0.05, '#c99a66', cx, 0.8, L[3]); for (let i = 1; i < 4; i++) cyl(scene, 0.014, 0.014, 0.8, 8, T, L[1] - i * 0.157, 0.4, L[3]);
-  return { scene, light, rugs: [], /** Bagno ancora chiuso: porta accostata e lucchetto. */ lock(on) { lock.visible = on; leaves[1].rotation.y = on ? 0 : -1.2; } };
+  return { scene, light, rugs: [], /** Bagno ancora chiuso: porta accostata e lucchetto. */ lock(on) { lock.visible = on; leaf.rotation.y = on ? 0 : -1.2; } };
 }
 const flatIn = (p, w, h, d, c, x, y, z) => { const m = box(p, w, h, d, c, x, y, z); m.castShadow = false; return m; };
 
@@ -109,12 +116,10 @@ export function makeBath() {
   const [tx, tz] = PLACES.bagno.tub, t = tubAt(scene, tx, tz);
   cyl(t, 0.018, 0.018, 0.3, 10, '#c9d2d2', 0.64, 0.66, -0.3); const sp = cyl(t, 0.018, 0.018, 0.18, 10, '#c9d2d2', 0.56, 0.8, -0.3); sp.rotation.z = Math.PI / 2; for (const s of [-1, 1]) ball(t, 0.028, s < 0 ? '#e8674f' : '#4a90c4', 0.64, 0.7, -0.3 + s * 0.07, 1);
   const duck = group(t, -0.56, 0.45, 0.05); ball(duck, 0.05, '#f7cf3e', 0, 0.02, 0, 2).scale.set(1.2, 0.85, 0.9); ball(duck, 0.033, '#f7cf3e', 0.035, 0.075, 0, 2); const bk = cyl(duck, 0.002, 0.014, 0.03, 6, '#f08a3c', 0.075, 0.072, 0); bk.rotation.z = -Math.PI / 2; duck.rotation.y = -0.6;
-  pane(tx, 1.72, 0.7, 0.56);
+  pane(tx, 1.78, 1.3, 0.92);
   // Lavandino e specchio a sinistra, water a destra
   const s = group(scene, -W + 0.2, 0, 0.4); cyl(s, 0.06, 0.09, 0.72, 12, '#fffdf8', 0, 0.36, 0); const bowl = cyl(s, 0.24, 0.15, 0.16, 20, '#fffdf8', 0.02, 0.8, 0); bowl.scale.z = 1.15; cyl(s, 0.19, 0.19, 0.01, 20, '#a9dcec', 0.02, 0.882, 0); cyl(s, 0.014, 0.014, 0.14, 8, '#c9d2d2', -0.15, 0.93, 0); const mi = cyl(scene, 0.3, 0.3, 0.03, 28, '#c99a66', -W + 0.02, 1.55, 0.4); mi.rotation.z = Math.PI / 2; const gl = cyl(scene, 0.255, 0.255, 0.034, 28, mat('#d6eef2', { roughness: 0.1 }), -W + 0.022, 1.55, 0.4); gl.rotation.z = Math.PI / 2;
-  const w = group(scene, W - 0.3, 0, -0.42); cyl(w, 0.12, 0.15, 0.36, 16, '#fffdf8', 0, 0.18, 0); const seat = cyl(w, 0.21, 0.17, 0.09, 24, '#fffdf8', -0.05, 0.4, 0); seat.scale.x = 1.2; const lid = cyl(w, 0.2, 0.2, 0.025, 24, '#e98f86', -0.05, 0.457, 0); lid.scale.x = 1.2; box(w, 0.17, 0.4, 0.42, '#fffdf8', 0.2, 0.62, 0); ball(w, 0.025, '#c9d2d2', 0.2, 0.83, 0, 1);
-  // Asciugamani e boccette
-  flat(0.6, 0.03, 0.16, '#c99a66', -0.32, 1.42, B + 0.09); for (const [x, c, h] of [[-0.52, '#7ba0b5', 0.16], [-0.42, '#ecbd5a', 0.12], [-0.33, '#e98f86', 0.18]]) { cyl(scene, 0.032, 0.036, h, 10, c, x, 1.435 + h / 2, B + 0.09); cyl(scene, 0.014, 0.014, 0.03, 8, '#fffaf0', x, 1.45 + h, B + 0.09); } for (const [i, c] of ['#f3c3c4', '#fffaf0', '#a9cfc9'].entries()) box(scene, 0.2, 0.05, 0.13, c, -0.15, 1.46 + i * 0.052, B + 0.09);
+  const w = group(scene, W - 0.3, 0, 0.6); cyl(w, 0.12, 0.15, 0.36, 16, '#fffdf8', 0, 0.18, 0); const seat = cyl(w, 0.21, 0.17, 0.09, 24, '#fffdf8', -0.05, 0.4, 0); seat.scale.x = 1.2; const lid = cyl(w, 0.2, 0.2, 0.025, 24, '#e98f86', -0.05, 0.457, 0); lid.scale.x = 1.2; box(w, 0.17, 0.46, 0.42, '#fffdf8', 0.21, 0.62, 0); box(w, 0.2, 0.36, 0.2, '#fffdf8', 0.18, 0.22, 0); ball(w, 0.025, '#c9d2d2', 0.2, 0.83, 0, 1);
 
   // Schiuma del bagnetto
   const foam = group(scene), ballGeo = new THREE.IcosahedronGeometry(1, 1), white = new THREE.MeshStandardMaterial({ color: '#ffffff', flatShading: false, roughness: 0.6, emissive: '#cfe6ee', emissiveIntensity: 0.25 });
