@@ -85,16 +85,39 @@ export class Brain {
     }
   }
 
+  /** Da qui a lì in linea retta tocca qualcosa? */
+  clear(a, b, m) {
+    for (const [x, z, r] of PLACES[this.room].solid) { const dx = b.x - a.x, dz = b.z - a.z, l = dx * dx + dz * dz || 1e-6, u = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / l)); if (Math.hypot(a.x + dx * u - x, a.z + dz * u - z) < r + m - 0.015) return false; }
+    return true;
+  }
+  /** I punti da toccare per arrivarci girando attorno alle cose: cerca la strada più corta su una griglia. */
+  route(x, z, m) {
+    const from = { x: this.pos.x, z: this.pos.z }, goal = { x, z }; if (this.outside || this.lift !== null || this.clear(from, goal, m)) return [goal];
+    const A = PLACES[this.room].area, S = 0.11, x0 = Math.min(A.x0 - 0.15, x, from.x), z0 = Math.min(A.z0, z, from.z), W = Math.ceil((Math.max(A.x1 + 0.15, x, from.x) - x0) / S) + 1, H = Math.ceil((Math.max(A.z1, z, from.z) - z0) / S) + 1, at = (i) => ({ x: x0 + (i % W) * S, z: z0 + Math.floor(i / W) * S });
+    const free = Array.from({ length: W * H }, (_, i) => { const p = at(i); return this.clear(p, p, m + 0.02); }), near = (q) => { let best = -1, d = 9; for (let i = 0; i < free.length; i++) if (free[i]) { const p = at(i), k = Math.hypot(p.x - q.x, p.z - q.z); if (k < d) { d = k; best = i; } } return best; };
+    const s = near(from), g = near(goal); if (s < 0 || g < 0) return [goal]; const cost = new Float32Array(W * H).fill(1e9), prev = new Int32Array(W * H).fill(-1), open = [s], shut = new Uint8Array(W * H), end = at(g); cost[s] = 0;
+    while (open.length) {
+      let k = 0, low = 1e9; for (let i = 0; i < open.length; i++) { const p = at(open[i]), f = cost[open[i]] + Math.hypot(p.x - end.x, p.z - end.z); if (f < low) { low = f; k = i; } } const c = open.splice(k, 1)[0]; if (c === g) break; if (shut[c]) continue; shut[c] = 1; const cx = c % W, cz = Math.floor(c / W);
+      for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) { const nx = cx + i, nz = cz + j, n = nz * W + nx; if ((!i && !j) || nx < 0 || nz < 0 || nx >= W || nz >= H || !free[n] || shut[n]) continue; const w = cost[c] + S * Math.hypot(i, j); if (w < cost[n] - 1e-6) { cost[n] = w; prev[n] = c; open.push(n); } }
+    }
+    if (g !== s && prev[g] < 0) return [goal]; const cells = []; for (let i = g; i >= 0; i = prev[i]) cells.unshift(at(i)); const all = [from, ...cells, goal], out = [];
+    for (let i = 0; i < all.length - 1;) { let j = all.length - 1; while (j > i + 1 && !this.clear(all[i], all[j], m)) j--; out.push(all[j]); i = j; } return out;
+  }
   *go(x, z, v = 0.75, near = 0.05, free = false) {
-    const d = this.dog, A = this.zone, body = 0.14 * d.size; d.pose = 'stand';
+    const A = this.zone, body = 0.14 * this.dog.size;
     if (!free) ({ x, z } = this.avoid({ x: Math.max(A.x0 - 0.12, Math.min(A.x1 + 0.15, x)), z: Math.max(A.z0, Math.min(A.z1, z)) }, body));
+    for (let tries = 0; tries < 3; tries++) { const way = this.route(x, z, body); let ok = true; for (let i = 0; i < way.length && ok; i++) ok = yield* this.walk(way[i].x, way[i].z, v, i < way.length - 1 ? 0.09 : near, i < way.length - 1); if (ok) return; }
+  }
+  /** Cammina dritto fino a un punto. Falso se qualcosa lo ferma. */
+  *walk(x, z, v, near, pass) {
+    const d = this.dog, body = 0.14 * d.size; d.pose = 'stand'; let best = 99, idle = 0;
     const size = (0.55 + 0.45 * d.size) * (this.io.care.trait.speed || 1);
     for (let t = 0; t < 9; t += this.dt) {
       const dx = x - this.pos.x, dz = z - this.pos.z, dist = Math.hypot(dx, dz);
-      if (dist < near) return;
+      if (dist < near) return true; if (dist < best - 0.02) { best = dist; idle = 0; } else if ((idle += this.dt) > 1.3) return false;
       const a = angle(Math.atan2(dx, dz) - d.root.rotation.y);
       d.root.rotation.y += Math.sign(a) * Math.min(Math.abs(a), (4 + v * 2.5) * this.dt);
-      const s = v * size * Math.max(0.08, Math.cos(Math.min(Math.abs(a), 1.5))) * Math.min(1, 0.35 + dist * 2.2);
+      const s = v * size * Math.max(0.08, Math.cos(Math.min(Math.abs(a), 1.5))) * (pass ? Math.min(1, 0.6 + dist * 2.2) : Math.min(1, 0.35 + dist * 2.2));
       const m = Math.min(dist, s * this.dt);
       this.pos.x += Math.sin(d.root.rotation.y) * m; this.pos.z += Math.cos(d.root.rotation.y) * m;
       if (dist < 0.25) { this.pos.x += dx * Math.min(1, this.dt * 4); this.pos.z += dz * Math.min(1, this.dt * 4); }
@@ -102,6 +125,7 @@ export class Brain {
       d.gait += this.dt * s / (d.leg * d.size) * 2.6; this.run = Math.min(1, 0.45 + v * 0.32);
       yield;
     }
+    return false;
   }
 
   /** Va in un punto fermandosi con il muso sopra, invece che con la pancia. */
