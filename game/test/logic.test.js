@@ -129,3 +129,15 @@ test('ogni giorno tre cuccioli diversi tra loro, solo di razze sbloccate', () =>
   }
   assert.notDeepEqual(pupsOf(20000, 7), pupsOf(20001, 7));
 });
+
+test('si cucina con quello che c\'è in frigo, e la casa resta cambiando cane', () => {
+  let c = Care.adopt('golden', 'A', 0);
+  assert.equal(c.restock(10), false); const before = { ...c.home.food };
+  assert.ok(c.cook('pollo')); assert.equal(c.home.ready.pollo, 2); assert.equal(c.home.food.pollo, before.pollo - 1);
+  assert.equal(c.cook('pollo'), false); // il pollo è finito
+  c.serve('pollo'); c.serve('crocchette'); assert.equal(c.home.ready.pollo, 1);
+  c.home.bed = 'mare'; c = swap(c, Care.adopt('husky', 'B', 0), 5);
+  assert.deepEqual([c.home.bed, c.home.ready.pollo, c.pension[0].home], ['mare', 1, undefined]);
+  const sum = () => Object.values(c.home.food).reduce((a, b) => a + b, 0), n = sum();
+  assert.equal(c.restock(11), true); assert.equal(sum(), n + 3); assert.equal(c.restock(11), false);
+});

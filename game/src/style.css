@@ -44,12 +44,15 @@ header { display: flex; align-items: center; justify-content: space-between; pad
 .need i { display: block; height: 6px; margin: 5px 8px 0; border-radius: 3px; background: var(--line); overflow: hidden; }
 .need i::after { content: ''; display: block; height: 100%; width: calc(var(--v) * 1%); background: var(--teal); border-radius: 3px; transition: width .4s; }
 .need.low { color: var(--deep); } .need.low i::after { background: var(--coral); }
-#cursor { position: absolute; right: 14px; top: calc(var(--t) + 74px); }
-#home.info #cursor { top: calc(var(--t) + 172px); }
-#cursor[aria-pressed=true] { background: var(--sun); }
-#things button { position: absolute; left: 0; top: 0; width: 64px; margin: -22px 0 0 -32px; background: none; font-size: 14px; font-weight: 700; line-height: 1; will-change: transform; }
-#things span { display: block; width: 44px; height: 44px; padding: 9px; margin: 0 auto 3px; border-radius: 50%; background: var(--paper); color: var(--deep); box-shadow: 0 3px 0 #43302b40; }
-#things b { display: inline-block; padding: 3px 8px; border-radius: 10px; background: var(--ink); color: #fff; }
+#stir { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(var(--b) + 32px); width: min(76vw, 320px); height: 22px; padding: 5px; border-radius: 11px; background: var(--paper); box-shadow: 0 3px 0 #43302b2e; }
+#stir i { display: block; height: 100%; width: calc(var(--v) * 1%); border-radius: 6px; background: var(--coral); }
+#home.stirring #say { bottom: calc(var(--b) + 74px) !important; }
+#wardrobe h3 { font-size: 20px; font-weight: 800; line-height: 1.1; text-align: center; } #wardrobe .main { justify-self: center; }
+.food { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; } .food > * { position: relative; background: #f4e8d3; border-radius: 18px; padding: 10px 4px 8px; font-size: 15px; font-weight: 700; line-height: 1.1; }
+.food span { display: block; width: 44px; height: 44px; margin: 0 auto 4px; } .food em { position: absolute; right: 6px; top: 6px; min-width: 24px; padding: 2px 6px; border-radius: 12px; background: var(--teal); color: #fff; font-style: normal; font-size: 14px; }
+.food .none { opacity: .45; } .food .none em { background: var(--soft); } .food button { background: #fbe0a0; }
+.recipes { display: grid; gap: 8px; width: 100%; } .recipes button { display: grid; grid-template-columns: 46px 1fr; gap: 0 12px; align-items: center; text-align: left; background: #f4e8d3; border-radius: 18px; padding: 10px 14px; font-weight: 700; line-height: 1.2; } .recipes span { grid-row: 1 / 3; width: 46px; height: 46px; } .card .recipes small { font-size: 14px; }
+.recipes [aria-disabled=true] { opacity: .55; }
 .places { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; }
 .places button { background: var(--line); border-radius: 18px; padding: 12px 4px; font-size: 14px; font-weight: 700; line-height: 1.15; } .places span { display: block; width: 40px; height: 40px; margin: 0 auto 6px; color: var(--deep); }
 .places [aria-disabled=true] { background: #75605a; color: #fff; } .places [aria-disabled=true] span { color: inherit; } .places button small { display: block; color: inherit; font-size: 13px; font-weight: 500; }
@@ -65,6 +68,7 @@ header { display: flex; align-items: center; justify-content: space-between; pad
 .dye { display: flex; justify-content: space-between; gap: 6px; width: 100%; padding: 3px; }
 .dye button { width: 46px; height: 46px; border-radius: 50%; background: var(--c); border: 4px solid var(--paper); box-shadow: 0 0 0 2px var(--line); }
 .dye button[aria-pressed=true] { box-shadow: 0 0 0 3px var(--ink); }
+#fx > .vapore { width: 44px; height: 44px; margin: -22px; animation-duration: 1.6s; }
 #home.dress #say { bottom: calc(var(--b) + 262px); }
 #say { position: absolute; left: 50%; bottom: calc(var(--b) + 122px); transform: translateX(-50%); width: max-content; max-width: min(88vw, 420px); background: var(--ink); color: #fff; padding: 9px 18px; border-radius: 18px; text-align: center; font-weight: 600; line-height: 1.25; opacity: 0; transition: opacity .25s; }
 #say.on { opacity: 1; }

@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import './style.css';
-import { Care, NEEDS, SKILLS, STAGES, MENUS, BREED_LEVEL, PENSION_MAX, levelOf, pupsOf, swap, isNight } from './logic.js';
+import { Care, NEEDS, SKILLS, STAGES, MENUS, BREED_LEVEL, PENSION_MAX, FOODS, RECIPES, levelOf, pupsOf, swap, isNight } from './logic.js';
 import { Dog, BREEDS } from './dog.js';
-import { makeRoom, makeKennel, PEN, AREA, SPOTS, DOOR, EYE, THINGS } from './room.js';
+import { makeRoom, makeKennel, PEN, AREA, SPOTS, DOOR, EYE, THINGS, ZOOM, COLORS, SHAPES } from './room.js';
 import { Brain } from './brain.js';
 import { COLLARS, NECK, HEAD } from './wardrobe.js';
 import { ICON } from './icons.js';
@@ -52,7 +52,7 @@ const closeModal = () => { $('modal').hidden = true; };
 
 // ——— canile ———
 /** Pallini dei colori del collare. */
-const dyes = (now) => `<div class="dye">${Object.entries(COLLARS).map(([k, c]) => `<button data-c="${k}" style="--c:${c}" aria-label="Collare ${k}" aria-pressed="${k === now}"></button>`).join('')}</div>`;
+const dyes = (now, colors = COLLARS, what = 'Collare') => `<div class="dye">${Object.entries(colors).map(([k, c]) => `<button data-c="${k}" style="--c:${c}" aria-label="${what} ${k}" aria-pressed="${k === now}"></button>`).join('')}</div>`;
 
 /** Libera la memoria della scena che si lascia. */
 const drop = (scene) => scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
@@ -130,7 +130,7 @@ function openHome(care, first) {
   const room = makeRoom(), dog = new Dog(care.breed, care.stage); let level = care.level; dog.wear(care.outfit);
   room.scene.add(dog.root); dog.root.position.set(-0.2, 0, 0.4); dog.root.rotation.y = 0.2;
   const ray = new THREE.Raycaster(), floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-  let tool = null, open = null, love = 0, close = false, pan = 0, panTo = 0, press = null, stroke = 0, back = 0, fun = 0, heartIn = 0, task = null, saveIn = 5, growing = false, uiIn = 0, lastBrush = 0, info = false, cursor = false;
+  let tool = null, open = null, love = 0, close = false, pan = 0, panTo = 0, press = null, stroke = 0, back = 0, fun = 0, heartIn = 0, task = null, saveIn = 5, growing = false, uiIn = 0, lastBrush = 0, info = false, zone = null, pot = null, tap = null, hintAt = 0;
   const pitch = () => [1.8, 1.25, 0.88][care.stage] * VOICE[care.breed];
   const save = () => { care.last = Date.now(); store.save(care); };
   const hearts = (n) => { for (let i = 0; i < n; i++) setTimeout(() => { const [x, y] = onScreen(dog.headAt()); float('heart', x + (Math.random() - 0.5) * 60, y - 20); play('heart'); }, i * 140); };
@@ -142,8 +142,8 @@ function openHome(care, first) {
     const f = care.face; if ($('face').dataset.f !== String(f)) { $('face').dataset.f = f; $('face').innerHTML = ICON[`face${f}`]; }
     if (care.level > level) { level = care.level; levelUp(); }
     const dressing = tool === 'vesti'; $('wardrobe').hidden = !dressing; $('tools').hidden = !close || dressing || growing;
-    if (close || brain.busy || growing) cursor = false; $('home').classList.toggle('far', !close && !brain.pour); $('home').classList.toggle('info', (close || info) && !dressing); $('cursor').setAttribute('aria-pressed', cursor); $('things').hidden = !cursor; $('home').classList.toggle('dress', dressing);
-    $('cursor').hidden = close || brain.busy || growing;
+    const decor = zone === 'cuccia' || zone === 'ciotola'; if (decor) $('wardrobe').hidden = false;
+    $('home').classList.toggle('far', !close && !brain.pour && !decor); $('home').classList.toggle('info', (close || info) && !dressing); $('home').classList.toggle('dress', dressing || decor); $('home').classList.toggle('stirring', !!pot); $('stir').hidden = !pot;
     $('grow').firstElementChild.style.width = `${care.progress * 100}%`;
     const n = $('needs');
     if (n.dataset.stage !== String(care.stage)) { n.dataset.stage = care.stage; n.innerHTML = care.wants.map((k) => `<div class="need" data-k="${k}"><span>${ICON[k]}</span>${NEEDS[k]}<i></i></div>`).join(''); }
@@ -151,8 +151,8 @@ function openHome(care, first) {
     const lit = open || (tool === 'spazzola' ? 'pulisci' : tool === 'vesti' ? 'vesti' : tool ? 'gioca' : close ? 'coccole' : brain.pour ? 'pappa' : null);
     for (const e of $('tools').children) { const on = e.dataset.t === lit; e.classList.toggle('on', on); e.setAttribute('aria-pressed', on); }
     drawTricks();
-    $('back').hidden = !(close || brain.pour || tool === 'palla') || growing || brain.outside; $('back').textContent = brain.pour ? 'Basta così' : dressing ? 'Fatto' : close ? 'Allontanati' : 'Basta palla'; $('menu').hidden = !$('back').hidden;
-    const out = (brain.yard && !brain.recall) || ((brain.needy || brain.wish) && !brain.busy && !growing && !dressing); $('out').textContent = brain.outside ? 'Rientriamo' : brain.needy ? 'Aprigli la porta' : 'Usciamo in giardino'; $('out').hidden = !out; $('home').classList.toggle('out', out); $('home').classList.toggle('trick', tool === 'comandi' && !open); $('tricks').hidden = tool !== 'comandi' || !!open; drawPick();
+    $('back').hidden = !(close || brain.pour || tool === 'palla' || zone) || growing || brain.outside; $('back').textContent = brain.pour ? 'Basta così' : dressing || decor ? 'Fatto' : close || zone ? 'Allontanati' : 'Basta palla'; $('menu').hidden = !$('back').hidden;
+    const out = (brain.yard && !brain.recall) || ((brain.needy || brain.wish) && !brain.busy && !growing && !dressing && !zone); $('out').textContent = brain.outside ? 'Rientriamo' : brain.needy ? 'Aprigli la porta' : 'Usciamo in giardino'; $('out').hidden = !out; $('home').classList.toggle('out', out); $('home').classList.toggle('trick', tool === 'comandi' && !open); $('tricks').hidden = tool !== 'comandi' || !!open; drawPick();
     canvas.classList.toggle('near', close);
     if (!close) $('hand').hidden = true;
   }
@@ -163,7 +163,7 @@ function openHome(care, first) {
   }
   function setHand(cloth) { $('hand').innerHTML = cloth ? ICON.cloth : tool === 'spazzola' ? ICON.brush : ICON.hand; }
   function approach() {
-    if (close) return;
+    leaveZone(); if (close) return;
     close = brain.close = true; brain.start('near', brain.near()); setHand();
     if (tool === 'vesti') return;
     if (!store.seen) { store.seen = 1; say('Trascina il dito sul cane per accarezzarlo. Ha un punto preferito: trovalo!'); }
@@ -178,10 +178,10 @@ function openHome(care, first) {
     for (const b of $('tricks').children) b.onclick = () => (b.dataset.s ? ask(b.dataset.s) : say(care.toilet >= 100 ? `${care.name} sa che la pipì si fa in giardino.` : 'Questa la impara ogni volta che gli apri la porta in tempo.'));
   }
   function drawPick() {
-    const kind = open, key = `${kind}${tool}`;
+    const kind = open, left = (k) => care.home.ready[k] || 0, key = `${kind}${tool}${JSON.stringify(care.home.ready)}`;
     $('pick').hidden = !kind; $('home').classList.toggle('open', !!kind);
     if (key === drawn) return; drawn = key; if (!kind) return;
-    $('pick').innerHTML = Object.entries(MENUS[kind]).map(([k, m]) => `<button data-p="${k}" class="${k === tool ? 'on' : ''}" aria-disabled="${!!m.later}"><span>${ICON[m.later ? 'boh' : k]}</span>${m.later ? '???' : m.name}</button>`).join('');
+    $('pick').innerHTML = Object.entries(MENUS[kind]).map(([k, m]) => `<button data-p="${k}" class="${k === tool ? 'on' : ''}" aria-disabled="${!!m.later || (!!m.cook && !left(k))}"><span>${ICON[m.later ? 'boh' : k]}</span>${m.later ? '???' : m.name}${m.cook ? `<small>${left(k) ? `ne hai ${left(k)}` : 'da cucinare'}</small>` : ''}</button>`).join('');
     for (const b of $('pick').children) b.onclick = () => choose(kind, b.dataset.p);
   }
   function leave() { if (close) { close = brain.close = false; brain.start('idle', brain.idle()); } endTask(); }
@@ -227,10 +227,12 @@ function openHome(care, first) {
   function choose(kind, k) {
     unlock(); play('tap'); if (!free()) return;
     if (MENUS[kind][k].later) { say('È ancora una sorpresa: si sbloccherà più avanti.'); return; }
+    if (MENUS[kind][k].cook && !care.home.ready[k]) { say('Prima va cucinata: tocca due volte la cucina.'); return; }
+    leaveZone();
     open = null; endTask();
     if (kind === 'pappa') {
       if (care.needs.fame > 92) say(`${care.name} è sazio.`);
-      else { tool = null; wake(); leave(); brain.start('pappa', brain.eat(k), true); say('Scuoti la scatola su e giù con il dito!'); }
+      else { tool = null; wake(); leave(); brain.start('pappa', brain.eat(k), true); say(k === 'crocchette' ? 'Scuoti la scatola su e giù con il dito!' : 'Scuoti il pentolino su e giù con il dito!'); }
     } else if (k === 'palla') { tool = k; wake(); leave(); say('Tocca il pavimento dove vuoi lanciarla.'); }
     else { tool = k; wake(); approach(); say(k === 'comandi' ? 'Scegli un comando. Se lo fa giusto, premi subito Bravo!' : 'Passa la spazzola su tutto il corpo.'); }
     setHand(); ui();
@@ -254,34 +256,72 @@ function openHome(care, first) {
     say(ok ? (care.skills[skill] >= 100 ? `${care.name} ha imparato «${SKILLS[skill].name}»!` : 'Bravissimo! Ha capito un po\' meglio.') : `Gli avevi chiesto «${SKILLS[skill].name}», ma ha fatto «${SKILLS[did].name}». Così si confonde.`);
     io.changed();
   };
-  $('back').onclick = () => { play('tap'); if (brain.pour) { brain.pour.stop = true; setTimeout(ui, 100); return; } tool = open = null; leave(); ui(); };
+  $('back').onclick = () => { play('tap'); if (brain.pour) { brain.pour.stop = true; setTimeout(ui, 100); return; } if (zone) { leaveZone(); ui(); return; } tool = open = null; leave(); ui(); };
   $('menu').onclick = menu;
   $('id').onclick = () => { play('tap'); if (!close) info = !info; ui(); };
 
-  // Il cursore: un pallino su ogni cosa che si può toccare
-  $('cursor').innerHTML = ICON.cursore;
-  $('cursor').onclick = () => { unlock(); play('tap'); if (!free()) return; cursor = !cursor; tool = null; ui(); placeThings(); };
-  $('things').innerHTML = Object.entries(THINGS).map(([k, t]) => `<button data-k="${k}"><span>${ICON[t.go || 'punto']}</span><b>${t.name}</b></button>`).join('');
-  for (const b of $('things').children) b.onclick = () => touch(b.dataset.k);
-  function placeThings() {
-    for (const b of $('things').children) { const [x, y] = onScreen(new THREE.Vector3(...THINGS[b.dataset.k].at)), off = x < -30 || x > innerWidth + 60; b.hidden = off; b.style.transform = `translate(${Math.round(Math.max(42, Math.min(innerWidth - 42, x)))}px,${Math.round(y)}px)`; }
+  // ——— due tocchi e ti avvicini a un angolo della casa ———
+  /** Che cosa c'è sotto il dito. */
+  function thingAt(e) {
+    cast(e); let best = null, near = 99; const hit = new THREE.Vector3();
+    for (const k in THINGS) { const [, a, b] = THINGS[k]; if (ray.ray.intersectBox(new THREE.Box3(new THREE.Vector3(...a), new THREE.Vector3(...b)), hit)) { const d = hit.distanceTo(ray.ray.origin); if (d < near) { near = d; best = k; } } }
+    return best;
+  }
+  function leaveZone() { if (pot) { pot = null; room.cooking(null); } zone = null; }
+  function goTo(z) {
+    unlock(); if (growing || brain.pour || brain.outside) return; play('tap');
+    if (z === 'finestra') { leaveZone(); sendOut(); return; }
+    if (z === 'giochi') { leaveZone(); choose('gioca', 'palla'); return; }
+    leaveZone(); tool = open = null; info = false; zone = z; panTo = 0;
+    if (z === 'cucina') say('Tocca il frigo per vedere che cosa c\'è, i fornelli per cucinare.');
+    if (z === 'cuccia' || z === 'ciotola') drawDecor();
+    if (z === 'porta') { const c = modal('<h2>Vuoi uscire?</h2><div class="row"><button class="pill">No</button><button class="main">Sì</button></div>', true), [no, yes] = c.querySelectorAll('button'); no.onclick = () => { closeModal(); leaveZone(); ui(); }; yes.onclick = leaveHome; }
+    ui();
   }
   function touch(k) {
-    if (k === 'ciotola') { cursor = false; choose('pappa', 'crocchette'); return; }
-    if (k === 'giochi') { cursor = false; choose('gioca', 'palla'); return; }
-    if (k === 'giardino') { cursor = false; sendOut(); return; }
-    unlock(); play('tap'); if (!free()) return;
-    if (k === 'fuori') leaveHome();
-    else if (k === 'cuccia') { if (brain.asleep) say(`${care.name} sta già dormendo.`); else { cursor = false; brain.start('sleep', brain.sleep()); say(`${care.name}, a cuccia!`); ui(); } }
-    else say(k === 'frigo' ? 'Il frigo è vuoto. Si riempirà quando aprirà il negozietto.' : `Qui cucinerai la pappa per ${care.name}. Si sbloccherà più avanti.`);
+    if (THINGS[k][0] !== zone || pot) return; play('tap');
+    if (k === 'frigo') openFridge(); else if (k === 'fornelli') openStove();
   }
+  function openFridge() {
+    play('door'); const { food, ready } = care.home, some = Object.keys(RECIPES).filter((k) => ready[k]);
+    const c = modal(`<h2>In frigo</h2><div class="food">${Object.entries(FOODS).map(([k, n]) => `<div class="${food[k] ? '' : 'none'}"><span>${ICON[k === 'carota' ? 'verdure' : k === 'manzo' ? 'umido' : k]}</span>${n}<em>${food[k] || 0}</em></div>`).join('')}</div>`
+      + (some.length ? `<p>Pappe pronte: tocca per dargliela</p><div class="food">${some.map((k) => `<button data-d="${k}"><span>${ICON[k]}</span>${MENUS.pappa[k].name}<em>${ready[k]}</em></button>`).join('')}</div>` : '<p>Ogni giorno arrivano tre ingredienti nuovi.</p>') + '<button class="main">Chiudi</button>');
+    c.querySelector('.main').onclick = closeModal; for (const b of c.querySelectorAll('[data-d]')) b.onclick = () => { closeModal(); choose('pappa', b.dataset.d); };
+  }
+  function openStove() {
+    const c = modal(`<h2>Che cosa cuciniamo?</h2><div class="recipes">${Object.entries(RECIPES).map(([k, need]) => `<button data-r="${k}" aria-disabled="${!care.canCook(k)}"><span>${ICON[k]}</span>${MENUS.pappa[k].name}<small>${need.map((f) => FOODS[f] + (care.home.food[f] > 0 ? '' : ' (finito)')).join(' e ')}</small></button>`).join('')}</div><button class="pill">Niente</button>`);
+    c.querySelector('.pill').onclick = closeModal;
+    for (const b of c.querySelectorAll('[data-r]')) b.onclick = () => { play('tap'); if (!care.canCook(b.dataset.r)) return; closeModal(); pot = { dish: b.dataset.r, turn: 0, done: 0, puff: 0 }; room.cooking(pot.dish); $('stir').style.setProperty('--v', 0); say('Mescola con il dito dentro la pentola!'); ui(); };
+  }
+  function stir(d) {
+    pot.turn += d * 0.02; pot.done = Math.min(1, pot.done + d * 0.00045); room.cooking(pot.dish, pot.turn, pot.done); $('stir').style.setProperty('--v', pot.done * 100);
+    if (now - lastBrush > 0.22) { lastBrush = now; play('brush'); }
+    if (pot.done < 1) return;
+    const { dish } = pot; care.cook(dish); pot = null; press = null; room.cooking(null); play('grow'); const [x, y] = onScreen(room.potAt); for (let i = 0; i < 4; i++) setTimeout(() => float('heart', x + (i - 1.5) * 24, y - 20), i * 120);
+    say(`${MENUS.pappa[dish].name}: due porzioni pronte in frigo. Tocca il frigo per dargliene una.`); save(); ui();
+  }
+  /** Cuccia e ciotola: colori e forme. */
+  function drawDecor() {
+    const h = care.home, bed = zone === 'cuccia', w = $('wardrobe');
+    w.innerHTML = `<h3>${bed ? 'La cuccia' : 'La ciotola'}</h3>${dyes(bed ? h.bed : h.bowl, COLORS, bed ? 'Cuccia' : 'Ciotola')}${bed ? `<div class="shelf">${Object.entries(SHAPES).map(([k, n]) => `<button data-shape="${k}" aria-pressed="${h.shape === k}">${n}</button>`).join('')}</div>` : ''}<button class="main">${bed ? 'Mandalo a nanna' : 'Dagli le crocchette'}</button>`;
+    const put = (o) => { Object.assign(h, o); furnish(); play('heart'); save(); drawDecor(); };
+    for (const b of w.querySelectorAll('[data-c]')) b.onclick = () => put(bed ? { bed: b.dataset.c } : { bowl: b.dataset.c });
+    for (const b of w.querySelectorAll('[data-shape]')) b.onclick = () => put({ shape: b.dataset.shape });
+    w.querySelector('.main').onclick = () => {
+      if (!bed) { choose('pappa', 'crocchette'); return; }
+      play('tap'); if (brain.asleep) { say(`${care.name} sta già dormendo.`); return; } if (!free()) return;
+      brain.start('sleep', brain.sleep()); say(`${care.name}, a cuccia!`);
+    };
+  }
+  const furnish = () => { room.setBed(care.home.shape, care.home.bed); room.setBowl(care.home.bowl); };
   /** Dalla porta di casa: dove andiamo? */
   function leaveHome() {
+    if (!free()) { closeModal(); leaveZone(); ui(); return; }
     const place = (i, n, later) => `<button data-to="${i}" aria-disabled="${!!later}"><span>${ICON[i]}</span>${n}${later ? '<small>Presto</small>' : ''}</button>`;
-    const c = modal(`<h2>Vuoi andare fuori?</h2><div class="places">${place('passeggiata', 'Passeggiata', 1)}${place('negozio', 'Negozietto', 1)}${place('pensione', 'Pensione')}</div><button class="pill">Resto a casa</button>`);
-    c.querySelector('.pill').onclick = closeModal;
+    const c = modal(`<h2>Dove andiamo?</h2><div class="places">${place('passeggiata', 'Passeggiata', 1)}${place('negozio', 'Negozietto', 1)}${place('pensione', 'Pensione')}</div><button class="pill">Resto a casa</button>`);
+    const stay = () => { closeModal(); leaveZone(); ui(); }; c.querySelector('.pill').onclick = stay;
     for (const b of c.querySelectorAll('[data-to]')) b.onclick = () => {
-      play('tap'); if (b.dataset.to !== 'pensione') { closeModal(); say(b.dataset.to === 'negozio' ? 'Il negozietto non ha ancora aperto.' : 'La passeggiata arriva presto.'); return; }
+      play('tap'); if (b.dataset.to !== 'pensione') { stay(); say(b.dataset.to === 'negozio' ? 'Il negozietto non ha ancora aperto.' : 'La passeggiata arriva presto.'); return; }
       closeModal(); save(); brain.putDown(); drop(room.scene); openKennel(care);
     };
   }
@@ -320,7 +360,6 @@ function openHome(care, first) {
 
   const floorAt = (e) => { cast(e); return ray.ray.intersectPlane(floor, new THREE.Vector3()); };
   const onPuddle = (e) => { if (!room.puddle.visible || !care.puddle || brain.busy) return false; const q = floorAt(e); return !!q && Math.hypot(q.x - room.puddle.position.x, q.z - room.puddle.position.z) < 0.3; };
-  const onDoor = (e) => { cast(e); const q = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(-1, 0, 0), DOOR.x), new THREE.Vector3()); return !!q && q.z > DOOR.z0 && q.z < DOOR.z1 && q.y > 0 && q.y < DOOR.h; };
   function scrub(d, e) {
     const s = room.puddle.scale.x - d * 0.0011; room.puddle.scale.setScalar(Math.max(0.01, s));
     if (now - lastBrush > 0.16) { lastBrush = now; play('brush'); }
@@ -355,9 +394,11 @@ function openHome(care, first) {
   view = {
     down(e) {
       if (brain.pour) { press = { ly: e.clientY }; return; }
+      if (pot) { press = { sx: e.clientX, sy: e.clientY }; return; }
       press = { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, moved: 0, part: hitDog(e), scrub: onPuddle(e) }; if (press.scrub) setHand(true); moveHand(e);
     },
     move(e) {
+      if (press && press.sx !== undefined) { if (pot) { const [x, y] = onScreen(room.potAt), d = Math.hypot(e.clientX - press.sx, e.clientY - press.sy); press.sx = e.clientX; press.sy = e.clientY; if (Math.hypot(e.clientX - x, e.clientY - y) < 130) stir(Math.min(d, 60)); } return; }
       if (brain.pour || (press && press.lx === undefined)) { if (press) { brain.shake(e.clientY - press.ly); press.ly = e.clientY; } return; }
       moveHand(e); if (!press) return;
       const dx = e.clientX - press.lx, dy = e.clientY - press.ly, d = Math.hypot(dx, dy); press.lx = e.clientX; press.ly = e.clientY; press.moved += d;
@@ -377,8 +418,14 @@ function openHome(care, first) {
         const x = q && q.z < 2.4 ? q.x : 0, z = q && q.z < 2.4 ? q.z : -0.8;
         brain.wake(); brain.throwBall(Math.max(AREA.x0, Math.min(AREA.x1, x)), Math.max(AREA.z0, Math.min(0.9, z))); play('tap'); return;
       }
-      if (!p.part && onDoor(e) && !brain.busy) { sendOut(); return; }
-      if (!p.part || brain.busy) return;
+      if (!p.part || zone) {
+        const k = thingAt(e), twice = tap && now - tap.t < 0.42 && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 48; tap = twice ? null : { t: now, x: e.clientX, y: e.clientY };
+        if (k && twice && THINGS[k][0] !== zone) { goTo(THINGS[k][0]); return; }
+        if (k && zone) { touch(k); return; }
+        if (k && !twice && now - hintAt > 25 && !zone) { const mine = tap; setTimeout(() => { if (tap === mine && !zone && !close) { hintAt = now; say('Tocca due volte per avvicinarti.'); } }, 520); }
+        return;
+      }
+      if (brain.busy) return;
       if (brain.name === 'sleep') wake();
       if (brain.name === 'sock' && brain.held) { brain.start('giveSock', brain.giveSock(), true); return; }
       approach(); ui();
@@ -392,6 +439,7 @@ function openHome(care, first) {
       if (brain.name === 'pappa') { if (brain.pour) aim(new THREE.Vector3(fx + 0.32, 1.05, fz + 1.55), new THREE.Vector3(fx - 0.1, 0.4, fz), 30, dt); else aim(new THREE.Vector3(fx + 0.32, 1.0, fz + 1.6), new THREE.Vector3(fx - 0.26, 0.2, fz + 0.1), 40, dt); }
       else if (brain.outside && (brain.recall || p.x < DOOR.x + 0.4)) aim(new THREE.Vector3(0.3, 1.45, SPOTS.door[1] + 0.35), new THREE.Vector3(DOOR.x + 0.4, 0.55, SPOTS.door[1]), 40, dt, 3);
       else if (brain.outside) aim(new THREE.Vector3(...EYE.yard), new THREE.Vector3(Math.max(p.x, DOOR.x + 1.4), 0.4, SPOTS.door[1] + (p.z - SPOTS.door[1]) * 0.95), 42, dt, 2.2);
+      else if (zone && !close) { const [a, b, w] = ZOOM[pot ? 'pentola' : zone]; aim(new THREE.Vector3(...a), new THREE.Vector3(...b), w, dt, 3.6, 80); if (pot && (pot.puff -= dt) < 0) { pot.puff = 0.6; const [x, y] = onScreen(room.potAt); float('vapore', x + (Math.random() - 0.5) * 50, y - 30); } }
       else if (close) {
         const dir = base.clone().sub(p).setY(0).normalize(), far = 0.62 + s * 0.95 + (dog.pose === 'belly' ? 0.95 * s : tool === 'comandi' ? 0.75 * s : tool === 'vesti' ? 0.5 * s : growing ? 0.35 * s : 0);
         const low = growing ? 0.24 : tool === 'comandi' || tool === 'vesti' ? 0.2 : 0.37;
@@ -399,12 +447,11 @@ function openHome(care, first) {
         aim(new THREE.Vector3(p.x + dir.x * far, 0.16 + s * 0.68, p.z + dir.z * far), new THREE.Vector3(c.x, s * low, c.z), 27, dt);
       } else {
         pan += (panTo - pan) * Math.min(1, dt * 8);
-        const follow = 0.085 + (cursor ? 0 : 1) * Math.atan2(p.x - base.x, base.z - p.z) * 0.16, a = follow - pan;
+        const follow = 0.085 + Math.atan2(p.x - base.x, base.z - p.z) * 0.16, a = follow - pan;
         aim(base, new THREE.Vector3(base.x + Math.sin(a) * 3.7, 0.7, base.z - Math.cos(a) * 3.7), 44, dt, 3.2, 80);
         if (!press) panTo *= Math.exp(-dt * 0.25);
       }
       dog.dirtU.value = Math.max(0, (68 - care.needs.pulito) / 68);
-      if (cursor) placeThings();
       const bub = $('bubble'), thirsty = (brain.needy || brain.wish) && !brain.busy && !growing; if (thirsty && bub.dataset.k !== String(brain.needy)) { bub.dataset.k = brain.needy; bub.innerHTML = brain.needy ? ICON.goccia : ICON.albero; } bub.hidden = !thirsty;
       if (thirsty) { const [x, y] = onScreen(dog.headAt()); bub.style.transform = `translate(${Math.max(0, Math.min(innerWidth - 80, x))}px,${Math.max(150, y)}px)`; }
       renderer.render(room.scene, camera);
@@ -412,16 +459,18 @@ function openHome(care, first) {
       if ((saveIn -= dt) < 0) { saveIn = 5; save(); }
       if (care.readyToGrow && !growing && !brain.busy && !task && !brain.asleep && !paused && !press) growUp();
     },
-    save, back() { if (!$('modal').hidden) { if (!growing) closeModal(); return true; } if (brain.yard) { sendOut(); return true; } if (cursor || info) { cursor = info = false; ui(); return true; } if (close || tool || open || brain.pour) { $('back').onclick(); return true; } return false; },
+    save, back() { if (!$('modal').hidden) { if (!growing) { closeModal(); if (zone === 'porta') leaveZone(); ui(); } return true; } if (brain.yard) { sendOut(); return true; } if (info) { info = false; ui(); return true; } if (zone || close || tool || open || brain.pour) { $('back').onclick(); return true; } return false; },
   };
   if (!first) care.away(Date.now());
   if (!first && io.night()) { brain.name = 'sleep'; brain.script = brain.sleep(true); }
+  furnish(); const fresh = care.restock(Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5));
   sound.on = !care.mute; $('needs').dataset.stage = ''; buildTools(); ui(); save(); $('kennel').hidden = true; $('home').hidden = false; $('bravo').hidden = true;
   if (care.puddle) { const [x, z] = care.puddle; room.puddle.position.set(x, 0.003, z); room.puddle.visible = true; }
   $('bubble').dataset.k = ''; $('out').onclick = sendOut;
   aim(new THREE.Vector3(...EYE.home), new THREE.Vector3(0, 0.7, 0), 44, 0, 0, 80);
-  setTimeout(() => say(first ? `Benvenuto a casa, ${care.name}! Tocca il cane per avvicinarti.` : io.night() ? `${care.name} sta dormendo. Se vuoi, toccalo per svegliarlo.` : `${care.name} ti stava aspettando!`), 500);
-  if (window.__test) Object.assign(window.__test, { care, brain, dog, use, choose, camera, ui, get tool() { return tool; } });
+  setTimeout(() => say(first ? `Benvenuto a casa, ${care.name}! Tocca il cane per avvicinarti.` : io.night() ? `${care.name} sta dormendo. Se vuoi, toccalo per svegliarlo.` : fresh ? `${care.name} ti stava aspettando! In frigo ci sono ingredienti nuovi.` : `${care.name} ti stava aspettando!`), 500);
+  if (!care.home.taught && !first) setTimeout(() => { if (!close && !zone && !brain.outside) { care.home.taught = 1; say('Novità: tocca due volte la cucina, la cuccia o le porte per avvicinarti.'); } }, 5600);
+  if (window.__test) Object.assign(window.__test, { care, brain, dog, use, choose, camera, ui, goTo, zone: () => zone, get tool() { return tool; } });
 }
 
 // ——— ciclo ———

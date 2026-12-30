@@ -11,11 +11,19 @@ export const YARD = { x0: WX + 0.9, x1: WX + 3.6, z0: DZ - 1.5, z1: DZ + 1.4 };
 export const SPOTS = { bowl: [0.02, -0.85], bed: [0.78, 0.42], crate: [-1.02, 0.4], door: [WX, DZ], garden: [WX + 1.9, DZ + 0.2], front: [-0.1, 0.95] };
 /** Cose da aggirare: [x, z, raggio]. */
 export const SOLID = [[...SPOTS.crate, 0.4], [WX + 3.3, DZ + 0.95, 0.4]];
-/** Cose da toccare con il cursore: nome, punto dove sta il pallino, e se è un passaggio. */
+/** Cose da toccare: [zona a cui ti avvicini con due tocchi, angolo minimo, angolo massimo]. */
 export const THINGS = {
-  fuori: { name: 'Esci', at: [-1.14, 1.15, B], go: 'su' }, cucina: { name: 'Cucina', at: [-0.17, 1.2, -2.05] }, frigo: { name: 'Frigo', at: [0.74, 1.35, -1.95] },
-  ciotola: { name: 'Ciotola', at: [0.02, 0.22, -0.8] }, giochi: { name: 'Giochi', at: [-1.02, 0.42, 0.4] }, cuccia: { name: 'Cuccia', at: [0.78, 0.28, 0.42] }, giardino: { name: 'Giardino', at: [WX, 1.1, DZ], go: 'right' },
+  porta: ['porta', [-1.54, 0, B - 0.1], [-0.75, 2.06, B + 0.12]], fornelli: ['cucina', [-0.74, 0, B], [0.41, 1.4, B + 0.62]], frigo: ['cucina', [0.41, 0, B], [1.1, 1.82, B + 0.72]],
+  bancone: ['cucina', [0.27, 0, -1.85], [1.6, 1.12, -0.85]], ciotola: ['ciotola', [-0.26, 0, -1.28], [0.3, 0.24, -0.58]], giochi: ['giochi', [-1.38, 0, 0.12], [-0.66, 0.5, 0.72]],
+  cuccia: ['cuccia', [0.24, 0, -0.12], [1.32, 0.28, 0.96]], finestra: ['finestra', [WX - 0.12, 0, DOOR.z0], [WX + 0.1, DH, DOOR.z1]],
 };
+/** Da dove si guarda una zona: occhio, punto guardato, larghezza in gradi. */
+export const ZOOM = {
+  cucina: [[0.2, 1.62, 0.45], [0.29, 1.0, -2.1], 46], pentola: [[0.2, 1.72, -1.25], [0.22, 0.98, -2.08], 34], ciotola: [[0.16, 0.95, 0.75], [0.03, -0.2, -0.85], 32],
+  cuccia: [[0.6, 1.3, 2.15], [0.76, -0.28, 0.42], 40], porta: [[-0.8, 1.45, 0.1], [-1.14, 0.95, -2.4], 34],
+};
+export const COLORS = { corallo: '#d98a70', sole: '#ecbd5a', bosco: '#7fa377', mare: '#7ba0b5', lavanda: '#a68fbd', sabbia: '#c4b199' };
+export const SHAPES = { ciambella: 'Ciambella', cuscino: 'Cuscino', cesta: 'Cesta' };
 /** Da dove guardi: in casa e affacciato sul giardino. */
 export const EYE = { home: [-0.2, 1.85, 3.75], yard: [WX + 0.05, 1.5, DZ] };
 const SUN = new THREE.Vector3(-1.7, 3.9, 4.2);
@@ -60,6 +68,8 @@ function paw(p, color, x, y, z, s = 1) {
   for (const [a, b, rx, ry] of PAW) { const m = mesh(g, new THREE.CircleGeometry(1, 9), color, a, b, 0); m.scale.set(rx, ry, 1); m.castShadow = false; }
   return g;
 }
+
+const DISH = { umido: '#b5714a', pollo: '#f3dfae', verdure: '#c9cf86' }, PIECES = { umido: ['#7a3d2a', '#f08a3c'], pollo: ['#e0a55c', '#fffdf4'], verdure: ['#f08a3c', '#6cb04a'] };
 
 export function makeRoom(style = STYLE) {
   const scene = new THREE.Scene(), l = lights(scene), parts = {};
@@ -122,7 +132,18 @@ export function makeRoom(style = STYLE) {
   for (let i = 0; i < 3; i++) { const k = cyl(kt, 0.022, 0.022, 0.03, 12, '#fffaf0', 0.16 + i * 0.12, 0.71, 0.285); k.rotation.x = Math.PI / 2; }
   for (const [y, h] of [[0.68, 0.18], [0.35, 0.42]]) { flatOn(kt, 0.48, h, 0.02, S.panel, -0.28, y, 0.265); box(kt, 0.14, 0.02, 0.03, S.top, -0.28, y + h / 2 - 0.06, 0.285); }
   flatOn(kt, 0.46, 0.012, 0.42, S.hob, 0.28, 0.915, 0); for (const x of [0.18, 0.39]) { const h = mesh(kt, new THREE.TorusGeometry(0.06, 0.008, 6, 20), '#7d878a', x, 0.924, 0.02); h.rotation.x = Math.PI / 2; h.castShadow = false; }
-  cyl(kt, 0.1, 0.09, 0.12, 20, S.pot, 0.39, 0.985, 0.02); cyl(kt, 0.105, 0.105, 0.015, 20, S.pot, 0.39, 1.05, 0.02); ball(kt, 0.018, '#fffaf0', 0.39, 1.07, 0.02); for (const q of [-1, 1]) box(kt, 0.05, 0.015, 0.03, S.pot, 0.39 + q * 0.12, 1.02, 0.02);
+  const PX = 0.39, PZ = 0.02, wallPot = mesh(kt, new THREE.CylinderGeometry(0.115, 0.1, 0.12, 24, 1, true), mat(S.pot, { side: THREE.DoubleSide }), PX, 0.985, PZ); wallPot.receiveShadow = false; cyl(kt, 0.1, 0.1, 0.01, 24, S.pot, PX, 0.935, PZ);
+  const lidPot = group(kt, PX, 1.05, PZ); cyl(lidPot, 0.12, 0.12, 0.015, 24, S.pot, 0, 0, 0); ball(lidPot, 0.018, '#fffaf0', 0, 0.02, 0);
+  const stew = group(kt, PX, 1.015, PZ), broth = cyl(stew, 0.109, 0.109, 0.008, 24, '#ffffff', 0, 0, 0), bits = Array.from({ length: 12 }, (_, i) => ball(stew, 0.02, '#ffffff', Math.cos(i * 2.4) * 0.09 * Math.sqrt((i + 1) / 12), 0.006, Math.sin(i * 2.4) * 0.09 * Math.sqrt((i + 1) / 12), 0)); broth.castShadow = false;
+  const ladle = group(kt, PX, 1.02, PZ); { const q = cyl(ladle, 0.009, 0.009, 0.3, 8, '#c99a66', 0.06, 0.13, 0); q.rotation.z = -0.3; ball(ladle, 0.026, '#c99a66', 0.02, 0.0, 0); }
+  /** Pentola sul fuoco: `dish` null la richiude; `turn` è quanto hai girato, `done` da 0 a 1. */
+  function cooking(dish, turn = 0, done = 0) {
+    lidPot.visible = !dish; stew.visible = ladle.visible = !!dish; if (!dish) return;
+    const [one, two] = PIECES[dish]; broth.material = mat(DISH[dish]); bits.forEach((o, i) => { o.material = mat(i % 2 ? one : two); o.scale.setScalar(1.25 - done * 0.45); });
+    stew.rotation.y = -turn * 0.6; ladle.position.set(PX + Math.cos(turn) * 0.045, 1.02, PZ + Math.sin(turn) * 0.045);
+  }
+  cooking(null);
+  const potAt = new THREE.Vector3(-0.16 + PX, 1.03, B + 0.3 + PZ); for (const q of [-1, 1]) box(kt, 0.05, 0.015, 0.03, S.pot, PX + q * 0.135, 1.02, PZ);
   flatOn(kt, 1.12, 0.42, 0.015, '#dfe7df', 0, 1.12, -0.285); for (let i = 1; i < 5; i++) flatOn(kt, 0.008, 0.42, 0.004, '#cdd8ce', -0.56 + i * 0.224, 1.12, -0.276); flatOn(kt, 1.12, 0.008, 0.004, '#cdd8ce', 0, 1.12, -0.276);
 
   // Porta d'ingresso, in fondo a sinistra
@@ -137,15 +158,27 @@ export function makeRoom(style = STYLE) {
 
   // Cuccia
   const [bx, bz] = SPOTS.bed, cu = parts.bed = group(scene, bx, 0, bz);
-  cyl(cu, 0.5, 0.54, 0.1, 28, style.bed.base, 0, 0.05, 0); cyl(cu, 0.4, 0.4, 0.05, 28, style.bed.pillow, 0, 0.105, 0);
-  const rim = mesh(cu, new THREE.TorusGeometry(0.47, 0.1, 10, 32, Math.PI * 1.6), mat(style.bed.rim, { flatShading: false }), 0, 0.13, 0); rim.rotation.set(-Math.PI / 2, 0, -Math.PI * 0.62); rim.scale.z = 0.75;
+  function setBed(shape, color) {
+    for (const o of [...cu.children]) { cu.remove(o); o.traverse((q) => q.geometry && q.geometry.dispose()); }
+    const c = COLORS[color] || COLORS.sabbia, soft = mat(c, { flatShading: false }), deep = '#' + new THREE.Color(c).multiplyScalar(0.8).getHexString();
+    if (shape === 'cuscino') {
+      const p = mesh(cu, new THREE.SphereGeometry(0.54, 32, 16), soft, 0, 0.07, 0); p.scale.y = 0.17; mesh(cu, new THREE.TorusGeometry(0.535, 0.014, 8, 40), deep, 0, 0.07, 0).rotation.x = Math.PI / 2; paw(cu, '#fffaf0', 0, 0.166, 0.02, 1.3).rotation.x = -Math.PI / 2;
+    } else {
+      const rope = shape === 'cesta' ? mat('#c99a66', { flatShading: false }) : soft;
+      cyl(cu, 0.5, 0.54, 0.1, 28, shape === 'cesta' ? '#b9824c' : deep, 0, 0.05, 0); cyl(cu, 0.42, 0.42, 0.05, 28, shape === 'cesta' ? c : style.bed.pillow, 0, 0.105, 0);
+      const arc = (y, R, t) => { const q = mesh(cu, new THREE.TorusGeometry(R, t, 10, 36, Math.PI * 1.6), rope, 0, y, 0); q.rotation.set(-Math.PI / 2, 0, -Math.PI * 0.62); return q; };
+      if (shape === 'cesta') [0.1, 0.155, 0.21].forEach((y, i) => arc(y, 0.49 + i * 0.012, 0.034)); else arc(0.13, 0.47, 0.1).scale.z = 0.75;
+    }
+  }
+  setBed('ciambella', 'sabbia');
 
   // Ciotole accanto al bancone: davanti il cibo, dietro l'acqua
   const bowl = parts.bowls = group(scene, SPOTS.bowl[0], 0, SPOTS.bowl[1] - 0.18), W = style.bowls;
   flatOn(bowl, 0.46, 0.012, 0.8, '#e9dcc3', 0, 0.006, 0);
+  const dye = [];
   for (const [z, c, inside] of [[0.18, W.food, W.foodIn], [-0.2, W.water, W.waterIn]]) {
-    cyl(bowl, 0.15, 0.19, 0.11, 18, c, 0, 0.07, z); cyl(bowl, 0.135, 0.135, 0.01, 18, inside, 0, 0.122, z);
-    mesh(bowl, new THREE.TorusGeometry(0.143, 0.017, 6, 20), c, 0, 0.126, z).rotation.x = Math.PI / 2;
+    const a = cyl(bowl, 0.15, 0.19, 0.11, 18, c, 0, 0.07, z), b = cyl(bowl, 0.135, 0.135, 0.01, 18, inside, 0, 0.122, z);
+    const d = mesh(bowl, new THREE.TorusGeometry(0.143, 0.017, 6, 20), c, 0, 0.126, z); d.rotation.x = Math.PI / 2; if (z > 0) dye.push(a, d, b);
   }
   // Il cibo: tanti pezzetti che cadono dal sacchetto e riempiono la ciotola
   const N = 44, dishes = {};
@@ -173,10 +206,13 @@ export function makeRoom(style = STYLE) {
       o.visible = f > 0; o.position.y = o.userData.y + (1 - f * f) * 0.4;
     });
   }
+  const setBowl = (color) => { const c = COLORS[color] || COLORS.corallo; dye.forEach((m, i) => { m.material = mat(i < 2 ? c : '#' + new THREE.Color(c).multiplyScalar(0.62).getHexString()); }); };
+  // Le pappe cucinate si versano dal pentolino
+  const pan = group(bag); cyl(pan, 0.12, 0.1, 0.17, 20, '#d98a70', 0, 0.02, 0); const inPan = cyl(pan, 0.108, 0.108, 0.01, 20, '#ffffff', 0, 0.108, 0); box(pan, 0.2, 0.025, 0.035, '#8d5a44', 0.21, 0.07, 0);
   /** La scatola in mano: `lift` segue il dito. */
   function holdBag(food, lift = 0, shake = 0) {
     bag.visible = !!food; if (!food) return;
-    bagBody.material = mat({ crocchette: '#4f86b5', umido: '#8a5b88', pollo: '#f4c04f', verdure: '#4f9a57' }[food]);
+    const cooked = food !== 'crocchette'; for (const o of bag.children) o.visible = (o === pan) === cooked; bagBody.material = mat('#4f86b5'); if (cooked) inPan.material = mat(DISH[food]);
     bag.position.y = 0.66 + lift; bag.rotation.z = 1.05 + shake;
   }
 
@@ -202,7 +238,7 @@ export function makeRoom(style = STYLE) {
   const col = (a, b, u) => new THREE.Color(a).lerp(new THREE.Color(b), u);
   let dim = 0, open = 0;
   return {
-    scene, toy, parts, bowl: fillBowl, bag: holdBag, puddle, doorOpen: false,
+    scene, toy, parts, bowl: fillBowl, bag: holdBag, setBed, setBowl, cooking, potAt, puddle, doorOpen: false,
     /** Porta e luce, secondo l'ora vera; `asleep` abbassa la luce quando dorme, `yard` porta le ombre in giardino. */
     light(hour, asleep, dt, yard) {
       open += ((this.doorOpen ? 1 : 0) - open) * Math.min(1, dt * 5);

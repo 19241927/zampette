@@ -13,7 +13,7 @@ export const STAGES = [
 
 // Voci dei menu. `later`: si vede solo un punto interrogativo, il modo per sbloccarle è ancora da decidere.
 export const MENUS = {
-  pappa: { crocchette: { name: 'Crocchette' }, umido: { name: 'Bocconcini', later: true }, pollo: { name: 'Pollo e riso', later: true }, verdure: { name: 'Verdurine', later: true } },
+  pappa: { crocchette: { name: 'Crocchette' }, umido: { name: 'Bocconcini', cook: true }, pollo: { name: 'Pollo e riso', cook: true }, verdure: { name: 'Verdurine', cook: true } },
   gioca: { palla: { name: 'Pallina' }, comandi: { name: 'Comandi' }, altro: { name: 'Altro', later: true } },
   pulisci: { spazzola: { name: 'Spazzola' }, bagno: { name: 'Bagnetto', later: true } },
 };
@@ -25,6 +25,11 @@ export const SKILLS = {
   rotola: { name: 'Rotola', stage: 2, after: 'giu' }, bang: { name: 'Bang!', stage: 2, after: 'rotola' },
 };
 const ENOUGH = 60;
+
+// Frigo e fornelli: ingredienti e ricette.
+export const FOODS = { pollo: 'Pollo', riso: 'Riso', carota: 'Carote', piselli: 'Piselli', manzo: 'Manzo' };
+export const RECIPES = { pollo: ['pollo', 'riso'], verdure: ['carota', 'piselli'], umido: ['manzo', 'carota'] };
+const START = { pollo: 1, riso: 2, carota: 2, piselli: 2, manzo: 1 }, FOOD_MAX = 6;
 
 // Livello del giocatore: resta anche se cambi cane. `BREED_LEVEL`: quando una razza arriva al canile.
 export const BREED_LEVEL = { golden: 1, bassotto: 1, husky: 1, beagle: 4, corgi: 7 };
@@ -41,7 +46,9 @@ const clamp = (v) => Math.max(0, Math.min(100, v));
 
 export class Care {
   constructor(data) {
-    Object.assign(this, { breed: 'corgi', name: 'Fido', stage: 0, growth: 0, needs: {}, skills: {}, bladder: 20, toilet: 0, outing: 0, puddle: null, outfit: { collar: 'rosso' }, pension: [], xp: null, born: 0, last: 0 }, data);
+    Object.assign(this, { breed: 'corgi', name: 'Fido', stage: 0, growth: 0, needs: {}, skills: {}, bladder: 20, toilet: 0, outing: 0, puddle: null, outfit: { collar: 'rosso' }, pension: [], home: null, xp: null, born: 0, last: 0 }, data);
+    // La casa è tua, non del cane: ti segue quando li scambi
+    const h = this.home || {}; this.home = { ready: {}, day: null, bed: 'sabbia', shape: 'ciambella', bowl: 'corallo', ...h, food: { ...(h.food || START) } };
     const old = this.needs; this.needs = {};
     for (const k in NEEDS) this.needs[k] = Number.isFinite(old[k]) ? clamp(old[k]) : 55;
     for (const k of ['bladder', 'toilet', 'outing']) this[k] = Number.isFinite(this[k]) ? clamp(this[k]) : 0;
@@ -56,6 +63,18 @@ export class Care {
   }
 
   get wants() { return Object.keys(NEEDS); }
+  /** Ogni giorno in frigo si aggiungono tre ingredienti (finché non c'è un negozio). Dice se ne sono arrivati. */
+  restock(day) {
+    const h = this.home, first = h.day === null; if (h.day === day) return false; h.day = day; if (first) return false;
+    const keys = Object.keys(FOODS); for (let i = 0; i < 3; i++) { const k = keys[(day * 2 + i) % keys.length]; h.food[k] = Math.min(FOOD_MAX, (h.food[k] || 0) + 1); }
+    return true;
+  }
+  canCook(dish) { return RECIPES[dish].every((k) => this.home.food[k] > 0); }
+  /** Usa gli ingredienti e mette in frigo due porzioni. */
+  cook(dish) { if (!this.canCook(dish)) return false; for (const k of RECIPES[dish]) this.home.food[k]--; this.home.ready[dish] = (this.home.ready[dish] || 0) + 2; this.earn(8); return true; }
+  /** Una porzione finisce nella ciotola; le crocchette non finiscono mai. */
+  serve(dish) { if (RECIPES[dish]) this.home.ready[dish] = Math.max(0, (this.home.ready[dish] || 0) - 1); }
+
   /** Come sta, in una faccina: 2 bene, 1 così così, 0 male. */
   get face() { const v = this.wants.map((k) => this.needs[k]), low = Math.min(...v), all = v.reduce((a, b) => a + b, 0) / v.length; return low < 15 || all < 35 ? 0 : low < 35 || all < 50 ? 1 : 2; }
   get level() { return levelOf(this.xp); }
@@ -145,8 +164,8 @@ export class Care {
 export const PENSION_MAX = 5;
 /** Il cane di casa va in pensione e al suo posto arriva `next`; livello e suoni restano a te. */
 export function swap(care, next, now) {
-  const { pension, xp, mute, ...self } = care, rest = pension.filter((c) => c !== next);
-  return new Care({ ...next, needs: Object.fromEntries(Object.entries(next.needs).map(([k, v]) => [k, Math.max(v, 65)])), bladder: 20, puddle: null, xp, mute, pension: [...rest, JSON.parse(JSON.stringify({ ...self, puddle: null }))], last: now });
+  const { pension, xp, mute, home, ...self } = care, rest = pension.filter((c) => c !== next);
+  return new Care({ ...next, needs: Object.fromEntries(Object.entries(next.needs).map(([k, v]) => [k, Math.max(v, 65)])), bladder: 20, puddle: null, xp, mute, home, pension: [...rest, JSON.parse(JSON.stringify({ ...self, puddle: null }))], last: now });
 }
 
 const NAMES = { golden: ['Miele', 'Oscar', 'Biondo', 'Sole'], bassotto: ['Wurstel', 'Pepe', 'Otto', 'Cacao'], husky: ['Neve', 'Luna', 'Artico', 'Zara'], beagle: ['Macchia', 'Toby', 'Birba', 'Nocciola'], corgi: ['Biscotto', 'Pagnotta', 'Leo', 'Zenzero'] };
