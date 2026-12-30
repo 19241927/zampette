@@ -1,5 +1,5 @@
 // Le regole della battaglia di ballo, senza grafica. Lui fa quattro mosse, noi rispondiamo a tempo: chi balla bene toglie energia all'altro.
-export const BEAT = 60 / 100, INTRO = 4, ROUNDS = 6;
+export const BEAT = 60 / 84, INTRO = 4, PAUSE = 2, ROUNDS = 6;
 export const MOVES = { su: 'In piedi', giro: 'Giro', salto: 'Salto', giu: 'Inchino' };
 export const RIVALS = ['DJ Polpetta', 'Mambo', 'Lady Croccantina', 'Il Professore', 'Sir Abbaialot', 'Zampa Elettrica', 'Nonna Pina', 'Tango', 'Capitan Bava', 'Conte Crocchetta'];
 
@@ -12,13 +12,14 @@ export class Battle {
   open(r) {
     const keys = Object.keys(MOVES), rnd = this.rnd, pool = this.wins < 1 && r < 3 ? [keys[rnd() * 4 | 0]] : [...keys]; while (pool.length < 2) { const k = keys[rnd() * 4 | 0]; if (!pool.includes(k)) pool.push(k); }
     const out = []; while (out.length < 4) { const k = pool[rnd() * pool.length | 0]; if (out.length < 2 || out[out.length - 1] !== k || out[out.length - 2] !== k) out.push(k); }
-    this.rounds[r] = out; this.segs.push({ turn: 'lui', r, from: this.end, len: 4 }); this.segs.push({ turn: 'noi', r, from: this.end, len: 4 });
+    this.rounds[r] = out; const add = (turn, len, to) => this.segs.push({ turn, r, from: this.end, len, to }); if (r) add('cambio', PAUSE, 'lui'); add('lui', 4); add('cambio', PAUSE, 'noi'); add('noi', 4);
   }
+  // Tra un turno e l'altro ci sono due battute di stacco (`cambio`), così si capisce a chi tocca
   /** Dopo due vittorie, un giro ogni tre va tenuto a mente. */
   hidden(r) { return this.wins >= 2 && r % 3 === 2; }
   at(t) {
-    const b = t / BEAT; for (const s of this.segs) if (b < s.from + s.len) return { turn: s.turn, r: s.r, i: Math.max(0, Math.floor(b - s.from)), u: (b - s.from) / s.len };
-    return { turn: 'fine', r: this.rounds.length - 1, i: 4, u: 1 };
+    const b = t / BEAT; for (const s of this.segs) if (b < s.from + s.len) return { turn: s.turn, r: s.r, i: Math.max(0, Math.floor(b - s.from)), u: (b - s.from) / s.len, to: s.to || s.turn, q: s.turn === 'noi' ? b - s.from : s.to === 'noi' ? b - s.from - s.len : null };
+    return { turn: 'fine', r: this.rounds.length - 1, i: 4, u: 1, to: 'fine', q: null };
   }
   stop(from) { this.over = true; this.segs = this.segs.filter((s) => s.from < from); const s = this.segs[this.segs.length - 1]; s.len = Math.min(s.len, from - s.from); }
   hit(n) { this.his = Math.max(0, this.his - n); }
@@ -26,7 +27,7 @@ export class Battle {
   tap(move, t) {
     if (this.over) return null; const b = t / BEAT, s = this.segs.find((q) => q.turn === 'noi' && b >= q.from - 0.5 && b < q.from + q.len); if (!s) return null;
     const q = b - s.from, i = Math.max(0, Math.min(3, Math.round(q))), id = `${s.r}.${i}`; if (this.done[id]) return null;
-    const how = move !== this.rounds[s.r][i] ? 'sbagliato' : Math.abs(q - i) * BEAT < 0.16 ? 'perfetto' : 'bene'; this.done[id] = how;
+    const how = move !== this.rounds[s.r][i] ? 'sbagliato' : Math.abs(q - i) * BEAT < 0.2 ? 'perfetto' : 'bene'; this.done[id] = how;
     if (how === 'sbagliato') this.mine = Math.max(0, this.mine - this.miss); else this.hit(this.hurt(how)); if (!this.mine || !this.his) this.stop(b);
     return { how, r: s.r, i };
   }
