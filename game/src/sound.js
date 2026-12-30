@@ -46,6 +46,8 @@ export function play(name, pitch = 1) {
   else if (name === 'pee') for (let i = 0; i < 16; i++) noise(0.14, 0.05, 2600 + Math.random() * 500, i * 0.11, 2);
   else if (name === 'door') { noise(0.12, 0.16, 500); tone('sine', [[0, 180], [1, 90]], 0.12, 0.25, 0.05); }
   else if (name === 'growl') { for (let i = 0; i < 9; i++) tone('sawtooth', [[0, 96 * pitch], [1, 78 * pitch]], 0.07, 0.2, i * 0.062, 620); noise(0.55, 0.07, 420 * pitch, 0, 1.5); }
+  else if (name === 'lap') { noise(0.045, 0.16, 1300 + Math.random() * 500, 0, 2.5); tone('sine', [[0, 420], [1, 760]], 0.05, 0.07, 0.02); }
+  else if (name === 'water') { noise(1.7, 0.1, 1500, 0, 0.7); for (let i = 0; i < 12; i++) { const f = 380 + i * 34; tone('sine', [[0, f], [1, f * 1.5]], 0.08, 0.075, 0.1 + i * 0.13); } }
   else if (name === 'whine') tone('triangle', [[0, 700 * pitch], [0.4, 980 * pitch], [1, 620 * pitch]], 0.55, 0.16);
   else if (name === 'whistle') { tone('sine', [[0, 1750], [0.5, 2350], [1, 2300]], 0.22, 0.16); tone('sine', [[0, 1900], [0.35, 2750], [1, 1500]], 0.42, 0.18, 0.27); noise(0.6, 0.03, 2600, 0, 3); }
   else if (name === 'squeak') { tone('triangle', [[0, 900], [0.3, 1700], [1, 1250]], 0.16, 0.12); tone('triangle', [[0, 1300], [1, 800]], 0.1, 0.09, 0.17); }

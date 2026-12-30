@@ -12,7 +12,7 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 export class Brain {
   /** `io`: camera, care, room, say(testo), sound(nome), hearts(quanti), changed() */
   constructor(dog, io) {
-    Object.assign(this, { dog, io, name: 'idle', held: null, busy: false, close: false, ball: null, awake: 0, hold: 0, chat: 8, pour: null, outside: false, yard: false, recall: false, room: 'sotto', lift: null, climbing: false, naughty: null });
+    Object.assign(this, { dog, io, name: 'idle', thirst: rnd(25, 60), held: null, busy: false, close: false, ball: null, awake: 0, hold: 0, chat: 8, pour: null, outside: false, yard: false, recall: false, room: 'sotto', lift: null, climbing: false, naughty: null });
     this.script = this.idle(); this.dt = 0;
   }
 
@@ -53,7 +53,7 @@ export class Brain {
 
   /** Cose che vanno avanti qualunque cosa stia facendo: vocine e pipì. */
   life(dt) {
-    const { care } = this.io;
+    const { care } = this.io; this.thirst -= dt;
     if (this.needy) {
       this.hold += dt;
       if (this.hold > care.patience && !this.busy) this.start('accident', this.accident(), true);
@@ -157,6 +157,7 @@ export class Brain {
     if (this.asked !== want && want) { this.asked = want; yield* this.ask(want); return; }
     this.asked = want;
     const home = this.room === 'sotto', A = this.zone;
+    if (this.thirst < 0 && (home || care.stairs)) return yield* this.drink();
     if (Math.random() < 0.09) { const m = care.moves; if (m.length && Math.random() < 0.4) return yield* this.special(m[Math.random() * m.length | 0]); return yield* this.odd(); }
     if (Math.random() < care.temptation) { const id = io.toChew(this.room); if (id) return yield* this.chew(id); }
     if (Math.random() < (home ? 0.09 : 0.2)) { // gira per la casa
@@ -528,6 +529,16 @@ export class Brain {
     room.bowl(null, 0); care.bladder = Math.min(95, care.bladder + 25 * p.level);
     dog.jaw = 0; dog.pose = 'stand'; yield* this.turn(this.eye().x, this.eye().z);
     dog.look = this.eye(); dog.jaw = 0; yield* this.react(kind); io.changed();
+  }
+
+  /** Ogni tanto va a bere da solo; se non c'è più acqua te lo fa capire. */
+  *drink() {
+    const { dog, io } = this, { care } = io, r = (dog.L * 0.45 + dog.H * 1.5) * dog.size + 0.05, x = SPOTS.bowl[0] + 0.44, z = SPOTS.bowl[1]; this.thirst = rnd(110, 210); if (this.room !== 'sotto') yield* this.to('sotto');
+    dog.look = null; yield* this.go(x + 0.76 * r, z + 0.65 * r, 0.9); yield* this.turn(x, z, 0.08);
+    if (care.home.water < 2) { dog.pose = 'eat'; io.sound('sniff'); yield* this.wait(1.2); dog.pose = 'sit'; yield* this.turn(this.eye().x, this.eye().z); dog.look = this.eye(); dog.tilt = 0.3; io.sound('whine'); io.tell(`${care.name} ha sete, ma la ciotola è vuota.`); yield* this.wait(3); dog.tilt = 0; return; }
+    dog.pose = 'eat'; yield* this.wait(0.5); const E = rnd(3, 4.6), all = rnd(10, 15); this.lapping = true;
+    for (let t = 0, m = 0; t < E && care.home.water > 0; t += this.dt) { care.sip(all * this.dt / E); dog.jaw = 0.25 + Math.sin(t * 19) * 0.25; if ((m -= this.dt) < 0) { m = 0.33; io.sound('lap'); } yield; }
+    this.lapping = false; dog.jaw = 0; dog.pose = 'stand'; io.changed(); yield* this.turn(this.eye().x, this.eye().z); dog.look = this.eye(); dog.pant = 1; yield* this.wait(1.6); dog.pant = 0;
   }
 
   /** Che cosa ne pensa di quello che ha mangiato: conta il piatto e conta com'è venuto. */

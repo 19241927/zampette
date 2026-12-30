@@ -7,6 +7,7 @@ export const ICON = {
   spazzola: s('<rect x="4" y="8" width="17" height="8" rx="3.500" fill="currentColor"/><path d="M21 12h7M7 17v6M11 17v6M15 17v6M19 17v6"/>'),
   palla: s('<circle cx="16" cy="16" r="11.500" fill="currentColor"/><path d="M7 9c6 3 6 11 0 14M25 9c-6 3-6 11 0 14" stroke="#fffaf0"/>'),
   pulito: s('<path d="M13 4l2.500 7.500L23 14l-7.500 2.500L13 24l-2.500-7.500L3 14l7.500-2.500z" fill="currentColor"/><path d="M24 20v7M20.500 23.500h7M25 4v5M22.500 6.500h5"/>'),
+  acqua: s('<path d="M16 3.500c5.500 7.300 8.500 11.800 8.500 16a8.500 8.500 0 0 1-17 0c0-4.200 3-8.700 8.500-16z" fill="#4aa3cf" stroke="none"/><path d="M11.500 19.500a4.600 4.600 0 0 0 3.500 4.600" stroke="#fff" stroke-width="2.200"/>'),
   goccia: s('<path d="M16 4c5 7 8 11 8 15a8 8 0 0 1-16 0c0-4 3-8 8-15z" fill="#f4c91f" stroke="none"/>'),
   albero: s('<path d="M16 18v10" stroke="#8a5c36" stroke-width="4"/><circle cx="16" cy="12" r="9" fill="#5c9f5e" stroke="none"/>'),
   boh: s('<path d="M11 12a5 5 0 1 1 7 4.500c-1.500.700-2 1.500-2 3.500M16 25v.100" stroke-width="3.400"/>'),

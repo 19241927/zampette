@@ -265,10 +265,22 @@ export function makeRoom(style = STYLE) {
   const bowl = parts.bowls = group(scene, SPOTS.bowl[0], 0, SPOTS.bowl[1] - 0.18), W = style.bowls;
   flatOn(bowl, 0.92, 0.012, 0.46, '#e9dcc3', 0.22, 0.006, 0.18);
   const dye = [];
-  for (const [x, c, inside] of [[0, W.food, W.foodIn], [0.44, W.water, W.waterIn]]) {
+  for (const [x, c, inside] of [[0, W.food, W.foodIn]]) {
     const z = 0.18;
     const a = cyl(bowl, 0.15, 0.19, 0.11, 18, c, x, 0.07, z), b = cyl(bowl, 0.135, 0.135, 0.01, 18, inside, x, 0.122, z);
     const d = mesh(bowl, new THREE.TorusGeometry(0.143, 0.017, 6, 20), c, x, 0.126, z); d.rotation.x = Math.PI / 2; if (!x) dye.push(a, d, b);
+  }
+  // La ciotola dell'acqua è cava: si vede il livello che scende
+  const WB = group(bowl, 0.44, 0, 0.18), side = (g, side, c) => mesh(WB, g, mat(c, { side, flatShading: false }), 0, 0.07, 0); side(new THREE.CylinderGeometry(0.15, 0.19, 0.11, 24, 1, true), THREE.FrontSide, W.water); side(new THREE.CylinderGeometry(0.14, 0.118, 0.11, 24, 1, true), THREE.BackSide, '#6d93a8').castShadow = false;
+  cyl(WB, 0.125, 0.125, 0.006, 24, '#6d93a8', 0, 0.026, 0).castShadow = false; mesh(WB, new THREE.TorusGeometry(0.143, 0.017, 6, 24), W.water, 0, 0.126, 0).rotation.x = Math.PI / 2;
+  const pool = cyl(WB, 0.136, 0.136, 0.004, 24, mat(W.waterIn, { flatShading: false, roughness: 0.25 }), 0, 0.118, 0); pool.castShadow = false;
+  // La brocca per riempirla
+  const jug = group(WB, 0.235, 0.62, 0); jug.visible = false; cyl(jug, 0.085, 0.1, 0.24, 18, '#fffaf0', 0, 0, 0); cyl(jug, 0.074, 0.074, 0.01, 18, W.waterIn, 0, 0.118, 0); { const h = mesh(jug, new THREE.TorusGeometry(0.065, 0.014, 6, 16), '#fffaf0', 0.1, 0, 0); h.scale.y = 1.25; box(jug, 0.06, 0.03, 0.05, '#fffaf0', -0.09, 0.11, 0); }
+  const stream = cyl(WB, 0.012, 0.018, 1, 8, mat(W.waterIn, { flatShading: false, roughness: 0.25 }), 0.03, 0.3, 0); stream.castShadow = false; stream.visible = false;
+  /** Livello dell'acqua, 0–1. `pour`: 0 niente, poi quanto è inclinata la brocca; `ripple`: l'acqua si muove. */
+  function fillWater(level, pour = 0, ripple = 0) {
+    pool.visible = level > 0.01; pool.position.y = 0.032 + level * 0.086 + Math.sin(ripple) * (ripple ? 0.0025 : 0); pool.scale.setScalar(0.88 + level * 0.12);
+    jug.visible = pour > 0; jug.rotation.z = pour * 1.25; jug.position.y = 0.7 - pour * 0.12; const y = pool.position.y; stream.visible = pour > 0.85; stream.scale.y = 0.6 - y; stream.position.y = (0.6 + y) / 2;
   }
   // Il cibo: tanti pezzetti che cadono dal sacchetto e riempiono la ciotola
   const N = 44, dishes = {};
@@ -332,7 +344,7 @@ export function makeRoom(style = STYLE) {
   melt(scene); melt(door); melt(g, true); for (const o of [...leaves, cn, fr, ...parts.stools]) melt(o, true); melt(crate);
   let open = 0;
   return {
-    scene, toy, parts, bowl: fillBowl, bag: holdBag, setBed, setBowl, cooking, prep, potAt, puddle, doorOpen: false,
+    scene, toy, parts, bowl: fillBowl, water: fillWater, bag: holdBag, setBed, setBowl, cooking, prep, potAt, puddle, doorOpen: false,
     /** Porta e luce, secondo l'ora vera; `yard` porta le ombre in giardino. */
     light(hour, dt, yard) {
       open += ((this.doorOpen ? 1 : 0) - open) * Math.min(1, dt * 5);

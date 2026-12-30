@@ -231,3 +231,10 @@ test('le mosse speciali: la prima subito, poi servono punti', () => {
 test('simpatie a caso: escono tutte, e gli amici più spesso', () => {
   const n = {}; for (let i = 0; i < 1000; i++) { const k = chemistry(i / 1000); n[k] = (n[k] || 0) + 1; } assert.deepEqual(Object.keys(n).sort(), ['amico', 'cosi', 'litiga', 'offeso']); assert.ok(n.amico > n.litiga && n.litiga > n.offeso);
 });
+
+test('la ciotola dell\'acqua cala piano e si riempie', () => {
+  const c = Care.adopt('husky', 'A', 0); assert.equal(c.home.water, 100); assert.equal(c.dry, false); let n = 0; while (!c.dry) { c.sip(12); n++; } assert.ok(n >= 6 && n <= 7); assert.ok(c.bladder <= 60);
+  c.home.water = 5; assert.equal(c.sip(12), 5); assert.equal(c.home.water, 0);
+  const day = new Date(2026, 5, 1, 9).getTime(), a = new Care({ last: day, stage: 2 }); a.away(day + 4 * 36e5); assert.ok(a.home.water < 90 && a.home.water > 60); a.away(day + 90 * 36e5); assert.equal(a.home.water, 10);
+  assert.equal(new Care({ home: { water: 'x' } }).home.water, 100); assert.equal(new Care({ home: { coins: 5 } }).home.water, 100);
+});

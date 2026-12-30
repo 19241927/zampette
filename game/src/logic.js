@@ -80,7 +80,8 @@ export class Care {
   constructor(data) {
     Object.assign(this, { breed: 'corgi', name: 'Fido', stage: 0, growth: 0, needs: {}, skills: {}, bladder: 20, toilet: 0, outing: 0, puddle: null, stairs: false, leash: 0, moves: [], groove: 0, manners: null, outfit: { collar: 'rosso' }, pension: [], home: null, xp: null, born: 0, last: 0 }, data);
     // La casa è tua, non del cane: ti segue quando li scambi
-    const h = this.home || {}; this.home = { ready: {}, tasty: {}, day: null, shop: null, broken: {}, toys: {}, finds: {}, walks: 0, wins: 0, dry: 0, bed: 'sabbia', shape: 'ciambella', bowl: 'corallo', ...h, food: { ...(h.food || START) } };
+    const h = this.home || {}; this.home = { ready: {}, tasty: {}, day: null, shop: null, broken: {}, toys: {}, finds: {}, walks: 0, wins: 0, dry: 0, bed: 'sabbia', shape: 'ciambella', bowl: 'corallo', water: 100, ...h, food: { ...(h.food || START) } };
+    if (!Number.isFinite(this.home.water)) this.home.water = 100; this.home.water = clamp(this.home.water);
     const old = this.needs; this.needs = {};
     for (const k in NEEDS) this.needs[k] = Number.isFinite(old[k]) ? clamp(old[k]) : 55;
     for (const k of ['bladder', 'toilet', 'outing', 'leash']) this[k] = Number.isFinite(this[k]) ? clamp(this[k]) : 0;
@@ -172,10 +173,17 @@ export class Care {
     let awake = 0;
     for (let t = from; t < now; t += step) if (!isNight(new Date(t).getHours(), this.stage)) awake += Math.min(step, now - t) / 1000;
     for (const k in NEEDS) this.needs[k] = Math.min(this.needs[k], Math.max(FLOOR, this.needs[k] - CLOSED * awake * this.rate(k)));
+    this.home.water = Math.max(Math.min(this.home.water, 10), this.home.water - awake / 3600 * 6); // qualche sorso anche quando non ci sei
     this.news = this.alone((now - this.last) / 36e5);
     this.bladder = Math.min(this.bladder, 50); // mentre non ci sei si arrangia
     this.last = now;
   }
+
+  // ——— acqua ———
+  /** La ciotola dell'acqua è quasi vuota? */
+  get dry() { return this.home.water <= 25; }
+  /** Un sorso: l'acqua cala. Ritorna quanta ne ha bevuta davvero. */
+  sip(n) { const got = Math.min(n, this.home.water); this.home.water -= got; this.bladder = Math.max(this.bladder, Math.min(60, this.bladder + got * 0.4)); return got; }
 
   /** Soddisfa un bisogno. Fa crescere solo la cura che serviva davvero. */
   give(need, amount) {
