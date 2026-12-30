@@ -1,24 +1,24 @@
 // Il cane: modello low poly costruito da pochi numeri, pose e zampe che restano a terra.
 import * as THREE from 'three';
-import { skin, mesh, group, ball, mat } from './shapes.js';
+import { fur as skin, mesh, group, pearl as ball, mat } from './shapes.js';
 
 // L lunghezza, R torace, leg zampe, H testa, muz muso; `spot` è il punto preferito per le carezze.
 export const BREEDS = {
-  corgi: { L: 0.62, R: 0.165, leg: 0.2, H: 0.165, muz: 0.62, ear: 'up', tail: 'stub', spot: 'body', name: 'Biscotto',
+  corgi: { L: 0.62, R: 0.165, leg: 0.2, H: 0.165, muz: 0.62, ear: 'up', tail: 'stub', spot: 'body', name: 'Biscotto', fav: 'pollo',
     main: '#e0893f', light: '#fff4e3', dark: '#c26f2c', eye: '#2a1c18', blaze: true, socks: true,
     text: 'Zampe corte e gran sedere. Allegro con tutti, impazzisce per i grattini sulla schiena.' },
-  beagle: { L: 0.56, R: 0.15, leg: 0.33, H: 0.155, muz: 0.75, ear: 'drop', tail: 'up', spot: 'ear', name: 'Macchia',
+  beagle: { L: 0.56, R: 0.15, leg: 0.33, H: 0.155, muz: 0.75, ear: 'drop', tail: 'up', spot: 'ear', name: 'Macchia', fav: 'umido',
     main: '#b9682f', light: '#fff6ea', dark: '#3a2a28', eye: '#2a1c18', blaze: true, socks: true, saddle: true,
     text: 'Segue il naso ovunque. Se gli tocchi le orecchie si scioglie.' },
-  golden: { L: 0.62, R: 0.175, leg: 0.36, H: 0.17, muz: 0.75, ear: 'drop', tail: 'plume', spot: 'head', name: 'Miele',
+  golden: { L: 0.62, R: 0.175, leg: 0.36, H: 0.17, muz: 0.75, ear: 'drop', tail: 'plume', spot: 'head', name: 'Miele', fav: 'crocchette',
     main: '#e6b566', light: '#f7dca4', dark: '#cf9747', eye: '#2a1c18',
     text: 'Il più affettuoso del canile. Ti porge la testa prima ancora che allunghi la mano.' },
-  husky: { L: 0.6, R: 0.175, leg: 0.36, H: 0.165, muz: 0.7, ear: 'up', tail: 'curl', spot: 'head', name: 'Neve',
+  husky: { L: 0.6, R: 0.175, leg: 0.36, H: 0.165, muz: 0.7, ear: 'up', tail: 'curl', spot: 'head', name: 'Neve', fav: 'pollo',
     main: '#6d7787', light: '#f8fafc', dark: '#4b5463', eye: '#4aa3df', blaze: true, socks: true, mask: true,
     text: 'Occhi di ghiaccio e testa dura, ma si fida di chi gli gratta la fronte.' },
-  bassotto: { L: 0.74, R: 0.135, leg: 0.17, H: 0.145, muz: 0.95, ear: 'drop', tail: 'thin', spot: 'body', name: 'Wurstel',
+  bassotto: { L: 0.74, R: 0.135, leg: 0.17, H: 0.145, muz: 0.95, ear: 'drop', tail: 'thin', spot: 'body', name: 'Wurstel', fav: 'verdure',
     main: '#7a4127', light: '#c9824a', dark: '#54291a', eye: '#20130f',
-    text: 'Lungo lungo e coraggiosissimo. Una spazzolata sul dorso e si addormenta.' },
+    text: 'Lungo lungo e coraggiosissimo. Una carezza sul dorso e si addormenta.' },
 };
 
 const AGES = [ // proporzioni: cucciolo, adolescente, adulto
@@ -57,8 +57,8 @@ export class Dog {
     if (this.tiltG) { this.root.remove(this.tiltG); this.tiltG.traverse((o) => o.geometry && o.geometry.dispose()); }
     this.root.scale.setScalar(a.s);
     this.size = a.s;
-    const L = b.L * a.L, R = b.R * a.R, H = b.H * a.H, leg = b.leg * a.leg, muz = b.muz * a.muz;
-    Object.assign(this, { L, R, H, leg, spot: b.spot });
+    const L = b.L * a.L, R = b.R * a.R, H = b.H * a.H, leg = Math.max(b.leg * a.leg, R * 1.32), muz = b.muz * a.muz;
+    Object.assign(this, { L, R, H, leg, spot: b.spot, fav: b.fav, earsUp: b.ear === 'up' });
     const top = this.tiltG = group(this.root), body = this.body = group(top);
 
     const coat = (x, y, z) => {
@@ -81,7 +81,7 @@ export class Dog {
     // Collare
     const collar = skin(tube, [[nl * 0.42, H * 0.82, H * 0.84], [nl * 0.62, H * 0.78, H * 0.8]], 8, '#ff5d47');
     collar.userData.part = 'body';
-    ball(tube, H * 0.15, '#ffd057', 0, -H * 0.86, nl * 0.5, 0);
+    ball(tube, H * 0.15, '#ffd057', 0, -H * 0.86, nl * 0.5);
     const head = this.head = group(neck, 0, Math.sin(1) * nl + H * 0.12, Math.cos(1) * nl + H * 0.08);
 
     const M = H * (0.78 + muz * 0.75);
@@ -96,7 +96,7 @@ export class Dog {
     skin(head, [[-H * 0.95, H * 0.42, H * 0.42, 0], [-H * 0.68, H * 0.82, H * 0.8, H * 0.02], [-H * 0.15, H * 1.04, H * 0.98, H * 0.04],
       [H * 0.38, H * 0.96, H * 0.88, 0], [H * 0.72, H * 0.6, H * 0.6, -H * 0.12], [H * 0.86, H * 0.45, H * 0.38, -H * 0.24],
       [M * 0.92, H * 0.36, H * 0.28, -H * 0.24], [M, H * 0.2, H * 0.17, -H * 0.2]], 10, face).userData.part = 'head';
-    const nose = ball(head, H * 0.17, mat('#2b2024', { roughness: 0.35 }), 0, -H * 0.09, M * 0.97, 1);
+    const nose = ball(head, H * 0.17, mat('#2b2024', { roughness: 0.35, flatShading: false }), 0, -H * 0.09, M * 0.97);
     nose.scale.set(1.25, 0.9, 0.8); nose.userData.part = 'head';
 
     // Bocca, con la lingua
@@ -122,7 +122,7 @@ export class Dog {
       // Arco dell'occhio chiuso e contento
       const arc = mesh(e, new THREE.TorusGeometry(er * 0.8, er * 0.17, 5, 9, Math.PI), '#2b2024', 0, -er * 0.35, er * 0.2);
       arc.castShadow = false;
-      const brow = ball(e, er * 0.42, b.mask || b.saddle || breed === 'bassotto' ? b.light : b.dark, -s * er * 0.1, er * 1.45, -er * 0.05, 0);
+      const brow = ball(e, er * 0.42, b.mask || b.saddle || breed === 'bassotto' ? b.light : b.dark, -s * er * 0.1, er * 1.45, -er * 0.05);
       brow.scale.set(1.3, 0.6, 0.5); brow.castShadow = false;
       return { open, arc, brow, y: er * 1.45 };
     });
@@ -170,10 +170,28 @@ export class Dog {
       const l = group(lower); l.rotation.x = Math.PI / 2;
       skin(l, [[-r * 0.2, r * 0.6, r * 0.66], [lo * 0.5, r * 0.52, r * 0.52], [lo, r * 0.56, r * 0.56]], 7, b.socks ? b.light : b.main).userData.part = 'leg';
       skin(foot, [[-r * 0.6, r * 0.5, r * 0.3, r * 0.1], [0, r * 0.74, r * 0.5, r * 0.16], [r * 0.75, r * 0.72, r * 0.42, r * 0.1], [r * 1.1, r * 0.4, r * 0.22, 0]], 7, b.socks || b.main !== b.light ? b.light : b.main).userData.part = 'leg';
-      this.legs.push({ upper, lower, foot, hind, s, up, lo, x: s * R * (hind ? 0.6 : 0.58), sole: r * 0.28 });
+      this.legs.push({ upper, lower, foot, hind, s, up, lo, x: s * R * (hind ? 0.6 : 0.58), sole: r * 0.36 });
     }
     this.parts = [];
     top.traverse((o) => { if (o.userData.part) this.parts.push(o); });
+    this.fit();
+  }
+
+  /** Prova ogni posa e misura quanto alzare il corpo perché niente attraversi il pavimento. */
+  fit() {
+    const keep = { pose: this.pose, k: { ...this.k }, t: this.t, look: this.look }, pos = this.root.position.clone(), rot = this.root.rotation.y;
+    this.lift = {}; this.up = 0; this.eatNeck = 1; this.look = null; this.root.position.set(0, 0, 0); this.root.rotation.y = 0;
+    const lowest = (pose) => {
+      this.pose = pose; this.update(9); this.root.updateMatrixWorld(true);
+      let m = 9; const v = new THREE.Vector3();
+      this.tiltG.traverse((o) => { if (!o.isMesh || !o.visible) return; const a = o.geometry.attributes.position; for (let i = 0; i < a.count; i += 3) m = Math.min(m, v.fromBufferAttribute(a, i).applyMatrix4(o.matrixWorld).y); });
+      return m;
+    };
+    // Mangiando il muso arriva alla ciotola, non al pavimento
+    const muzzle = () => { lowest('eat'); return this.mouth.getWorldPosition(new THREE.Vector3()).y; };
+    while (this.eatNeck > -0.4 && muzzle() < 0.17) this.eatNeck -= 0.1;
+    for (const p in POSES) { this.up = 0; this.lift[p] = 0; const m = lowest(p); this.lift[p] = Math.max(0, 0.002 - m) / this.size; }
+    Object.assign(this, keep); this.up = 0; this.root.position.copy(pos); this.root.rotation.y = rot;
   }
 
   /** Punto del mondo dove si trova la testa. */
@@ -182,12 +200,13 @@ export class Dog {
   update(dt) {
     this.t += dt;
     const p = POSES[this.pose], k = this.k, { L, R, leg, t } = this;
-    for (const q of KEYS) k[q] = damp(k[q], p[q] || 0, q === 'roll' ? 6 : 8, dt);
+    for (const q of KEYS) k[q] = damp(k[q], q === 'neck' && this.pose === 'eat' ? this.eatNeck : p[q] || 0, q === 'roll' ? 6 : 8, dt);
+    this.up = damp(this.up, this.lift[this.pose], 8, dt);
 
     // Corpo: fianchi e spalle danno altezza e inclinazione
     const breathe = Math.sin(t * (this.pant > 0.3 ? 9 : this.pose === 'sleep' ? 1.6 : 2.6)) * 0.006;
     const bounce = Math.abs(Math.sin(this.gait)) * Math.min(1, this.speed) * leg * 0.16;
-    const low = R * 0.88 / leg; // la pancia non attraversa il pavimento
+    const low = R * 1.06 / leg; // la pancia non attraversa il pavimento
     const hr = Math.max(low, k.r) * leg + bounce, hf = Math.max(low, k.f) * leg + bounce;
     const span = L * 0.8, pitch = Math.asin(Math.max(-0.75, Math.min(0.85, (hf - hr) / span)));
     const zr = -L * 0.4, cy = (hr + hf) / 2, cz = zr + Math.cos(pitch) * span / 2;
@@ -198,7 +217,7 @@ export class Dog {
 
     // Pancia all'aria
     this.tiltG.rotation.z = k.roll * Math.PI * 0.93;
-    this.tiltG.position.y = k.roll * (cy + R) + Math.sin(k.roll * Math.PI) * R * 0.4;
+    this.tiltG.position.y = k.roll * (cy + R) + Math.sin(k.roll * Math.PI) * R * 0.4 + this.up;
 
     for (const l of this.legs) {
       const base = l.hind ? zr : zr + Math.cos(pitch) * span;
@@ -214,8 +233,12 @@ export class Dog {
       }
       const dy = hy - fy, dz = fz - base, d = Math.min((l.up + l.lo) * 0.999, Math.max(Math.abs(l.up - l.lo) + 0.01, Math.hypot(dy, dz)));
       const th = Math.atan2(dz, dy), al = Math.acos(Math.max(-1, Math.min(1, (l.up ** 2 + d * d - l.lo ** 2) / (2 * l.up * d))));
-      const a1 = th + (l.hind ? al : -al);
-      const ky = hy - Math.cos(a1) * l.up, kz = base + Math.sin(a1) * l.up;
+      let a1 = th + (l.hind ? al : -al), ky = hy - Math.cos(a1) * l.up, kz = base + Math.sin(a1) * l.up;
+      const floor = l.sole * 2.6; // gomiti e ginocchia non vanno sotto il pavimento
+      if (ky < floor && k.roll < 0.01 && hy > floor) {
+        ky = floor; a1 = Math.sign(a1 || -1) * Math.acos(Math.min(1, (hy - ky) / l.up)); kz = base + Math.sin(a1) * l.up;
+        fz = kz + Math.sqrt(Math.max(0, l.lo ** 2 - (ky - fy) ** 2));
+      }
       const a2 = Math.atan2(fz - kz, ky - fy);
       l.upper.position.set(l.x, hy, base);
       l.upper.rotation.x = -a1; l.lower.rotation.x = a1 - a2;
@@ -253,12 +276,13 @@ export class Dog {
     this.tongue.visible = this.pant > 0.25;
     for (const e of this.ears) {
       const flap = Math.sin(t * 9) * 0.03 * this.joy + bounce * 2.5;
-      e.rotation.z = damp(e.rotation.z, e.userData.rest + e.userData.s * (flap + this.shut * 0.18), 10, dt);
+      e.rotation.z = damp(e.rotation.z, e.userData.rest + e.userData.s * (flap + this.shut * 0.18) - (this.earsUp ? e.userData.s * k.roll * 1.25 : 0), 10, dt);
     }
     this.tail.forEach((g, i) => {
       g.rotation.y = wag * (i ? 0.45 : 0.9);
       g.rotation.x = i ? this.tailBend : (this.tail.length > 1 ? 0.45 + this.joy * 0.35 : 0.3) + pitch * 0.6;
       if (sleepy) g.rotation.x *= i ? 0.6 : -0.6;
+      g.rotation.x += ((i ? 0 : -0.35) - g.rotation.x) * k.roll;
     });
   }
 }

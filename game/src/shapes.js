@@ -51,3 +51,35 @@ export function loft(rings, n, paint) {
   return g;
 }
 export const skin = (parent, rings, n, paint, x, y, z) => mesh(parent, loft(rings, n, paint), painted, x, y, z);
+
+const velvet = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
+/** Come `skin`, ma liscia e con le estremità arrotondate: per il pelo dei cani. */
+export function fur(parent, rings, n, paint, x, y, z) {
+  const cap = ([rz, rx, ry, ry0 = 0], s) => { const r = Math.min(rx, ry); return [[rz + s * r * 0.55, 0.001, 0.001, ry0], [rz + s * r * 0.42, rx * 0.6, ry * 0.6, ry0]]; };
+  const first = rings[0], last = rings[rings.length - 1];
+  const R = [...cap(first, -1), ...rings.map(([a, b, c, d = 0]) => [a, b, c, d]), ...cap(last, 1).reverse()];
+  const fine = [], SUB = 4, seg = n * 2 + 2;
+  for (let i = 0; i < R.length - 1; i++) for (let u = 0; u < SUB; u++) {
+    const p = [R[Math.max(0, i - 1)], R[i], R[i + 1], R[Math.min(R.length - 1, i + 2)]], t = u / SUB;
+    fine.push([0, 1, 2, 3].map((k) => {
+      const [a, b, c, d] = p.map((q) => q[k]);
+      return 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
+    }));
+  }
+  fine.push(R[R.length - 1]);
+  const pos = [], col = [], idx = [], c = new THREE.Color();
+  fine.forEach(([fz, rx, ry, fy], i) => {
+    for (let k = 0; k < seg; k++) {
+      const a = k / seg * Math.PI * 2 + Math.PI / 2, px = Math.cos(a) * Math.max(0.001, rx), py = fy + Math.sin(a) * Math.max(0.001, ry);
+      pos.push(px, py, fz); c.set(typeof paint === 'string' ? paint : paint(px, py, fz)); col.push(c.r, c.g, c.b);
+      if (i) { const A = (i - 1) * seg + k, B = (i - 1) * seg + (k + 1) % seg, C = A + seg, D = B + seg; idx.push(A, B, C, B, D, C); }
+    }
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(idx); g.computeVertexNormals();
+  const nm = g.attributes.normal; for (let k = 0; k < seg; k++) { nm.setXYZ(k, 0, 0, -1); nm.setXYZ(nm.count - 1 - k, 0, 0, 1); }
+  return mesh(parent, g, velvet, x, y, z);
+}
+/** Pallina liscia. */
+export const pearl = (p, r, color, x, y, z) => mesh(p, new THREE.SphereGeometry(r, 16, 12), typeof color === 'string' ? mat(color, { flatShading: false }) : color, x, y, z);

@@ -1,18 +1,22 @@
 // Regole del gioco, senza grafica: bisogni, crescita, addestramento.
-export const NEEDS = {
-  fame: 'Pappa', sonno: 'Nanna', coccole: 'Coccole', denti: 'Dentini',
-  gioco: 'Gioco', impara: 'Imparare', pelo: 'Pelo',
-};
+export const NEEDS = { fame: 'Pappa', gioco: 'Gioco', coccole: 'Coccole' };
 
-// Ogni età ha i suoi bisogni. `grow`: quanta cura serve per passare alla successiva.
+// `rate`: quanto in fretta cala ogni bisogno a quell'età. `grow`: quanta cura serve per passare alla successiva.
 export const STAGES = [
-  { name: 'Cucciolo', needs: ['fame', 'sonno', 'coccole', 'denti'], grow: 700,
-    intro: 'Dorme tanto, vuole coccole e gli prudono i dentini: dagli un ossetto, o se la prenderà con le tue ciabatte.' },
-  { name: 'Adolescente', needs: ['fame', 'gioco', 'coccole', 'impara'], grow: 1500,
-    intro: 'Ha energia da vendere e ruba i calzini. Fallo correre e insegnagli i comandi.' },
-  { name: 'Adulto', needs: ['fame', 'gioco', 'coccole', 'pelo'], grow: Infinity,
-    intro: 'È diventato grande! Ora è più tranquillo, ma il pelo va spazzolato spesso.' },
+  { name: 'Cucciolo', rate: { fame: 1.2, gioco: 0.8, coccole: 1.3 }, grow: 550,
+    intro: 'È piccolo: mangia spesso, vuole tante coccole e ogni tanto fa un pisolino.' },
+  { name: 'Adolescente', rate: { fame: 1, gioco: 1.6, coccole: 0.8 }, grow: 1300,
+    intro: 'Ha energia da vendere e ruba i calzini. In «Gioca» hai sbloccato i comandi!' },
+  { name: 'Adulto', rate: { fame: 0.8, gioco: 0.8, coccole: 0.9 }, grow: Infinity,
+    intro: 'È diventato grande e più tranquillo. In «Coccole» hai sbloccato la spazzola!' },
 ];
+
+// Menu «Pappa» e «Gioca». `stage`: età in cui si sblocca. Per aggiungere un gioco si parte da qui.
+export const FOODS = { crocchette: 'Crocchette', umido: 'Bocconcini', pollo: 'Pollo e riso', verdure: 'Verdurine' };
+export const GAMES = { palla: { name: 'Pallina', stage: 0 }, comandi: { name: 'Comandi', stage: 1 } };
+
+/** Di notte dorme, secondo l'ora vera. I cuccioli vanno a letto prima. */
+export const isNight = (hour, stage) => hour < 7 || hour >= (stage === 0 ? 21 : 22);
 
 export const SKILLS = { seduto: 'Seduto', zampa: 'Zampa', giu: 'Giù', rotola: 'Rotola' };
 
@@ -24,7 +28,8 @@ const clamp = (v) => Math.max(0, Math.min(100, v));
 export class Care {
   constructor(data) {
     Object.assign(this, { breed: 'corgi', name: 'Fido', stage: 0, growth: 0, needs: {}, skills: {}, born: 0, last: 0 }, data);
-    for (const k in NEEDS) this.needs[k] = Number.isFinite(this.needs[k]) ? clamp(this.needs[k]) : 55;
+    const old = this.needs; this.needs = {};
+    for (const k in NEEDS) this.needs[k] = Number.isFinite(old[k]) ? clamp(old[k]) : 55;
     for (const k in SKILLS) this.skills[k] = Number.isFinite(this.skills[k]) ? clamp(this.skills[k]) : 0;
     this.stage = Math.max(0, Math.min(STAGES.length - 1, this.stage | 0));
   }
@@ -33,27 +38,28 @@ export class Care {
     return new Care({ breed, name: name.trim().slice(0, 14) || 'Fido', born: now, last: now });
   }
 
+  get wants() { return Object.keys(NEEDS); }
   get info() { return STAGES[this.stage]; }
   get progress() { return this.info.grow === Infinity ? 1 : Math.min(1, this.growth / this.info.grow); }
   get readyToGrow() { return this.growth >= this.info.grow; }
-  get mood() { const n = this.info.needs; return n.reduce((s, k) => s + this.needs[k], 0) / n.length; }
+  get mood() { const n = this.wants; return n.reduce((s, k) => s + this.needs[k], 0) / n.length; }
   /** Il bisogno più urgente, se ce n'è uno. */
   get want() {
-    const k = this.info.needs.reduce((a, b) => (this.needs[b] < this.needs[a] ? b : a));
+    const k = this.wants.reduce((a, b) => (this.needs[b] < this.needs[a] ? b : a));
     return this.needs[k] < 35 ? k : null;
   }
 
   tick(dt, asleep = false) {
-    for (const k of this.info.needs) if (!(asleep && k === 'sonno')) this.needs[k] = clamp(this.needs[k] - OPEN * dt);
+    if (asleep) return;
+    for (const k in NEEDS) this.needs[k] = clamp(this.needs[k] - OPEN * dt * this.info.rate[k]);
   }
 
-  /** Tempo passato con il gioco chiuso. */
+  /** Tempo passato con il gioco chiuso. Le ore di sonno non contano. */
   away(now) {
-    const s = Math.max(0, (now - this.last) / 1000);
-    for (const k of this.info.needs) {
-      if (k === 'sonno') this.needs[k] = clamp(this.needs[k] + s / 60); // intanto ha dormito
-      else this.needs[k] = Math.min(this.needs[k], Math.max(FLOOR, this.needs[k] - CLOSED * s));
-    }
+    const step = 900e3, from = Math.max(this.last, now - 4 * 864e5);
+    let awake = 0;
+    for (let t = from; t < now; t += step) if (!isNight(new Date(t).getHours(), this.stage)) awake += Math.min(step, now - t) / 1000;
+    for (const k in NEEDS) this.needs[k] = Math.min(this.needs[k], Math.max(FLOOR, this.needs[k] - CLOSED * awake * this.info.rate[k]));
     this.last = now;
   }
 
@@ -62,7 +68,7 @@ export class Care {
     const before = this.needs[need];
     this.needs[need] = clamp(before + amount);
     const got = this.needs[need] - before;
-    if (this.info.needs.includes(need)) this.growth += got;
+    this.growth += got;
     return got;
   }
 
@@ -70,7 +76,6 @@ export class Care {
     if (!this.readyToGrow) return false;
     this.stage++;
     this.growth = 0;
-    for (const k of this.info.needs) this.needs[k] = Math.max(this.needs[k], 45);
     return true;
   }
 
@@ -85,7 +90,7 @@ export class Care {
   praise(asked, did) {
     const ok = asked === did;
     this.skills[asked] = clamp(this.skills[asked] + (ok ? 20 : -5));
-    if (ok) this.give('impara', 20);
+    if (ok) this.give('gioco', 14);
     return ok;
   }
 }

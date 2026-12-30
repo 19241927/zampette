@@ -4,6 +4,7 @@ import { box, cyl, ball, mesh, group, mat, skin } from './shapes.js';
 
 // Dove può camminare il cane, e dove sono le sue cose.
 export const AREA = { x0: -0.95, x1: 1.05, z0: -1.15, z1: 1.2 };
+export const RUG = { x: 0.05, z: 0.1, r: 1.22, y: 0.032 };
 export const SPOTS = { bowl: [-1.05, 0.55], bed: [1.3, -0.75], slipper: [-0.72, -0.5], front: [0, 0.75] };
 
 const glow = (c, i = 1) => mat(c, { emissive: c, emissiveIntensity: i });
@@ -116,12 +117,39 @@ export function makeRoom() {
   const rim = mesh(cu, new THREE.TorusGeometry(0.47, 0.1, 6, 16, Math.PI * 1.6), '#5c8fb0', 0, 0.13, 0); rim.rotation.set(-Math.PI / 2, 0, -Math.PI * 0.3); rim.scale.z = 0.75;
 
   const bowl = group(scene, SPOTS.bowl[0] - 0.32, 0, SPOTS.bowl[1]);
-  box(bowl, 0.42, 0.012, 0.66, '#f4c04f', 0, 0.012, 0);
-  cyl(bowl, 0.13, 0.17, 0.1, 12, '#e8674f', 0, 0.06, -0.15); cyl(bowl, 0.13, 0.17, 0.1, 12, '#5c8fb0', 0, 0.06, 0.16);
-  cyl(bowl, 0.11, 0.11, 0.01, 12, '#8fd6ea', 0, 0.112, 0.16);
-  const food = group(bowl, 0, 0.1, -0.15); cyl(food, 0.11, 0.11, 0.02, 10, '#7a4b2d', 0, 0, 0);
-  for (let i = 0; i < 12; i++) ball(food, 0.025, i % 3 ? '#9a6238' : '#b97a45', Math.cos(i * 2.4) * 0.02 * Math.sqrt(i) * 1.3, 0.025 + (12 - i) * 0.002, Math.sin(i * 2.4) * 0.02 * Math.sqrt(i) * 1.3, 0);
-  food.visible = false;
+  box(bowl, 0.5, 0.012, 0.8, '#f4c04f', 0, 0.012, 0);
+  for (const [z, c, inside] of [[-0.18, '#e8674f', '#a8432f'], [0.2, '#5c8fb0', '#8fd6ea']]) {
+    cyl(bowl, 0.15, 0.19, 0.11, 18, c, 0, 0.07, z); cyl(bowl, 0.135, 0.135, 0.01, 18, inside, 0, 0.122, z);
+    mesh(bowl, new THREE.TorusGeometry(0.143, 0.017, 6, 20), c, 0, 0.126, z).rotation.x = Math.PI / 2;
+  }
+  // Il cibo: tanti pezzetti che cadono dal sacchetto e riempiono la ciotola
+  const N = 44, dishes = {};
+  const piece = {
+    crocchette: (g, i) => ball(g, 0.024, ['#a9713f', '#8c5a30', '#c08a4e'][i % 3], 0, 0, 0, 0),
+    umido: (g, i) => box(g, 0.05, 0.034, 0.042, ['#8e4632', '#a65a3e', '#7a3828'][i % 3], 0, 0, 0),
+    pollo: (g, i) => (i % 3 ? ball(g, 0.017, '#fffdf4', 0, 0, 0, 0) : box(g, 0.075, 0.026, 0.034, '#f0c98f', 0, 0, 0)),
+    verdure: (g, i) => (i % 2 ? cyl(g, 0.03, 0.03, 0.016, 8, '#f08a3c', 0, 0, 0) : ball(g, 0.02, i % 4 ? '#6cb04a' : '#8fce62', 0, 0, 0, 0)),
+  };
+  const bag = group(bowl, 0.2, 0.62, -0.18); bag.visible = false; bag.rotation.z = 1.0;
+  const bagBody = box(bag, 0.22, 0.32, 0.13, '#ffffff', 0, 0, 0); box(bag, 0.225, 0.05, 0.135, '#fffaf0', 0, 0.12, 0); paw(bag, '#fffaf0', 0, -0.03, 0.068, 0.55);
+  for (const k in piece) {
+    const g = dishes[k] = group(bowl, 0, 0, -0.18); g.visible = false;
+    for (let i = 0; i < N; i++) {
+      const o = group(g), layer = i < 20 ? 0 : i < 34 ? 1 : 2, a = i * 2.4, rad = [0.108, 0.078, 0.042][layer] * Math.sqrt(((i * 7) % 20 + 1) / 20);
+      piece[k](o, i); o.rotation.set(i * 1.1 % 0.7, i * 1.7, i * 0.9 % 0.6);
+      o.position.set(Math.cos(a) * rad, 0.14 + layer * 0.027, Math.sin(a) * rad); o.userData.y = o.position.y;
+    }
+  }
+  /** `level` da 0 a 1; `pouring` fa cadere i pezzi dall'alto. */
+  function fillBowl(food, level, pouring) {
+    for (const k in dishes) dishes[k].visible = k === food && level > 0;
+    bag.visible = !!pouring; if (!food) return;
+    bagBody.material = mat({ crocchette: '#e8674f', umido: '#8a5b88', pollo: '#f4c04f', verdure: '#4f9a57' }[food]);
+    dishes[food].children.forEach((o, i) => {
+      const f = pouring ? Math.min(1, (level * (N + 8) - i) / 8) : i < level * N ? 1 : 0;
+      o.visible = f > 0; o.position.y = o.userData.y + (1 - f * f) * 0.42;
+    });
+  }
 
   const slipper = () => { const g = new THREE.Group(); box(g, 0.13, 0.03, 0.3, '#5c4a72', 0, 0.02, 0); const t = skin(g, [[-0.02, 0.07, 0.06, 0.02], [0.08, 0.075, 0.06, 0.03], [0.16, 0.05, 0.03, 0.02]], 7, '#8a6fa8', 0, 0.03, 0); t.castShadow = true; return g; };
   const s1 = slipper(), s2 = slipper(); s1.position.set(SPOTS.slipper[0], 0, SPOTS.slipper[1] - 0.25); s1.rotation.y = 0.7; s2.position.set(SPOTS.slipper[0] - 0.22, 0, SPOTS.slipper[1] - 0.12); s2.rotation.y = 0.35; scene.add(s1, s2);
@@ -139,15 +167,13 @@ export function makeRoom() {
   const toy = {};
   toy.ball = new THREE.Group(); ball(toy.ball, 0.075, '#f4d03f', 0, 0, 0, 1); const band = mesh(toy.ball, new THREE.TorusGeometry(0.073, 0.01, 4, 14), '#ffffff'); band.rotation.x = 0.6;
   toy.bone = new THREE.Group(); { const c = '#fff6e4', r = cyl(toy.bone, 0.022, 0.022, 0.2, 7, c, 0, 0, 0); r.rotation.z = Math.PI / 2; for (const s of [-1, 1]) for (const t of [-1, 1]) ball(toy.bone, 0.034, c, s * 0.105, 0, t * 0.024, 0); }
-  toy.slipper = s1;
   toy.sock = new THREE.Group(); { box(toy.sock, 0.08, 0.035, 0.2, '#fffaf0', 0, 0, 0); box(toy.sock, 0.08, 0.035, 0.05, '#e8674f', 0, 0.001, -0.08); box(toy.sock, 0.081, 0.036, 0.03, '#e8674f', 0, 0, 0.0); box(toy.sock, 0.14, 0.035, 0.08, '#fffaf0', 0.04, 0, 0.1); }
-  for (const k in toy) { if (k !== 'slipper') { toy[k].visible = false; scene.add(toy[k]); } }
-  const home = { pos: s1.position.clone(), rot: s1.rotation.clone() };
+  for (const k in toy) { toy[k].visible = false; scene.add(toy[k]); }
 
   const col = (a, b, u) => new THREE.Color(a).lerp(new THREE.Color(b), u);
   let dim = 0;
   return {
-    scene, toy, food, home,
+    scene, toy, bowl: fillBowl,
     /** Luce secondo l'ora vera; `asleep` abbassa la luce per la nanna. */
     light(hour, asleep, dt) {
       const day = Math.max(0, Math.min(1, Math.min((hour - 6) / 2, (20.5 - hour) / 2.5)));
@@ -178,12 +204,13 @@ export function makeKennel(count) {
     const g = group(scene, i * PEN, 0, 0), c = ['#e8674f', '#f4c04f', '#5c8fb0', '#6fae9f', '#c97b9a'][i % 5];
     box(g, PEN - 0.1, 0.03, 1.9, '#e9cf8f', 0, 0.005, 0).castShadow = false;
     for (let j = 0; j < 22; j++) { const s = box(g, 0.2, 0.012, 0.015, j % 2 ? '#d9b765' : '#f6e2ab', Math.sin(j * 12.9) * 0.85, 0.028, Math.cos(j * 7.7) * 0.8); s.rotation.y = j * 1.7; s.castShadow = false; }
-    // Casetta con il tetto colorato
-    box(g, 1.15, 0.95, 0.8, '#fff3dd', 0, 0.48, -1.2); box(g, 0.56, 0.5, 0.02, '#4a3431', 0, 0.26, -0.795);
-    const arch = cyl(g, 0.28, 0.28, 0.02, 14, '#4a3431', 0, 0.5, -0.795); arch.rotation.x = Math.PI / 2;
-    for (const s of [-1, 1]) { const r = box(g, 0.86, 0.09, 1.06, c, s * 0.33, 1.13, -1.17); r.rotation.z = -s * 0.62; }
-    const gable = cyl(g, 0, 0.66, 0.42, 4, '#fff3dd', 0, 1.13, -1.2); gable.rotation.y = Math.PI / 4; gable.scale.set(0.98, 1, 0.8);
-    paw(g, c, 0, 1.06, -0.72, 0.8);
+    // Casetta con il tetto colorato: il timpano è la parete stessa, a punta
+    const wall = new THREE.Shape([[-0.56, 0], [0.56, 0], [0.56, 0.9], [0, 1.3], [-0.56, 0.9]].map(([a, b]) => new THREE.Vector2(a, b)));
+    mesh(g, new THREE.ExtrudeGeometry(wall, { depth: 0.8, bevelEnabled: false }), '#fff3dd', 0, 0, -1.6); box(g, 0.56, 0.5, 0.02, '#4a3431', 0, 0.26, -0.795);
+    const arch = cyl(g, 0.28, 0.28, 0.02, 28, '#4a3431', 0, 0.5, -0.795); arch.rotation.x = Math.PI / 2;
+    for (const s of [-1, 1]) { const r = box(g, 0.86, 0.09, 1.06, c, s * 0.35, 1.106, -1.17); r.rotation.z = -s * 0.62; }
+    const ridge = box(g, 0.13, 0.13, 1.1, c, 0, 1.335, -1.17); ridge.rotation.z = Math.PI / 4;
+    paw(g, c, 0, 0.98, -0.79, 0.75);
     // Staccionata ai lati
     for (const s of [-1, 1]) for (let j = 0; j < 5; j++) box(g, 0.05, 0.62, 0.13, '#fffaf0', s * PEN / 2, 0.31, -0.85 + j * 0.4);
     for (const s of [-1, 1]) for (const y of [0.2, 0.46]) box(g, 0.03, 0.06, 1.85, '#fffaf0', s * PEN / 2, y, -0.02);

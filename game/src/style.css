@@ -43,9 +43,16 @@ header { display: flex; align-items: center; justify-content: space-between; pad
 .need.low { color: var(--deep); } .need.low i::after { background: var(--coral); }
 #say { position: absolute; left: 50%; bottom: calc(var(--b) + 122px); transform: translateX(-50%); width: max-content; max-width: min(88vw, 420px); background: var(--ink); color: #fff; padding: 9px 18px; border-radius: 18px; text-align: center; font-weight: 600; line-height: 1.25; opacity: 0; transition: opacity .25s; }
 #say.on { opacity: 1; }
+#pick { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(var(--b) + 122px); display: flex; gap: 6px; padding: 8px; background: var(--ink); border-radius: 26px; width: max-content; max-width: 96vw; }
+#pick button { width: 86px; flex: 0 1 auto; background: var(--paper); border-radius: 19px; padding: 8px 3px; font-size: 14px; font-weight: 700; line-height: 1.1; }
+#pick button.on { background: var(--sun); }
+#pick button[aria-disabled=true] { background: #75605a; color: #fff; }
+#pick span { display: block; width: 36px; height: 36px; margin: 0 auto 3px; color: var(--deep); } #pick [aria-disabled=true] span, #pick .on span { color: inherit; }
+#pick small { display: block; font-size: 13px; font-weight: 500; }
+#home.open #say { bottom: calc(var(--b) + 226px); }
 #home.trick #say { bottom: calc(var(--b) + 258px); }
 #tools { position: absolute; left: 0; right: 0; bottom: calc(var(--b) + 16px); display: flex; justify-content: center; gap: 10px; padding: 0 12px; }
-.tool { flex: 1; max-width: 92px; background: var(--paper); border-radius: 22px; padding: 9px 2px 7px; font-size: 15px; font-weight: 700; line-height: 1.1; box-shadow: 0 4px 0 #43302b2e; }
+.tool { flex: 1; max-width: 112px; background: var(--paper); border-radius: 22px; padding: 9px 2px 7px; font-size: 15px; font-weight: 700; line-height: 1.1; box-shadow: 0 4px 0 #43302b2e; }
 .tool span { display: block; width: 36px; height: 36px; margin: 0 auto 3px; color: var(--deep); }
 .tool:active { transform: translateY(3px); box-shadow: 0 1px 0 #43302b2e; }
 .tool.on { background: var(--sun); } .tool.on span { color: var(--ink); }
