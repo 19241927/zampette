@@ -1,10 +1,13 @@
 // Suoni sintetizzati: niente file da caricare.
+import { startMusic } from './music.js';
 let ctx, out;
 export const sound = { on: true };
 export function unlock() {
-  if (!ctx) try { ctx = new (window.AudioContext || window.webkitAudioContext)(); out = ctx.createGain(); out.gain.value = 0.5; out.connect(ctx.destination); } catch { return; }
+  if (!ctx) try { ctx = new (window.AudioContext || window.webkitAudioContext)(); out = ctx.createGain(); out.gain.value = 0.5; out.connect(ctx.destination); startMusic(ctx); } catch { return; }
   if (ctx.state === 'suspended') ctx.resume().catch(() => {});
 }
+/** Con l'app in secondo piano tace tutto. */
+export function rest(away) { if (ctx) (away ? ctx.suspend() : ctx.resume()).catch(() => {}); }
 function tone(type, f, len, vol, at = 0, cut = 4000) {
   const t = ctx.currentTime + at, o = ctx.createOscillator(), g = ctx.createGain(), l = ctx.createBiquadFilter();
   o.type = type; l.type = 'lowpass'; l.frequency.value = cut;

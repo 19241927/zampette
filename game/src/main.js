@@ -17,7 +17,8 @@ import { FINDS, makeFind } from './finds.js';
 import { Brain } from './brain.js';
 import { COLLARS, NECK, HEAD } from './wardrobe.js';
 import { ICON, dishIcon } from './icons.js';
-import { play, sound, unlock, beat } from './sound.js';
+import { play, sound, unlock, beat, rest } from './sound.js';
+import { music, setMusic } from './music.js';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'zampette';
@@ -316,7 +317,7 @@ function openWalk(care) {
       const g = walk.good, b = $('wbravo'), al = $('walert'); b.classList.toggle('now', !!g); if (g) b.style.setProperty('--v', (g.t / g.all).toFixed(2)); al.hidden = !walk.notice; if (walk.notice) { const [x, y] = onScreen(walk.dog.headAt()); al.style.transform = `translate(${Math.max(6, Math.min(innerWidth - 52, x - 23))}px,${y - 96 - Math.abs(Math.sin(walk.notice * 7)) * 9}px)`; }
       if ((view0 -= dt) < 0) { view0 = 0.3; $('wfar').textContent = `${Math.round(walk.dist)} metri`; }
     },
-    save, back() { if (walk.show || walk.lock) return true; if (!$('modal').hidden) closeModal(); else home(); return true; },
+    mood: () => (walk.show ? '' : 'fuori'), save, back() { if (walk.show || walk.lock) return true; if (!$('modal').hidden) closeModal(); else home(); return true; },
   };
   eyeAt.set(0, 1.95, 1.1); look(0);
   // Dietro alla schermata di partenza, un pezzo alla volta
@@ -753,9 +754,10 @@ function openHome(care, first, greet) {
   function menu() {
     unlock(); play('tap');
     const prova = !!care.home.prova;
-    const c = modal(`${coach()}<button class="pill" id="breeds">Le razze: ${Object.values(BREED_LEVEL).filter((l) => l <= care.level).length} su ${Object.keys(BREED_LEVEL).length}</button><button class="pill" id="finds">Tesori: ${Object.keys(care.home.finds).length} su ${Object.keys(FINDS).length}</button><div class="row"><button class="pill">Suoni: ${sound.on ? 'sì' : 'no'}</button><button class="pill" id="all" aria-pressed="${prova}">Sblocca tutto: ${prova ? 'sì' : 'no'}</button></div>${prova ? '<p>Stai provando su una copia: quando spegni «Sblocca tutto» torni a com\'eri prima.</p>' : ''}${prova ? '<div class="row"><button class="pill" id="tools-prova">Strumenti di prova</button></div>' : ''}<button class="main">Continua</button><small>Versione 1.${VERSION}</small>`);
-    const [album, , snd, all] = c.querySelectorAll('button'); c.querySelector('#finds').onclick = () => openFinds(care); album.onclick = openAlbum; c.querySelector('.main').onclick = closeModal; all.onclick = prova ? lockAgain : unlockAll;
+    const c = modal(`${coach()}<button class="pill" id="breeds">Le razze: ${Object.values(BREED_LEVEL).filter((l) => l <= care.level).length} su ${Object.keys(BREED_LEVEL).length}</button><button class="pill" id="finds">Tesori: ${Object.keys(care.home.finds).length} su ${Object.keys(FINDS).length}</button><div class="row"><button class="pill">Suoni: ${sound.on ? 'sì' : 'no'}</button><button class="pill" id="music">Musica: ${music.on ? 'sì' : 'no'}</button></div><div class="row"><button class="pill" id="all" aria-pressed="${prova}">Sblocca tutto: ${prova ? 'sì' : 'no'}</button></div>${prova ? '<p>Stai provando su una copia: quando spegni «Sblocca tutto» torni a com\'eri prima.</p>' : ''}${prova ? '<div class="row"><button class="pill" id="tools-prova">Strumenti di prova</button></div>' : ''}<button class="main">Continua</button><small>Versione 1.${VERSION}</small>`);
+    const [album, , snd, mus, all] = c.querySelectorAll('button'); c.querySelector('#finds').onclick = () => openFinds(care); album.onclick = openAlbum; c.querySelector('.main').onclick = closeModal; all.onclick = prova ? lockAgain : unlockAll;
     snd.onclick = () => { sound.on = !sound.on; care.mute = !sound.on; snd.textContent = `Suoni: ${sound.on ? 'sì' : 'no'}`; save(); };
+    mus.onclick = () => { setMusic(!music.on); mus.textContent = `Musica: ${music.on ? 'sì' : 'no'}`; };
     if (prova) c.querySelector('#tools-prova').onclick = provaTools;
   }
   /** Chi è: la scheda del cane, toccando la faccina. */
@@ -961,7 +963,8 @@ canvas.onpointerdown = (e) => { unlock(); try { canvas.setPointerCapture(e.point
 canvas.onpointermove = (e) => view.move(e);
 canvas.onpointerup = canvas.onpointercancel = (e) => view.up(e);
 document.oncontextmenu = (e) => e.preventDefault();
-document.addEventListener('visibilitychange', () => { if (document.hidden && view.save) view.save(); });
+document.addEventListener('visibilitychange', () => { rest(document.hidden); if (document.hidden && view.save) view.save(); });
+document.addEventListener('pointerdown', unlock, true); // la musica parte dal primo tocco
 addEventListener('pagehide', () => view.save && view.save());
 window.onAndroidBack = () => (view.back ? view.back() : !$('modal').hidden && (closeModal(), true));
 window.canReload = () => false; // un gioco scaricato si apre al prossimo avvio
@@ -978,4 +981,4 @@ function adapt(ms) {
   if (avg > 21 && r > 0.95) { if (!pace.from) { pace.from = r; pace.was = avg; } set(Math.max(0.9, r * 0.82)); } else if (pace.from && avg <= 21) pace.from = 0;
 }
 // Sugli schermi a 120 Hz bastano 60 fotogrammi al secondo: scalda meno e consuma meno
-renderer.setAnimationLoop((t) => { if (t - last < 9.5) return; const ms = t - last, dt = Math.min(0.05, Math.max(0, ms / 1000)); last = t; now += dt; view.frame(dt); adapt(ms); });
+renderer.setAnimationLoop((t) => { if (t - last < 9.5) return; const ms = t - last, dt = Math.min(0.05, Math.max(0, ms / 1000)); last = t; now += dt; view.frame(dt); music.mood = view.mood ? view.mood() : isNight(hourNow()) ? 'notte' : 'casa'; adapt(ms); });
