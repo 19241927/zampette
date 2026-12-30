@@ -318,8 +318,10 @@ function openWalk(care) {
     },
     save, back() { if (walk.show || walk.lock) return true; if (!$('modal').hidden) closeModal(); else home(); return true; },
   };
-  eyeAt.set(0, 1.95, 1.1); look(0); if (!care.home.walks || !care.home.taught5) setTimeout(() => { care.home.taught5 = 1; tell('Tieni il guinzaglio e spingilo su per camminare. Se lo lasci ti fermi, se lo tiri giù lo richiami.'); }, 1900);
-  if (window.__test) Object.assign(window.__test, { walk, camera, care, onScreen });
+  eyeAt.set(0, 1.95, 1.1); look(0);
+  // Dietro alla schermata di partenza, un pezzo alla volta
+  [350, 800].forEach((ms) => setTimeout(() => { if (!leaving) walk.guests.push(walk.guest()); }, ms)); setTimeout(() => { if (!leaving && !walk.show && !walk.rival) walk.warm(() => renderer.render(walk.scene, camera)); }, 1250); if (!care.home.walks || !care.home.taught5) setTimeout(() => { care.home.taught5 = 1; tell('Tieni il guinzaglio e spingilo su per camminare. Se lo lasci ti fermi, se lo tiri giù lo richiami.'); }, 1900);
+  if (window.__test) Object.assign(window.__test, { walk, camera, care, onScreen, renderer, view: () => view });
 }
 
 function openHome(care, first, greet) {
@@ -950,7 +952,7 @@ function openHome(care, first, greet) {
   aim(new THREE.Vector3(...EYE.sotto), new THREE.Vector3(-0.4, 0.7, 1.1), 44, 0, 0, 80);
   setTimeout(() => say(greet || first ? greet || `Benvenuto a casa, ${care.name}! Tocca il cane per avvicinarti.` : care.news ? `Mentre non c'eri, ${care.name} ha ${care.stage === 2 ? 'distrutto' : 'morsicato'} ${RUGS[care.news].name}!` : io.night() ? `${care.name} sta dormendo. Se vuoi, toccalo per svegliarlo.` : fresh ? `${care.name} ti stava aspettando! Al negozietto è arrivata merce nuova.` : `${care.name} ti stava aspettando!`), greet ? 1900 : 500);
   if (!care.home.taught4 && !first) setTimeout(() => { if (!close && !zone && !brain.outside && !moving) { care.home.taught4 = 1; say('Novità: tocca due volte la porta di casa per la passeggiata.'); } }, 5600);
-  if (window.__test) Object.assign(window.__test, { moves: { perform, strike }, care, brain, dog, room, use, choose, camera, ui, goTo, visit, caught, at, sees, here: () => here, T, toyAt, onScreen, inHand, wash: () => wash, zone: () => zone, get tool() { return tool; } });
+  if (window.__test) Object.assign(window.__test, { renderer, view: () => view, moves: { perform, strike }, care, brain, dog, room, use, choose, camera, ui, goTo, visit, caught, at, sees, here: () => here, T, toyAt, onScreen, inHand, wash: () => wash, zone: () => zone, get tool() { return tool; } });
 }
 
 // ——— ciclo ———
@@ -967,4 +969,13 @@ window.canReload = () => false; // un gioco scaricato si apre al prossimo avvio
 const saved = store.load();
 if (saved && BREEDS[saved.breed]) openHome(new Care(saved), false); else openKennel(null, (saved && saved.xp) || 0);
 let last = performance.now();
-renderer.setAnimationLoop((t) => { const dt = Math.min(0.05, Math.max(0, (t - last) / 1000)); last = t; now += dt; view.frame(dt); });
+/** Se il telefono fatica abbassa un po' la nitidezza; se non serve a niente la rimette com'era. */
+const pace = { n: 0, sum: 0, from: 0, was: 0, tries: 0, off: false };
+function adapt(ms) {
+  if (pace.off || ms > 120 || !$('going').hidden || document.hidden) return; pace.sum += ms; if (++pace.n < 50) return;
+  const avg = pace.sum / pace.n, r = renderer.getPixelRatio(), set = (v) => { renderer.setPixelRatio(v); resize(); }; pace.n = pace.sum = 0;
+  if (pace.from && avg > pace.was * 0.92) { if (++pace.tries >= 2) { set(pace.from); pace.off = true; return; } } else { pace.from = 0; pace.tries = 0; }
+  if (avg > 21 && r > 0.95) { if (!pace.from) { pace.from = r; pace.was = avg; } set(Math.max(0.9, r * 0.82)); } else if (pace.from && avg <= 21) pace.from = 0;
+}
+// Sugli schermi a 120 Hz bastano 60 fotogrammi al secondo: scalda meno e consuma meno
+renderer.setAnimationLoop((t) => { if (t - last < 9.5) return; const ms = t - last, dt = Math.min(0.05, Math.max(0, ms / 1000)); last = t; now += dt; view.frame(dt); adapt(ms); });

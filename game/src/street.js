@@ -1,6 +1,6 @@
 // La strada della passeggiata: pezzi da sei metri che si ricostruiscono sempre più avanti.
 import * as THREE from 'three';
-import { box, cyl, ball, mesh, group, mat } from './shapes.js';
+import { box, cyl, ball, mesh, group, mat, melt } from './shapes.js';
 import { lights } from './room.js';
 
 const LEN = 6, COUNT = 5, rnd = (a, b) => a + Math.random() * (b - a), any = (l) => l[Math.random() * l.length | 0];
@@ -32,17 +32,6 @@ function car(g, z) {
   for (const x of [-0.62, 0.62]) for (const q of [-0.9, 0.9]) { const w = cyl(c, 0.26, 0.26, 0.18, 12, '#37322f', x, 0.26, q); w.rotation.z = Math.PI / 2; const h = cyl(c, 0.12, 0.12, 0.19, 10, '#d8d2c8', x, 0.26, q); h.rotation.z = Math.PI / 2; } for (const x of [-0.45, 0.45]) box(c, 0.2, 0.1, 0.03, '#b8432f', x, 0.52, 1.45);
 }
 
-const painted = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.92 });
-/** Fonde tutti i pezzi opachi in due forme sole (con e senza ombra), così il telefono fatica meno. */
-function melt(g) {
-  g.updateMatrixWorld(true); const inv = g.matrixWorld.clone().invert(), sets = { true: [], false: [] }, m4 = new THREE.Matrix4();
-  g.traverse((o) => { if (o.isMesh && o.material !== poolMat && o.material.roughness > 0.5) sets[o.castShadow].push(o); });
-  for (const k in sets) {
-    const pos = [], nor = [], colr = []; for (const o of sets[k]) { const q = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); q.applyMatrix4(m4.multiplyMatrices(inv, o.matrixWorld)); const c = o.material.color, n = q.attributes.position.count; for (let i = 0; i < n * 3; i++) { pos.push(q.attributes.position.array[i]); nor.push(q.attributes.normal.array[i]); } for (let i = 0; i < n; i++) colr.push(c.r, c.g, c.b); q.dispose(); o.geometry.dispose(); o.removeFromParent(); }
-    const b = new THREE.BufferGeometry(); for (const [n, a] of [['position', pos], ['normal', nor], ['color', colr]]) b.setAttribute(n, new THREE.Float32BufferAttribute(a, 3)); const m = mesh(g, b, painted); m.castShadow = k === 'true';
-  }
-}
-
 export function makeStreet() {
   const scene = new THREE.Scene(), l = lights(scene), chunks = []; let next = 0, theme = 'case', left = 2, last = ''; scene.background = new THREE.Color(); scene.fog = new THREE.Fog('#fff', 7, 15);
   Object.assign(l.sun.shadow.camera, { left: -3.6, right: 3.6, top: 6, bottom: -5, far: 17 }); l.sun.shadow.camera.updateProjectionMatrix();
@@ -56,7 +45,7 @@ export function makeStreet() {
     if (n > 1) for (const z of [rnd(0.7, 2), rnd(3.6, 5.1)]) {
       let k; do k = any(Object.keys(PROPS)); while (k === last || (theme === 'siepe' && k === 'cespuglio')); last = k; const p = PROPS[k], o = group(g, p.x, 0, -z); p.make(o); spots.push({ kind: k, x: p.x, z: g.position.z - z, pee: !!p.pee });
     }
-    melt(g); chunks.push({ g, spots, end: g.position.z - LEN });
+    melt(g, true); chunks.push({ g, spots, end: g.position.z - LEN });
   }
   const clear = (c) => { scene.remove(c.g); c.g.traverse((o) => o.geometry && o.geometry.dispose()); };
   for (let i = 0; i < COUNT; i++) build();

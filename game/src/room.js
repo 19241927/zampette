@@ -1,6 +1,6 @@
 // La casa (salotto con cucina), il giardino e il canile.
 import * as THREE from 'three';
-import { box, cyl, ball, mesh, group, mat } from './shapes.js';
+import { box, cyl, ball, mesh, group, mat, melt } from './shapes.js';
 import { FOODS, RECIPES, dishOf } from './kitchen.js';
 
 // Misure della stanza: mezza larghezza, parete di fondo, altezza, e la portafinestra sulla parete destra.
@@ -130,7 +130,7 @@ export function makeRoom(style = STYLE) {
   });
 
   // Giardino recintato: prato libero e un albero
-  const B0 = -2.6, g = group(door, -0.72, 0, 2.6), grass = flatOn(g, 22, 0.1, 11, '#86c06b', 0.7, -0.075, B0 - 5.6);
+  const B0 = -2.6, g = group(door, -0.72, 0, 2.6), grass = flatOn(g, 22, 0.1, 11, new THREE.MeshStandardMaterial({ color: '#86c06b', roughness: 0.9 }), 0.7, -0.075, B0 - 5.6);
   { const x = 1.67, z = B0 - 3.3; cyl(g, 0.12, 0.19, 1.5, 8, '#8a5c36', x, 0.7, z); ball(g, 0.85, '#6fb35f', x, 1.95, z); ball(g, 0.55, '#7fc06c', x - 0.65, 1.6, z + 0.2); ball(g, 0.5, '#64a856', x + 0.6, 1.7, z + 0.1); for (let i = 0; i < 6; i++) ball(g, 0.07, '#e8674f', x - 0.6 + (i % 3) * 0.5, 1.55 + (i % 2) * 0.5, z + 0.72, 0); }
   for (const [x, z, c] of [[-1.5, -6.9, 0], [-1.25, -7.1, 1], [-1.7, -7.2, 2], [3.1, -7.1, 1], [3.35, -6.9, 0]]) { cyl(g, 0.01, 0.01, 0.16, 4, '#4f8a4a', x, 0.05, z); ball(g, 0.05, ['#f4c04f', '#f58d9c', '#ffffff'][c], x, 0.15, z, 0); }
   const fence = (x, z, len, turn) => { const f = group(g, x, 0, z); f.rotation.y = turn; const n = Math.round(len / 0.42); for (let i = 0; i <= n; i++) box(f, 0.26, 0.95, 0.05, '#fffaf0', (i - n / 2) * 0.42, 0.42, 0); for (const y of [0.25, 0.68]) box(f, len, 0.09, 0.05, '#efe4cf', 0, y, 0.04); };
@@ -328,6 +328,8 @@ export function makeRoom(style = STYLE) {
   for (const [x, z, r] of [[0, 0, 0.15], [0.13, 0.05, 0.09], [-0.11, 0.08, 0.1], [-0.03, -0.12, 0.08]]) { const m = cyl(puddle, r, r, 0.004, 20, wet, x, r * 0.02, z); m.castShadow = false; }
 
   const col = (a, b, u) => new THREE.Color(a).lerp(new THREE.Color(b), u);
+  // Quello che non si muove mai diventa un pezzo unico
+  melt(scene); melt(door); melt(g, true); for (const o of [...leaves, cn, fr, ...parts.stools]) melt(o, true); melt(crate);
   let open = 0;
   return {
     scene, toy, parts, bowl: fillBowl, bag: holdBag, setBed, setBowl, cooking, prep, potAt, puddle, doorOpen: false,

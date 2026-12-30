@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Dog, BREEDS, angle } from './dog.js';
 import { TRAITS } from './logic.js';
 import { COLLARS } from './wardrobe.js';
-import { box, cyl, ball, mesh, group, mat } from './shapes.js';
+import { box, cyl, ball, mesh, group, mat, melt } from './shapes.js';
 import { makeStreet } from './street.js';
 import { perform, strike, relax } from './moves.js';
 import { makeOwner } from './people.js';
@@ -12,7 +12,7 @@ import { pickFind } from './treasures.js';
 import { Battle, BEAT, RIVALS } from './battle.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a), any = (l) => l[Math.random() * l.length | 0], V = (x, y, z) => new THREE.Vector3(x, y, z);
-const AHEAD = Math.PI, BACK = 0, SEG = 14;
+const AHEAD = Math.PI, BACK = 0, SEG = 14, M4 = new THREE.Matrix4(), S3 = V(1, 1, 1);
 const STAR = (() => { const s = new THREE.Shape(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 0.022 : 0.052, a = i * Math.PI / 5 + Math.PI / 2; s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } return new THREE.ShapeGeometry(s); })();
 
 /** Un ballerino: resta sul posto, segue il tempo e ogni tanto fa una mossa. */
@@ -35,25 +35,26 @@ export function groove(D, t, dt) {
 
 /** Una corda fatta di segmenti, con la pancia se è più lunga del necessario. */
 function rope(scene, color) {
-  const parts = Array.from({ length: SEG }, () => { const m = mesh(scene, new THREE.CylinderGeometry(0.011, 0.011, 1, 6), mat(color)); m.receiveShadow = false; m.frustumCulled = false; return m; });
+  const g = new THREE.CylinderGeometry(0.011, 0.011, 1, 6), m = new THREE.InstancedMesh(g, mat(color), SEG), at = new THREE.Matrix4(), turn = new THREE.Quaternion(), size = V(1, 1, 1), up = V(0, 1, 0), mid = V(0, 0, 0), dir = V(0, 0, 0), p = V(0, 0, 0), q = V(0, 0, 0); m.castShadow = true; m.frustumCulled = false; scene.add(m);
   return {
     set(a, b, long, shake, on) {
-      const sag = Math.sqrt(Math.max(0, long * long - a.distanceToSquared(b))) * 0.38; let p = a;
-      for (let i = 0; i < SEG; i++) { const u = (i + 1) / SEG, q = a.clone().lerp(b, u); q.y = Math.max(0.02, q.y - Math.sin(u * Math.PI) * sag); if (shake) q.y += Math.sin(shake + u * 9) * 0.006; const m = parts[i], l = p.distanceTo(q); m.visible = on; m.position.copy(p).lerp(q, 0.5); m.scale.y = l * 1.04; m.quaternion.setFromUnitVectors(V(0, 1, 0), q.clone().sub(p).normalize()); p = q; }
+      m.visible = on; if (!on) return; const sag = Math.sqrt(Math.max(0, long * long - a.distanceToSquared(b))) * 0.38; p.copy(a);
+      for (let i = 0; i < SEG; i++) { const u = (i + 1) / SEG; q.copy(a).lerp(b, u); q.y = Math.max(0.02, q.y - Math.sin(u * Math.PI) * sag); if (shake) q.y += Math.sin(shake + u * 9) * 0.006; size.y = p.distanceTo(q) * 1.04; m.setMatrixAt(i, at.compose(mid.copy(p).lerp(q, 0.5), turn.setFromUnitVectors(up, dir.copy(q).sub(p).normalize()), size)); p.copy(q); }
+      m.instanceMatrix.needsUpdate = true;
     },
-    drop() { for (const m of parts) { scene.remove(m); m.geometry.dispose(); } },
+    drop() { scene.remove(m); g.dispose(); m.dispose(); },
   };
 }
 
 export class Walk {
   /** `io`: say, hearts(quanti), sound(nome), ring(punto, quanto), versus(nome, razza), meet(nome, razza), found(id), battle(regole, nome), result(regole), changed() */
   constructor(care, io, hour) {
-    const street = makeStreet(); Object.assign(this, { care, io, hour, street, scene: street.scene, me: V(0, 0, 0), v: 0, grip: { x: 0, y: 0 }, down: 0, lock: false, far: 0, dist: 0, sniffs: 0, found: [], danced: 0, good: null, near: 3, name: 'via', held: null, rival: null, show: null, cheer: 0, run: 0, dt: 0, step: 0, called: 99, chat: 6, tug: 0, notice: 0, answer: null, fed: 0, nextMeet: care.home.walks ? rnd(20, 34) : 28 });
+    const street = makeStreet(); Object.assign(this, { care, io, hour, street, scene: street.scene, me: V(0, 0, 0), v: 0, guests: [], grip: { x: 0, y: 0 }, down: 0, lock: false, far: 0, dist: 0, sniffs: 0, found: [], danced: 0, good: null, near: 3, name: 'via', held: null, rival: null, show: null, cheer: 0, run: 0, dt: 0, step: 0, called: 99, chat: 6, tug: 0, notice: 0, answer: null, fed: 0, nextMeet: care.home.walks ? rnd(20, 34) : 28 });
     const d = this.dog = new Dog(care.breed, care.stage); d.wear(care.outfit); d.dirtU.value = Math.max(0, (68 - care.needs.pulito) / 68); this.scene.add(d.root); d.root.position.set(-0.1, 0, -1.3); d.root.rotation.y = AHEAD; d.joy = 0.8;
     // La prima volta succede tutto una volta sola, in ordine: così si impara
     this.plan = care.home.walks ? [] : ['guarda', 'tira', 'fermo'];
     this.hand = V(0.2, 0.9, 0.5); this.rope = rope(this.scene, COLLARS[care.outfit.collar] || COLLARS.rosso);
-    this.script = this.stroll(); street.update(0, hour); this.lead(); d.update(0.01);
+    this.floor = this.makeFloor(); this.script = this.stroll(); street.update(0, hour); this.lead(); d.update(0.01);
   }
   get pos() { return this.dog.root.position; }
   get skill() { return this.care.leash / 100; }
@@ -186,9 +187,15 @@ export class Walk {
   }
 
   // ——— altri cani ———
+  /** Un cane che si potrà incontrare. Crearlo costa: si fa durante la schermata di partenza. */
+  guest() { const used = [this.care.breed, ...this.guests.map((g) => g.breed)], breed = any(Object.keys(BREEDS).filter((b) => !used.includes(b))), dog = new Dog(breed, this.care.stage === 0 ? 1 : 2); dog.wear({ collar: 'rosso' }); dog.root.visible = false; this.scene.add(dog.root); return { breed, dog }; }
+  /** Prepara tutto quello che servirà dopo e lo fa disegnare una volta di nascosto, così poi non ci sono scatti. */
+  warm(draw) {
+    const f = this.floor, z = this.me.z - 2.3; f.stage.visible = f.rays.visible = f.wave.visible = true; f.stage.position.z = z; for (const g of this.guests) { g.dog.root.visible = true; g.dog.root.position.set(0.3, 0, z); g.dog.update(0.01); } draw(); f.stage.visible = f.rays.visible = f.wave.visible = false; for (const g of this.guests) g.dog.root.visible = false;
+  }
   *meet() {
-    const { dog, io, care } = this, breed = any(Object.keys(BREEDS).filter((b) => b !== care.breed)), r = new Dog(breed, care.stage === 0 ? 1 : 2), name = any(RIVALS), duel = !care.home.walks || Math.random() < 0.65, collar = any(Object.keys(COLLARS)), owner = makeOwner(); r.wear({ collar, head: duel ? any(['occhiali', 'cilindro', 'corona', 'berretto']) : undefined, neck: any(['papillon', 'sciarpa', 'bandana', undefined]) });
-    this.scene.add(r.root, owner.g); const z0 = this.pos.z - 10; r.root.position.set(0.34, 0, z0); owner.g.position.set(0.82, 0, z0 - 0.75); r.joy = 0.9; const q = this.rival = { dog: r, owner, name, breed, collar, rope: rope(this.scene, COLLARS[collar]), go: 0.75, pass: 0, gap: 0.75, beat: null };
+    const { dog, io, care } = this, { breed, dog: r } = this.guests.shift() || this.guest(), name = any(RIVALS), duel = !care.home.walks || Math.random() < 0.65, collar = any(Object.keys(COLLARS)), owner = makeOwner(); r.wear({ collar, head: duel ? any(['occhiali', 'cilindro', 'corona', 'berretto']) : undefined, neck: any(['papillon', 'sciarpa', 'bandana', undefined]) });
+    this.scene.add(r.root, owner.g); r.root.visible = true; r.pose = 'stand'; const z0 = this.pos.z - 10; r.root.position.set(0.34, 0, z0); owner.g.position.set(0.82, 0, z0 - 0.75); r.joy = 0.9; const q = this.rival = { dog: r, owner, name, breed, collar, rope: rope(this.scene, COLLARS[collar]), go: 0.75, pass: 0, gap: 0.75, beat: null };
     const close = 1.7 * this.size + 0.35, away = () => this.pos.z - r.root.position.z; let met = false;
     while (away() > close) { this.follow(1.35); if (away() < 5) { if (!met) { met = true; this.notice = 1.6; io.sound('alert'); io.sound('bark'); } dog.look = r.headAt(); r.look = dog.headAt(); } yield; }
     q.go = 0; yield* this.turn(Math.atan2(r.root.position.x - this.pos.x, r.root.position.z - this.pos.z));
@@ -210,24 +217,31 @@ export class Walk {
     const q = this.rival, d = q.dog, p = d.root.position, o = q.owner.g; let run = q.spin ? 0.6 : 0;
     if (q.go) { const x = q.pass ? 0.6 : 0.34, m = q.go * dt; p.z += m; p.x += (x - p.x) * Math.min(1, dt * 2.5); const a = angle(-d.root.rotation.y); d.root.rotation.y += Math.sign(a) * Math.min(Math.abs(a), 4 * dt); d.gait += m / (d.leg * d.size) * 2.6; run = 0.75; }
     const tz = p.z - (q.pass ? 0.5 : 0.75), k = q.spin ? 0 : Math.max(0, Math.min(1.3, (tz - o.position.z) * 2.5 + q.go)); o.position.z += k * dt; o.position.x += ((q.pass ? 1.02 : 0.82) - o.position.x) * Math.min(1, dt * 1.5); o.rotation.y += angle((q.go ? 0 : -0.35) - o.rotation.y) * Math.min(1, dt * 4); q.owner.update(dt, k);
-    d.speed += (run - d.speed) * Math.min(1, dt * 9); d.update(dt); if (p.z > this.me.z + 4) { q.rope.drop(); for (const g of [d.root, o]) { this.scene.remove(g); g.traverse((e) => e.geometry && e.geometry.dispose()); } this.rival = null; }
+    d.speed += (run - d.speed) * Math.min(1, dt * 9); d.update(dt); if (p.z > this.me.z + 4) { q.rope.drop(); d.root.visible = false; this.guests.push({ breed: q.breed, dog: d }); this.scene.remove(o); o.traverse((e) => e.geometry && e.geometry.dispose()); this.rival = null; }
   }
 
   // ——— battaglia di ballo ———
-  *dance(name) {
-    const { io, care } = this, z = this.me.z - 2.3, battle = new Battle(care.home.wins || 0), stage = group(this.scene, 0, 0, z), lit = [], tint = ['#ef8fa8', '#f4c04f', '#6fb8c9', '#a68fd0', '#e8674f', '#8fd08a'];
-    for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) { const m = box(stage, 0.33, 0.03, 0.33, new THREE.MeshStandardMaterial({ color: tint[0], emissive: tint[0], roughness: 0.6 }), (i - 2.5) * 0.35, 0.012, (j - 1.7) * 0.35); m.castShadow = false; lit.push(m); }
+  /** La pista: si costruisce una volta e resta nascosta finché non serve. */
+  makeFloor() {
+    const stage = group(this.scene), tint = ['#ef8fa8', '#f4c04f', '#6fb8c9', '#a68fd0', '#e8674f', '#8fd08a'], T = tint.map((c) => new THREE.Color(c)), at = new THREE.Matrix4(); stage.visible = false;
+    const lit = new THREE.InstancedMesh(new THREE.BoxGeometry(0.33, 0.03, 0.33), new THREE.MeshStandardMaterial({ roughness: 0.6 }), 24); lit.receiveShadow = true; lit.frustumCulled = false; for (let i = 0; i < 24; i++) { lit.setMatrixAt(i, at.makeTranslation(((i / 4 | 0) - 2.5) * 0.35, 0.012, (i % 4 - 1.7) * 0.35)); lit.setColorAt(i, T[i % 6]); } stage.add(lit);
     // Una radio e una palla da discoteca arrivate chissà da dove
-    const radio = group(stage, 0, 0.03, -0.95); box(radio, 0.52, 0.3, 0.16, '#43302b', 0, 0.15, 0); box(radio, 0.4, 0.03, 0.03, '#d8d2c8', 0, 0.36, 0); for (const x of [-0.17, 0.17]) { box(radio, 0.03, 0.08, 0.03, '#d8d2c8', x * 1.1, 0.33, 0); const c = cyl(radio, 0.1, 0.1, 0.03, 18, '#f4c04f', x, 0.14, 0.08); c.rotation.x = Math.PI / 2; const k = cyl(radio, 0.045, 0.045, 0.04, 14, '#43302b', x, 0.14, 0.085); k.rotation.x = Math.PI / 2; } box(radio, 0.1, 0.06, 0.02, '#e8674f', 0, 0.22, 0.08);
-    const globe = group(stage, -0.1, 1.62, -0.3); mesh(globe, new THREE.IcosahedronGeometry(0.17, 2), mat('#e9eef5', { metalness: 0.55, roughness: 0.22, emissive: '#8896b8', emissiveIntensity: 0.35 })); cyl(globe, 0.006, 0.006, 2, 5, '#43302b', 0, 1.1, 0);
-    const spots = [0, 1].map((i) => { const p = new THREE.PointLight(tint[i], 3.2, 5, 1.6); p.position.set(i ? 1.1 : -1.1, 1.5, 0.7); stage.add(p); return p; });
-    const bits = Array.from({ length: 70 }, (_, i) => { const m = mesh(stage, STAR, new THREE.MeshBasicMaterial({ color: tint[i % 6], side: THREE.DoubleSide }), 0, -5, 0); m.castShadow = m.receiveShadow = false; return { m, v: V(0, 0, 0), t: 0 }; }), wave = mesh(stage, new THREE.RingGeometry(0.8, 1, 40), new THREE.MeshBasicMaterial({ color: '#fff3b8', transparent: true, depthWrite: false, side: THREE.DoubleSide }), 0, 0.04, 0); wave.rotation.x = -Math.PI / 2; wave.visible = false; wave.castShadow = wave.receiveShadow = false;
-    const beam = mesh(stage, new THREE.CylinderGeometry(0.1, 0.52, 2.3, 28, 1, true), new THREE.MeshBasicMaterial({ color: '#fff0b0', transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }), 0, 1.17, 0.1), pool = mesh(stage, new THREE.CircleGeometry(0.5, 32), new THREE.MeshBasicMaterial({ color: '#fff3bf', transparent: true, opacity: 0, depthWrite: false }), 0, 0.034, 0.1); pool.rotation.x = -Math.PI / 2; for (const m of [beam, pool]) m.castShadow = m.receiveShadow = false;
+    const radio = group(stage, 0, 0.03, -0.95); box(radio, 0.52, 0.3, 0.16, '#43302b', 0, 0.15, 0); box(radio, 0.4, 0.03, 0.03, '#d8d2c8', 0, 0.36, 0); for (const x of [-0.17, 0.17]) { box(radio, 0.03, 0.08, 0.03, '#d8d2c8', x * 1.1, 0.33, 0); const c = cyl(radio, 0.1, 0.1, 0.03, 18, '#f4c04f', x, 0.14, 0.08); c.rotation.x = Math.PI / 2; const k = cyl(radio, 0.045, 0.045, 0.04, 14, '#43302b', x, 0.14, 0.085); k.rotation.x = Math.PI / 2; } box(radio, 0.1, 0.06, 0.02, '#e8674f', 0, 0.22, 0.08); melt(radio);
+    const globe = group(stage, -0.1, 1.62, -0.3); mesh(globe, new THREE.IcosahedronGeometry(0.17, 2), mat('#e9eef5', { metalness: 0.55, roughness: 0.22, emissive: '#8896b8', emissiveIntensity: 0.35 })).castShadow = false; cyl(globe, 0.006, 0.006, 2, 5, '#43302b', 0, 1.1, 0).castShadow = false;
+    const see = (color, more) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, depthWrite: false, ...more }), add = (g, m, ...p) => { const o = mesh(stage, g, m, ...p); o.castShadow = o.receiveShadow = false; return o; };
+    const stars = new THREE.InstancedMesh(STAR, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), 70); stars.frustumCulled = false; stage.add(stars); const bits = Array.from({ length: 70 }, (_, i) => { stars.setColorAt(i, T[i % 6]); return { p: V(0, -5, 0), v: V(0, 0, 0), s: 1, a: 0, t: 0 }; });
+    const wave = add(new THREE.RingGeometry(0.8, 1, 40), see('#fff3b8'), 0, 0.04, 0), beam = add(new THREE.CylinderGeometry(0.1, 0.52, 2.3, 28, 1, true), see('#fff0b0'), 0, 1.17, 0.1), pool = add(new THREE.CircleGeometry(0.5, 32), see('#fff3bf'), 0, 0.034, 0.1); wave.rotation.x = pool.rotation.x = -Math.PI / 2; wave.visible = false;
+    // I raggi dietro alla super mossa
+    const fan = []; for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, b = a + 0.2; fan.push(0, 0, 0, Math.cos(a) * 5, Math.sin(a) * 5, 0, Math.cos(b) * 5, Math.sin(b) * 5, 0); } const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute(fan, 3)); const rays = add(rg, see('#f4c04f', { fog: false }), -0.5, 0.75, -1.3); rays.visible = false; rays.frustumCulled = false;
+    return { stage, tint, T, lit, radio, globe, stars, bits, wave, beam, pool, rays };
+  }
+  *dance(name) {
+    const { io, care } = this, z = this.me.z - 2.3, battle = new Battle(care.home.wins || 0), floor = this.floor, { stage } = floor; stage.position.z = z; stage.visible = true;
     const gap = 0.5, mine = { dog: this.dog, x: -gap, z: z + 0.1, face: BACK + 0.25, move: null, at: 0 }, his = { dog: this.rival.dog, x: gap, z: z + 0.1, face: BACK - 0.25, move: null, at: 0 }; this.dog.look = null; for (const D of [mine, his]) { D.dog.root.position.set(D.x, 0, D.z); D.dog.root.rotation.y = D.face; } this.rival.owner.g.position.set(1.02, 0, z - 0.75); this.rival.owner.g.rotation.y = -0.3;
-    this.show = { battle, t: 0, stage, lit, tint, radio, globe, spots, bits, wave, beam, pool, notes: [], mine, his, z, next: 0, beat: -1, end: 0, name, shake: 0, zoom: 0, hp: [100, 100], waveT: 9, side: 0 }; this.danced++; io.battle(battle, name); while (this.show) yield;
+    this.show = { ...floor, battle, t: 0, notes: [], mine, his, z, next: 0, beat: -1, end: 0, name, shake: 0, zoom: 0, hp: [100, 100], waveT: 9, side: 0 }; this.danced++; io.battle(battle, name); while (this.show) yield;
   }
   /** Una manciata di stelle che esplode da un punto della pista. */
-  burst(x, y, n, k = 1) { const s = this.show; for (const b of s.bits) { if (b.t > 0) continue; if (n-- <= 0) return; const a = Math.random() * 6.28; b.t = rnd(0.5, 1); b.m.position.set(x, y, 0.35); b.v.set(Math.cos(a) * rnd(0.5, 1.7) * k, rnd(0.6, 2.4) * k, Math.sin(a) * 0.8 * k); b.m.scale.setScalar(rnd(0.6, 1.3)); } }
+  burst(x, y, n, k = 1) { const s = this.show; for (const b of s.bits) { if (b.t > 0) continue; if (n-- <= 0) return; const a = Math.random() * 6.28; b.t = rnd(0.5, 1); b.p.set(x, y, 0.35); b.v.set(Math.cos(a) * rnd(0.5, 1.7) * k, rnd(0.6, 2.4) * k, Math.sin(a) * 0.8 * k); b.s = rnd(0.6, 1.3); } }
   /** La mossa riuscita diventa una nota che vola addosso all'altro. */
   shoot(from, to, big, land) { const s = this.show, g = group(s.stage, from.x, 0.55, 0.3), c = big ? '#f4c04f' : any(s.tint), k = big ? 1.7 : 1; ball(g, 0.055 * k, c, 0, 0, 0).scale.set(1.25, 0.9, 0.8); box(g, 0.018 * k, 0.2 * k, 0.018 * k, c, 0.05 * k, 0.1 * k, 0); box(g, 0.09 * k, 0.03 * k, 0.018 * k, c, 0.09 * k, 0.19 * k, 0); s.notes.push({ g, a: from.x, b: to.x, t: 0, land }); }
   move(k) {
@@ -244,11 +258,12 @@ export class Walk {
     const w = b.at(s.t); while (!s.quiet && s.next * BEAT / 4 < s.t + 0.1) { const when = s.next * BEAT / 4; io.beat(s.next, b.at(when + 0.01).turn, Math.max(0, when - s.t)); s.next++; }
     if (w.turn === 'super' && s.super === 1) { s.super = 2; Object.assign(s.mine, { move: 'super', at: s.t, trick: any(this.care.moves) }); io.super(s.mine.trick); io.sound('rise'); }
     if (s.super === 2 && (w.u > 0.74 || w.turn !== 'super')) { s.super = 0; s.shake = 1; s.waveT = 0; s.wave.position.x = s.mine.x; this.burst(s.mine.x, 0.2, 34, 1.5); io.sound('boom'); this.shoot(s.mine, s.his, true, () => { this.struck(1, 16); s.his.ouch = 0.8; }); }
-    if (beat !== s.beat) { s.beat = beat; if (w.turn === 'lui') { Object.assign(s.his, { move: b.rounds[w.r][w.i], at: s.t }); this.burst(s.his.x, 0.4, 3, 0.6); } s.lit.forEach((m, i) => { const c = s.tint[(i * 7 + beat * 5 + (i % 4) * beat) % 6]; m.material.color.set(c); m.material.emissive.set(c); }); s.spots.forEach((p, i) => p.color.set(s.tint[(beat + i * 3) % 6])); }
-    const pulse = 1 - (s.t / BEAT % 1); s.lit.forEach((m) => { m.material.emissiveIntensity = 0.15 + pulse * 0.4; }); s.radio.scale.set(1 + pulse * 0.06, 1 + pulse * 0.1, 1); s.globe.rotation.y += dt * 1.3;
+    if (beat !== s.beat) { s.beat = beat; if (w.turn === 'lui') { Object.assign(s.his, { move: b.rounds[w.r][w.i], at: s.t }); this.burst(s.his.x, 0.4, 3, 0.6); } for (let i = 0; i < 24; i++) s.lit.setColorAt(i, s.T[(i * 7 + beat * 5 + (i % 4) * beat) % 6]); s.lit.instanceColor.needsUpdate = true; }
+    const pulse = 1 - (s.t / BEAT % 1); s.lit.material.color.setScalar(1 + pulse * 0.55); s.radio.scale.set(1 + pulse * 0.06, 1 + pulse * 0.1, 1); s.globe.rotation.y += dt * 1.3;
+    s.rays.visible = s.zoom > 0.4; if (s.rays.visible) { s.rays.rotation.z += dt * 0.5; s.rays.material.opacity = (s.zoom - 0.4) * 0.6; }
     s.shake = Math.max(0, s.shake - dt * 2.6); s.zoom += ((w.turn === 'super' ? 1 : 0) - s.zoom) * Math.min(1, dt * (w.turn === 'super' ? 5 : 3)); s.side += ((w.to === 'super' || w.to === 'noi' ? -1 : w.to === 'lui' ? 1 : 0) - s.side) * Math.min(1, dt * 6); // il faro sta su chi balla
     s.beam.position.x = s.pool.position.x = s.side * 0.5; s.beam.material.opacity = Math.abs(s.side) * 0.2; s.pool.material.opacity = Math.abs(s.side) * 0.5; if (w.turn === 'cambio' && s.said !== `${w.r}${w.to}`) { s.said = `${w.r}${w.to}`; if (w.to === 'noi') io.sound('alert'); }
-    for (const q of s.bits) if (q.t > 0) { q.t -= dt; q.v.y -= 4.6 * dt; q.m.position.addScaledVector(q.v, dt); q.m.rotation.z += dt * 6; if (q.t <= 0) q.m.position.y = -5; else if (q.t < 0.25) q.m.scale.setScalar(q.t * 4); }
+    s.bits.forEach((q, i) => { if (q.t > 0) { q.t -= dt; q.v.y -= 4.6 * dt; q.p.addScaledVector(q.v, dt); q.a += dt * 6; } const k = q.t > 0 ? q.s * Math.min(1, q.t * 4) : 0; s.stars.setMatrixAt(i, M4.makeRotationZ(q.a).scale(S3.set(k, k, k)).setPosition(q.p)); }); s.stars.instanceMatrix.needsUpdate = true;
     s.notes = s.notes.filter((n) => { n.t += dt / 0.34; const u = Math.min(1, n.t); n.g.position.set(n.a + (n.b - n.a) * u, 0.5 + Math.sin(u * Math.PI) * 0.35, 0.35); n.g.rotation.z = -u * 5; if (u < 1) return true; s.stage.remove(n.g); n.g.traverse((o) => o.geometry && o.geometry.dispose()); n.land(); return false; });
     s.waveT += dt; s.wave.visible = s.waveT < 0.6; s.wave.scale.setScalar(0.2 + s.waveT * 4); s.wave.material.opacity = Math.max(0, 1 - s.waveT / 0.6);
     if (w.turn === 'fine' && !s.end && !s.notes.length) { s.end = s.t; s.hp = [b.mine, b.his]; s.prize = this.care.dance(b.won, b.supers, b.mine); if (s.prize.learned) { io.learned(s.prize.learned); this.burst(s.mine.x, 0.6, 30, 1.4); } io.sound(b.won ? 'grow' : 'yip'); io.changed(); s.shake = 0.6; }
@@ -260,6 +275,6 @@ export class Walk {
     this.rival.owner.update(dt, 0, s.t / BEAT, s.end && !b.won ? 1 : 0); io.stage(b, w, s); if (s.end && s.t - s.end > (s.prize.learned ? 4.2 : 3) && !s.told) { s.told = s.quiet = true; io.result(b, s.name, s.prize); }
   }
   endDance() {
-    const s = this.show; if (!s) return; this.scene.remove(s.stage); s.stage.traverse((o) => { if (o.geometry && o.geometry !== STAR) o.geometry.dispose(); }); for (const m of [...s.lit, ...s.bits.map((q) => q.m), s.wave, s.beam, s.pool]) m.material.dispose(); this.show = null; for (const D of [s.mine, s.his]) Object.assign(relax(D.dog), { pose: 'stand', pant: 0 }); this.dog.root.position.y = 0; s.his.dog.root.position.y = 0;
+    const s = this.show; if (!s) return; s.stage.visible = false; for (const n of s.notes) s.stage.remove(n.g); for (const q of s.bits) q.t = 0; this.show = null; for (const D of [s.mine, s.his]) Object.assign(relax(D.dog), { pose: 'stand', pant: 0 }); this.dog.root.position.y = 0; s.his.dog.root.position.y = 0;
   }
 }

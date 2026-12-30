@@ -3,7 +3,7 @@ import * as THREE from 'three';
 
 const mats = {};
 export const mat = (color, extra) => (mats[color + JSON.stringify(extra || 0)] ??=
-  new THREE.MeshStandardMaterial({ color, flatShading: true, roughness: 0.9, ...extra }));
+  Object.assign(new THREE.MeshStandardMaterial({ color, flatShading: true, roughness: 0.9, ...extra }), { userData: { plain: !extra } }));
 const painted = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.95 });
 
 export function mesh(parent, geometry, material, x = 0, y = 0, z = 0) {
@@ -85,3 +85,20 @@ export const fur = (parent, rings, n, paint, x, y, z) => mesh(parent, ...pelt(ri
 
 /** Pallina liscia. */
 export const pearl = (p, r, color, x, y, z) => mesh(p, new THREE.SphereGeometry(r, 16, 12), typeof color === 'string' ? mat(color, { flatShading: false }) : color, x, y, z);
+
+/**
+ * Fonde i pezzi fermi di un gruppo in una o due forme sole, con e senza ombra: il telefono disegna una cosa invece di cento.
+ * Tocca solo i colori semplici; con `deep` entra anche nei gruppi dentro.
+ */
+export function melt(g, deep = false, keep = []) {
+  g.updateMatrixWorld(true); const inv = g.matrixWorld.clone().invert(), sets = [[], []], m4 = new THREE.Matrix4(), list = [];
+  if (deep) g.traverse((o) => list.push(o)); else list.push(...g.children);
+  for (const o of list) if (o.isMesh && o.visible && o.receiveShadow && !o.children.length && o.material.userData.plain && !keep.includes(o)) sets[+o.castShadow].push(o);
+  sets.forEach((all, cast) => {
+    if (all.length < 2) return; const parts = all.map((o) => { const q = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); q.applyMatrix4(m4.multiplyMatrices(inv, o.matrixWorld)); return [q, o.material.color]; }), n = parts.reduce((a, [q]) => a + q.attributes.position.count, 0);
+    const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3); let k = 0;
+    for (const [q, c] of parts) { pos.set(q.attributes.position.array, k); nor.set(q.attributes.normal.array, k); const e = k + q.attributes.position.array.length; for (; k < e; k += 3) { col[k] = c.r; col[k + 1] = c.g; col[k + 2] = c.b; } }
+    for (const o of all) { o.geometry.dispose(); o.removeFromParent(); }
+    const b = new THREE.BufferGeometry(); for (const [name, a] of [['position', pos], ['normal', nor], ['color', col]]) b.setAttribute(name, new THREE.BufferAttribute(a, 3)); mesh(g, b, painted).castShadow = !!cast;
+  });
+}

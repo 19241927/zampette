@@ -90,6 +90,10 @@ function puff(parent, r, color, x, y, z) {
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); return mesh(parent, g, mat(color, { flatShading: false, roughness: 0.95 }), x, y, z);
 }
 
+/** Scolpire un cane è lento: le ultime forme restano in memoria. */
+const carvings = new Map();
+function carved(key, make) { const g = carvings.get(key) || make(); carvings.delete(key); carvings.set(key, g); if (carvings.size > 8) carvings.delete(carvings.keys().next().value); return g; }
+
 export class Dog {
   constructor(breed, stage) {
     this.root = new THREE.Group();
@@ -148,7 +152,7 @@ export class Dog {
     }
     const look = { base: b.main, light: b.light, dark: b.dark }, sock0 = -Math.max(R * 0.95, up * 0.85), skinM = bodyCoat({
       ...look, R, L, up, lo, saddle: +!!b.saddle, mask: +!!b.mask, socks: +!!b.socks, sock0, sock1: sock0 - lo * 0.4, tailStep: tl, tailN: TN, tip: +!!b.socks, spots: b.spots || 0 }, this.dirtU);
-    const hide = new THREE.SkinnedMesh(sculpt(S, R * 0.1, R * 0.13), skinM);
+    const hide = new THREE.SkinnedMesh(carved(`${breed}${stage}`, () => sculpt(S, R * 0.1, R * 0.13)), skinM);
     hide.bind(new THREE.Skeleton(bones, rest.map(([x, y, z]) => new THREE.Matrix4().makeTranslation(-x, -y, -z))), new THREE.Matrix4());
     hide.castShadow = hide.receiveShadow = true; hide.frustumCulled = false; top.add(hide);
     this.shape = field(S.slice(0, 5)); this.neckRest = rest[1]; this.nl = nl;
