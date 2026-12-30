@@ -132,16 +132,25 @@ test('ogni giorno tre cuccioli diversi tra loro, solo di razze sbloccate', () =>
 
 test('si cucina con quello che c\'è in frigo, e la casa resta cambiando cane', () => {
   let c = Care.adopt('golden', 'A', 0);
-  assert.equal(c.restock(10), false); assert.deepEqual(c.home.food, { manzo: 2, carota: 2 });
-  assert.ok(c.cook('umido', 3)); assert.equal(c.xp, 16); assert.ok(c.cook('umido')); assert.equal(c.cook('umido'), false);
+  assert.equal(c.restock(10), false); assert.deepEqual(c.home.food, { manzo: 2, carota: 3, piselli: 2 });
+  assert.equal(c.cook('umido'), false); c.xp = 200; assert.equal(c.cook('verdure'), false); // ricette chiuse
+  assert.ok(c.cook('umido', 3)); assert.equal(c.xp, 216); assert.ok(c.cook('umido')); assert.equal(c.cook('umido'), false);
   c.serve('umido'); c.serve('crocchette'); assert.equal(c.home.ready.umido, 3);
   c.home.bed = 'mare'; c = swap(c, Care.adopt('husky', 'B', 0), 5);
   assert.deepEqual([c.home.bed, c.home.ready.umido, c.pension[0].home], ['mare', 3, undefined]);
-  assert.equal(c.restock(11), true); assert.deepEqual(c.home.food, { manzo: 1, carota: 1 }); assert.equal(c.restock(11), false);
+  assert.equal(c.restock(11), true); assert.deepEqual(c.home.food, { manzo: 1, carota: 3, piselli: 3 }); assert.equal(c.restock(11), false);
 });
 
 test('la modalità prova lavora su una copia', () => {
   const real = Care.adopt('beagle', 'Macchia', 0); real.earn(210); const before = JSON.stringify(real), t = trial(real, 9);
   assert.equal(t.level, 10); assert.equal(t.stage, 2); assert.ok(Object.keys(SKILLS).every((k) => !t.locked(k)));
   t.needs.fame = 1; t.home.food.manzo = 0; t.cook('umido'); assert.equal(JSON.stringify(real), before);
+});
+
+test('insegnare dà stelline all\'allenatore, non fa crescere il cane', () => {
+  const c = Care.adopt('beagle', 'A', 0); c.needs.gioco = 100;
+  for (let i = 0; i < 5; i++) c.praise('seduto', 'seduto');
+  assert.deepEqual([c.xp, c.growth, c.skills.seduto], [100, 0, 100]);
+  c.praise('seduto', 'seduto'); assert.equal(c.xp, 102); c.praise('zampa', 'seduto'); assert.equal(c.xp, 102);
+  assert.equal(c.starsLeft, 10);
 });

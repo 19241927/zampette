@@ -27,16 +27,20 @@ export const SKILLS = {
 const ENOUGH = 60;
 
 // Frigo e fornelli: ingredienti e ricette.
-export const FOODS = { manzo: 'Carne', carota: 'Carote' };
-export const RECIPES = { umido: ['manzo', 'carota'] };
-const START = { manzo: 2, carota: 2 }, FOOD_MAX = 6;
+export const FOODS = { manzo: 'Carne', carota: 'Carote', piselli: 'Piselli' };
+export const RECIPES = { umido: ['manzo', 'carota'], verdure: ['carota', 'piselli'] };
+/** Livello allenatore che serve per ogni ricetta. */
+export const RECIPE_LEVEL = { umido: 2, verdure: 3 };
+const START = { manzo: 2, carota: 3, piselli: 2 }, FOOD_MAX = 6;
 
 // A che livello si sbloccano le cose di casa.
-export const COOK_LEVEL = 2;
 export const COLOR_LEVEL = { corallo: 1, sabbia: 1, mare: 2, sole: 3, bosco: 5, lavanda: 6 };
 export const SHAPE_LEVEL = { ciambella: 1, cuscino: 3, cesta: 5 };
 
-// Livello del giocatore: resta anche se cambi cane. `BREED_LEVEL`: quando una razza arriva al canile.
+// Livello dell'allenatore, cioè tuo: il cane ha solo la sua età, e il livello resta anche se cambi cane.
+// Una stellina ogni dieci punti (`xp`).
+export const starsOf = (xp) => Math.floor(xp / 10);
+// `BREED_LEVEL`: quando una razza arriva al canile.
 export const BREED_LEVEL = { golden: 1, bassotto: 1, husky: 1, beagle: 4, corgi: 7 };
 export const xpFor = (level) => 50 * (level - 1) * (level + 2);
 export const levelOf = (xp) => { let l = 1; while (xp >= xpFor(l + 1)) l++; return l; };
@@ -53,7 +57,7 @@ export class Care {
   constructor(data) {
     Object.assign(this, { breed: 'corgi', name: 'Fido', stage: 0, growth: 0, needs: {}, skills: {}, bladder: 20, toilet: 0, outing: 0, puddle: null, outfit: { collar: 'rosso' }, pension: [], home: null, xp: null, born: 0, last: 0 }, data);
     // La casa è tua, non del cane: ti segue quando li scambi
-    const h = this.home || {}; this.home = { ready: {}, day: null, bed: 'sabbia', shape: 'ciambella', bowl: 'corallo', ...h, food: { ...(h.food || START) } };
+    const h = this.home || {}; this.home = { ready: {}, day: null, bed: 'sabbia', shape: 'ciambella', bowl: 'corallo', ...h, food: { ...START, ...h.food } };
     const old = this.needs; this.needs = {};
     for (const k in NEEDS) this.needs[k] = Number.isFinite(old[k]) ? clamp(old[k]) : 55;
     for (const k of ['bladder', 'toilet', 'outing']) this[k] = Number.isFinite(this[k]) ? clamp(this[k]) : 0;
@@ -68,13 +72,13 @@ export class Care {
   }
 
   get wants() { return Object.keys(NEEDS); }
-  /** Ogni giorno in frigo si aggiunge un ingrediente per tipo (finché non c'è un negozio). Dice se ne sono arrivati. */
+  /** Ogni giorno in frigo si aggiungono ingredienti freschi (finché non c'è un negozio). Dice se ne sono arrivati. */
   restock(day) {
     const h = this.home, first = h.day === null; if (h.day === day) return false; h.day = day; if (first) return false;
-    for (const k in FOODS) h.food[k] = Math.min(FOOD_MAX, (h.food[k] || 0) + 1);
+    for (const k in FOODS) h.food[k] = Math.min(FOOD_MAX, (h.food[k] || 0) + (k === 'carota' ? 2 : 1));
     return true;
   }
-  canCook(dish) { return RECIPES[dish].every((k) => this.home.food[k] > 0); }
+  canCook(dish) { return this.level >= RECIPE_LEVEL[dish] && RECIPES[dish].every((k) => this.home.food[k] > 0); }
   /** Usa gli ingredienti e mette in frigo due porzioni. */
   cook(dish, stars = 1) { if (!this.canCook(dish)) return false; if (!this.home.prova) for (const k of RECIPES[dish]) this.home.food[k]--; this.home.ready[dish] = (this.home.ready[dish] || 0) + 2; this.earn(4 + stars * 4); return true; }
   /** Una porzione finisce nella ciotola; le crocchette non finiscono mai. */
@@ -84,7 +88,10 @@ export class Care {
   get face() { const v = this.wants.map((k) => this.needs[k]), low = Math.min(...v), all = v.reduce((a, b) => a + b, 0) / v.length; return low < 15 || all < 35 ? 0 : low < 35 || all < 50 ? 1 : 2; }
   get level() { return levelOf(this.xp); }
   get levelProgress() { const a = xpFor(this.level), b = xpFor(this.level + 1); return (this.xp - a) / (b - a); }
+  /** Curarlo fa crescere lui e te; insegnargli qualcosa dà stelline solo a te. */
   earn(n) { this.growth += n; this.xp += n; }
+  /** Stelline che mancano al prossimo livello. */
+  get starsLeft() { return Math.ceil((xpFor(this.level + 1) - this.xp) / 10); }
   get info() { return STAGES[this.stage]; }
   get progress() { return this.info.grow === Infinity ? 1 : Math.min(1, this.growth / this.info.grow); }
   get readyToGrow() { return this.growth >= this.info.grow; }
@@ -158,9 +165,10 @@ export class Care {
 
   /** Il premio insegna: se arriva dopo il gesto sbagliato, lo confonde. */
   praise(asked, did) {
-    const ok = asked === did;
+    const ok = asked === did, before = this.skills[asked];
     this.skills[asked] = clamp(this.skills[asked] + (ok ? 20 : -5));
-    if (ok) this.give('gioco', 14);
+    // Un passo avanti vale una stellina, saperlo del tutto altre cinque; ripassare vale poco
+    if (ok) { this.give('gioco', 14); this.xp += before >= 100 ? 2 : this.skills[asked] >= 100 ? 60 : 10; }
     return ok;
   }
 }
@@ -169,7 +177,7 @@ export class Care {
 export function trial(care, now) {
   const c = new Care(JSON.parse(JSON.stringify(care)));
   Object.assign(c, { stage: 2, growth: 0, xp: xpFor(10), last: now }); for (const k in SKILLS) c.skills[k] = 100;
-  Object.assign(c.home, { prova: true, food: { manzo: 6, carota: 6 }, ready: { ...c.home.ready, umido: 2 } });
+  Object.assign(c.home, { prova: true, food: { manzo: 6, carota: 6, piselli: 6 }, ready: { ...c.home.ready, umido: 2, verdure: 2 } });
   return c;
 }
 

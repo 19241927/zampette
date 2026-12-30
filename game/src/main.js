@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import './style.css';
-import { Care, NEEDS, SKILLS, STAGES, MENUS, BREED_LEVEL, PENSION_MAX, FOODS, RECIPES, COOK_LEVEL, COLOR_LEVEL, SHAPE_LEVEL, trial, levelOf, xpFor, pupsOf, swap, isNight } from './logic.js';
+import { Care, NEEDS, SKILLS, STAGES, MENUS, BREED_LEVEL, PENSION_MAX, FOODS, RECIPES, RECIPE_LEVEL, starsOf, COLOR_LEVEL, SHAPE_LEVEL, trial, levelOf, xpFor, pupsOf, swap, isNight } from './logic.js';
 import { Dog, BREEDS } from './dog.js';
 import { makeRoom, makeKennel, PEN, AREA, SPOTS, DOOR, EYE, THINGS, ZOOM, COLORS, SHAPES } from './room.js';
 import { Brain } from './brain.js';
@@ -55,10 +55,10 @@ function float(kind, x, y, text) {
 /** Tutto quello che si sblocca, livello per livello. */
 function unlocks() {
   const m = {}, put = (l, t) => { if (l > 1) (m[l] ||= []).push(t); };
-  put(COOK_LEVEL, 'Cucinare le polpette');
-  for (const a of [...Object.values(NECK), ...Object.values(HEAD)]) put(a.level, `${a.name} per il cane`);
+  for (const k in RECIPE_LEVEL) put(RECIPE_LEVEL[k], `Ricetta: ${MENUS.pappa[k].name.toLowerCase()}`);
+  for (const a of [...Object.values(NECK), ...Object.values(HEAD)]) put(a.level, a.name);
   for (const k in SHAPE_LEVEL) put(SHAPE_LEVEL[k], `Cuccia a ${SHAPES[k].toLowerCase()}`);
-  for (const k in COLOR_LEVEL) put(COLOR_LEVEL[k], `Colore ${k} per cuccia e ciotola`);
+  for (const k in COLOR_LEVEL) put(COLOR_LEVEL[k], `Colore ${k}`);
   for (const b in BREED_LEVEL) put(BREED_LEVEL[b], `Cuccioli di ${b} in pensione`);
   return Object.entries(m).sort((a, b) => a[0] - b[0]);
 }
@@ -147,7 +147,7 @@ const TOOLS = [['pappa', 'Pappa', 'fame'], ['gioca', 'Gioca', 'gioco'], ['coccol
 const VOICE = { corgi: 1.08, beagle: 1, golden: 0.86, husky: 0.92, bassotto: 1.14 };
 
 function openHome(care, first) {
-  const room = makeRoom(), dog = new Dog(care.breed, care.stage); let level = care.level; dog.wear(care.outfit);
+  const room = makeRoom(), dog = new Dog(care.breed, care.stage); let level = care.level, starsSeen = starsOf(care.xp), cheerIn = 0; dog.wear(care.outfit);
   room.scene.add(dog.root); dog.root.position.set(-0.2, 0, 0.4); dog.root.rotation.y = 0.2;
   const ray = new THREE.Raycaster(), floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   let tool = null, open = null, love = 0, close = false, pan = 0, panTo = 0, press = null, stroke = 0, back = 0, fun = 0, heartIn = 0, task = null, saveIn = 5, growing = false, uiIn = 0, lastBrush = 0, info = false, zone = null, pot = null, tap = null, hintAt = 0;
@@ -158,9 +158,11 @@ function openHome(care, first) {
   const brain = new Brain(dog, io);
 
   function ui() {
-    $('name').textContent = care.name; $('age').textContent = `Livello ${care.level}`;
+    $('name').textContent = care.name; $('age').textContent = care.info.name;
     const f = care.face; if ($('face').dataset.f !== String(f)) { $('face').dataset.f = f; $('face').innerHTML = ICON[`face${f}`]; }
-    if (care.level > level) { level = care.level; levelUp(); }
+    const stars = starsOf(care.xp), more = Math.min(6, stars - starsSeen); starsSeen = stars;
+    for (let i = 0; i < more; i++) setTimeout(() => { const [x, y] = brain.outside || zone ? [innerWidth / 2, innerHeight * 0.4] : onScreen(dog.headAt()); float('stella', x + (Math.random() - 0.5) * 90, y - 40); }, i * 130);
+    if (care.level > level && $('modal').hidden && !growing && !brain.pour && !pot && !press && !task) { if (!cheerIn) cheerIn = now + 2.2; else if (now >= cheerIn) { cheerIn = 0; level = care.level; levelUp(); } }
     const dressing = tool === 'vesti'; $('wardrobe').hidden = !dressing; $('tools').hidden = !close || dressing || growing;
     const decor = zone === 'cuccia' || zone === 'ciotola'; if (decor) $('wardrobe').hidden = false;
     $('home').classList.toggle('far', !close && !brain.pour && !decor); $('home').classList.toggle('info', (close || info) && !dressing); $('home').classList.toggle('dress', dressing || decor); $('home').classList.toggle('stirring', !!pot); $('stir').hidden = !pot;
@@ -207,10 +209,15 @@ function openHome(care, first) {
   function leave() { if (close) { close = brain.close = false; brain.start('idle', brain.idle()); } endTask(); }
   function endTask() { task = null; $('bravo').hidden = true; if (tool === 'comandi') drawTricks(); }
 
-  /** Che cosa si sblocca arrivando a questo livello. */
+  /** Sei salito di livello: che cosa puoi fare di nuovo. */
   function levelUp() {
-    const got = unlocks().find(([l]) => +l === level);
-    play('grow'); hearts(4); setTimeout(() => say(`Livello ${level}!${got ? ` Hai sbloccato: ${got[1].join(', ').toLowerCase()}.` : ''}`), 900);
+    const got = unlocks().find(([l]) => +l === level); play('grow'); hearts(4);
+    const c = modal(`<div class="stars"><span class="on">${ICON.stella}</span></div><h2>Allenatore di livello ${level}!</h2>${got ? `<p>Hai sbloccato:</p><div class="gift">${got[1].map((t) => `<div>${t}</div>`).join('')}</div>` : '<p>Continua così!</p>'}<button class="main">Evviva!</button>`); c.querySelector('.main').onclick = closeModal;
+  }
+  /** Il riquadro dell'allenatore nel menu. */
+  function coach() {
+    const left = care.starsLeft, soon = unlocks().find(([l]) => +l === care.level + 1);
+    return `<div class="coach"><b><span>${ICON.stella}</span>Allenatore di livello ${care.level}</b><i style="--v:${care.levelProgress * 100}"></i><p>${left === 1 ? 'Manca una stellina' : `Mancano ${left} stelline`} al livello ${care.level + 1}.${soon ? ` Sblocchi: ${soon[1].map((t) => t[0].toLowerCase() + t.slice(1)).join(', ')}.` : ''}</p><p>Ne guadagni insegnandogli i comandi, cucinando e curandolo.</p></div>`;
   }
 
   /** Collari e accessori. */
@@ -223,7 +230,7 @@ function openHome(care, first) {
     w.innerHTML = dyes(care.outfit.collar) + row('neck', NECK) + row('head', HEAD); w.querySelectorAll('.shelf').forEach((e, i) => { e.scrollLeft = scroll[i] || 0; });
     const put = (slot, k) => { care.outfit = { ...care.outfit, [slot]: k || undefined }; dog.wear(care.outfit); play('heart'); dog.joy = 1; save(); drawCloset(); };
     for (const b of w.querySelectorAll('[data-c]')) b.onclick = () => put('collar', b.dataset.c);
-    for (const b of w.querySelectorAll('[data-slot]')) b.onclick = () => { const a = (b.dataset.slot === 'neck' ? NECK : HEAD)[b.dataset.k]; if (a && a.level > care.level) say(`${a.name}: si sblocca al livello ${a.level}. Sali di livello prendendoti cura di ${care.name}.`); else put(b.dataset.slot, b.dataset.k); };
+    for (const b of w.querySelectorAll('[data-slot]')) b.onclick = () => { const a = (b.dataset.slot === 'neck' ? NECK : HEAD)[b.dataset.k]; if (a && a.level > care.level) say(`${a.name}: si sblocca al livello allenatore ${a.level}. Sali di livello prendendoti cura di ${care.name}.`); else put(b.dataset.slot, b.dataset.k); };
   }
 
   function wake() {
@@ -304,28 +311,29 @@ function openHome(care, first) {
   }
   function openFridge() {
     play('door'); const { food, ready } = care.home, some = Object.keys(ready).filter((k) => ready[k]);
-    const c = modal(`<h2>In frigo</h2><div class="food">${Object.entries(FOODS).map(([k, n]) => `<div class="${food[k] ? '' : 'none'}"><span>${ICON[k === 'carota' ? 'verdure' : k]}</span>${n}<em>${food[k] || 0}</em></div>`).join('')}${some.map((k) => `<div><span>${ICON[k]}</span>${MENUS.pappa[k].name}<em>${ready[k]}</em></div>`).join('')}</div><p>Ogni giorno arrivano carne e carote fresche.</p><button class="main">Chiudi</button>`);
+    const c = modal(`<h2>In frigo</h2><div class="food">${Object.entries(FOODS).map(([k, n]) => `<div class="${food[k] ? '' : 'none'}"><span>${ICON[k === 'carota' ? 'verdure' : k]}</span>${n}<em>${food[k] || 0}</em></div>`).join('')}${some.map((k) => `<div><span>${ICON[k]}</span>${MENUS.pappa[k].name}<em>${ready[k]}</em></div>`).join('')}</div><p>Ogni giorno arrivano ingredienti freschi.</p><button class="main">Chiudi</button>`);
     c.querySelector('.main').onclick = closeModal;
   }
   /** Che cosa mettere nella ciotola. */
   function openFood() {
-    const { ready } = care.home, list = ['crocchette', 'umido', ...['pollo', 'verdure'].filter((k) => ready[k])];
+    const { ready } = care.home, list = ['crocchette', ...Object.keys(RECIPES).filter((k) => ready[k] || care.level >= RECIPE_LEVEL[k]), ...(ready.pollo ? ['pollo'] : [])]; if (list.length === 1) list.push('umido');
     const c = modal(`<h2>Che cosa gli dai?</h2><div class="recipes">${list.map((k) => `<button data-d="${k}" aria-disabled="${k !== 'crocchette' && !ready[k]}"><span>${ICON[k]}</span>${MENUS.pappa[k].name}<small>${k === 'crocchette' ? 'Buone tutti i giorni' : ready[k] ? `Fatte da te, ne hai ${ready[k]}` : 'Prima vanno cucinate'} <span class="hearts">${k === 'crocchette' ? '♥' : '♥♥♥'}</span></small></button>`).join('')}</div>${zone === 'ciotola' ? '<button class="pill" id="recolor">Cambia ciotola</button>' : ''}<button class="pill" id="nofood">Niente</button>`);
     c.querySelector('#nofood').onclick = () => { closeModal(); if (zone === 'ciotola') leaveZone(); ui(); };
     if (zone === 'ciotola') c.querySelector('#recolor').onclick = () => { play('tap'); closeModal(); };
-    for (const b of c.querySelectorAll('[data-d]')) b.onclick = () => { if (b.getAttribute('aria-disabled') === 'true') { play('tap'); b.querySelector('small').textContent = 'Tocca due volte la cucina e poi i fornelli'; return; } closeModal(); choose('pappa', b.dataset.d); };
+    for (const b of c.querySelectorAll('[data-d]')) b.onclick = () => { if (b.getAttribute('aria-disabled') === 'true') { play('tap'); b.querySelector('small').textContent = care.level < RECIPE_LEVEL[b.dataset.d] ? `La ricetta si sblocca al livello allenatore ${RECIPE_LEVEL[b.dataset.d]}` : 'Tocca due volte la cucina e poi i fornelli'; return; } closeModal(); choose('pappa', b.dataset.d); };
   }
 
   // ——— la ricetta, un passaggio alla volta ———
-  const STEPS = { carote: 'Affetta le carote sui segni bianchi', polpette: 'Gira il dito sulla carne: fai le polpette', pentola: 'Mescola piano dentro la pentola' };
+  const STEPS = { carote: 'Affetta le carote sui segni bianchi', polpette: 'Gira il dito sulla carne: fai le polpette', piselli: 'Strofina i baccelli per aprirli', pentola: 'Mescola piano dentro la pentola' };
+  const PLAN = { umido: ['carote', 'polpette', 'pentola'], verdure: ['carote', 'piselli', 'pentola'] };
   function openStove() {
-    if (care.level < COOK_LEVEL) { say(`I fornelli si sbloccano al livello ${COOK_LEVEL}. Ora sei al ${care.level}.`); return; }
-    const ok = care.canCook('umido'), c = modal(`<h2>Polpette e carote</h2><div class="food">${RECIPES.umido.map((f) => `<div class="${care.home.food[f] ? '' : 'none'}"><span>${ICON[f === 'carota' ? 'verdure' : f]}</span>${FOODS[f]}<em>${care.home.food[f] || 0}</em></div>`).join('')}</div><p>${ok ? 'Affetti, impasti e cuoci: vengono due porzioni.' : 'Manca qualcosa. Domani in frigo ci saranno ingredienti freschi.'}</p>${ok ? '<button class="main">Cuciniamo!</button>' : ''}<button class="pill">Non ora</button>`);
-    c.querySelector('.pill').onclick = closeModal; if (ok) c.querySelector('.main').onclick = () => { closeModal(); play('tap'); pot = { dish: 'umido', good: 0, turn: 0, done: 0, puff: 0, fast: 0 }; stepTo('carote'); };
+    const c = modal(`<h2>Che cosa cuciniamo?</h2><div class="recipes">${Object.entries(RECIPES).map(([k, need]) => { const shut = care.level < RECIPE_LEVEL[k], miss = need.filter((f) => !care.home.food[f]); return `<button data-r="${k}" aria-disabled="${shut || miss.length > 0}"><span>${ICON[k]}</span>${MENUS.pappa[k].name}<small>${shut ? `Livello allenatore ${RECIPE_LEVEL[k]}` : miss.length ? `Finito: ${miss.map((f) => FOODS[f].toLowerCase()).join(' e ')}. Domani arriva.` : need.map((f) => `${FOODS[f]} (${care.home.food[f]})`).join(' e ')}</small></button>`; }).join('')}</div>${care.level < RECIPE_LEVEL.umido ? '<p>Insegnagli i comandi per guadagnare stelline e salire di livello.</p>' : ''}<button class="pill">Non ora</button>`);
+    c.querySelector('.pill').onclick = closeModal;
+    for (const b of c.querySelectorAll('[data-r]')) b.onclick = () => { play('tap'); if (!care.canCook(b.dataset.r)) return; closeModal(); pot = { dish: b.dataset.r, good: 0, turn: 0, done: 0, puff: 0 }; stepTo('carote'); };
   }
   function stepTo(step) {
     Object.assign(pot, { step, balls: [0, 0, 0, 0], x: 0.16, chop: 0, wait: 0 }); room.prep.show(step === 'pentola' ? null : step); room.cooking(step === 'pentola' ? pot.dish : null);
-    $('stir').firstElementChild.textContent = `${Object.keys(STEPS).indexOf(step) + 1} di 3. ${STEPS[step]}`; bar(0); press = null; ui();
+    $('stir').firstElementChild.textContent = `${PLAN[pot.dish].indexOf(step) + 1} di 3. ${STEPS[step]}`; bar(0); press = null; ui();
   }
   const bar = (v) => $('stir').style.setProperty('--v', v * 100);
   const cheerAt = (x, y, t) => { float('good', x - 40, y - 60, t); };
@@ -335,7 +343,7 @@ function openHome(care, first) {
   function chop(e) {
     const q = boardAt(e); if (!q || pot.wait) return; const d = room.prep.cut(q.x); pot.x = q.x; pot.chop = 1; play('shake');
     if (d === null) return; const best = d < 0.013; if (best) pot.good++; cheerAt(e.clientX, e.clientY, best ? 'Perfetto!' : 'Bene!');
-    const n = room.prep.done.filter(Boolean).length; bar(n / room.prep.marks); if (n >= room.prep.marks) next('polpette', 'Carote pronte!');
+    const n = room.prep.done.filter(Boolean).length; bar(n / room.prep.marks); if (n >= room.prep.marks) next(PLAN[pot.dish][1], 'Carote pronte!');
   }
   const cookIn = {
     down(e) { press = { sx: e.clientX, sy: e.clientY, y0: e.clientY, armed: true, far: 0 }; if (pot.step === 'carote') { const q = boardAt(e); if (q) pot.x = q.x; } },
@@ -345,10 +353,10 @@ function openHome(care, first) {
         const q = boardAt(e); if (q && !pot.chop) pot.x = q.x;
         if (dy < 0) press.y0 = press.armed ? Math.min(press.y0, e.clientY) : press.y0; if (!press.armed && press.low - e.clientY > 22) { press.armed = true; press.y0 = e.clientY; }
         if (!press.armed) press.low = Math.max(press.low, e.clientY); else if (e.clientY - press.y0 > 38) { press.armed = false; press.low = e.clientY; chop(e); }
-      } else if (pot.step === 'polpette') {
+      } else if (pot.step !== 'pentola') {
         const q = boardAt(e); if (!q) return; let i = -1, near = 0.085; BALLS.forEach(([x, z], j) => { const r = Math.hypot(q.x - x, q.z - z); if (r < near) { near = r; i = j; } }); if (i < 0 || pot.balls[i] >= 1) return;
-        pot.balls[i] += Math.min(d, 60) * 0.002; if (pot.balls[i] > 0.94) pot.balls[i] = 1; room.prep.roll(i, pot.balls[i], (pot.turn += d * 0.02)); if (now - lastBrush > 0.2) { lastBrush = now; play('munch'); }
-        if (pot.balls[i] >= 1) { play('heart'); cheerAt(e.clientX, e.clientY, 'Tonda!'); } const sum = pot.balls.reduce((a, b) => a + b, 0) / 4; bar(sum); if (sum >= 1) next('pentola', 'In pentola!');
+        pot.balls[i] += Math.min(d, 60) * 0.002; if (pot.balls[i] > 0.94) pot.balls[i] = 1; const meat = pot.step === 'polpette'; if (meat) room.prep.roll(i, pot.balls[i], (pot.turn += d * 0.02)); else room.prep.open(i, pot.balls[i]); if (now - lastBrush > 0.2) { lastBrush = now; play('munch'); }
+        if (pot.balls[i] >= 1) { play('heart'); cheerAt(e.clientX, e.clientY, meat ? 'Tonda!' : 'Aperto!'); } const sum = pot.balls.reduce((a, b) => a + b, 0) / 4; bar(sum); if (sum >= 1) next('pentola', 'In pentola!');
       } else { const [x, y] = onScreen(room.potAt); if (Math.hypot(e.clientX - x, e.clientY - y) < 130) stir(Math.min(d, 60)); }
     },
     up(e) { const p = press; press = null; if (p && pot.step === 'carote' && p.far < 14) chop(e); },
@@ -358,14 +366,14 @@ function openHome(care, first) {
     pot.turn += d * 0.02; pot.done = Math.min(1, pot.done + d * 0.0004); room.cooking(pot.dish, pot.turn, pot.done); bar(pot.done);
     if (now - lastBrush > 0.22) { lastBrush = now; play('brush'); }
     if (pot.done < 1) return;
-    const stars = pot.good >= 5 ? 3 : pot.good >= 2 ? 2 : 1; care.cook(pot.dish, stars); pot = null; press = null; room.cooking(null); play('grow'); save(); ui();
-    const c = modal(`<h2>${['Buone!', 'Buonissime!', 'Perfette!'][stars - 1]}</h2><div class="stars">${[1, 2, 3].map((i) => `<span class="${i <= stars ? 'on' : ''}">${ICON.stella}</span>`).join('')}</div><p>Due porzioni di polpette e carote sono in frigo.</p><button class="main">Dagliele subito</button><button class="pill">Dopo</button>`), [yes, no] = c.querySelectorAll('button');
-    yes.onclick = () => { closeModal(); choose('pappa', 'umido'); }; no.onclick = closeModal;
+    const { dish } = pot, stars = pot.good >= 5 ? 3 : pot.good >= 2 ? 2 : 1; care.cook(pot.dish, stars); pot = null; press = null; room.cooking(null); play('grow'); save(); ui();
+    const c = modal(`<h2>${['Buone!', 'Buonissime!', 'Perfette!'][stars - 1]}</h2><div class="stars">${[1, 2, 3].map((i) => `<span class="${i <= stars ? 'on' : ''}">${ICON.stella}</span>`).join('')}</div><p>Due porzioni di ${MENUS.pappa[dish].name.toLowerCase()} sono in frigo.</p><button class="main">Dagliele subito</button><button class="pill">Dopo</button>`), [yes, no] = c.querySelectorAll('button');
+    yes.onclick = () => { closeModal(); choose('pappa', dish); }; no.onclick = closeModal;
   }
   /** Cuccia e ciotola: colori e forme. */
   function drawDecor() {
     const h = care.home, bed = zone === 'cuccia', w = $('wardrobe'), lock = (t, now) => (k) => (t[k] > care.level && k !== now ? t[k] : 0), colorLock = lock(COLOR_LEVEL, bed ? h.bed : h.bowl), shapeLock = lock(SHAPE_LEVEL, h.shape);
-    const closed = (l) => { if (l) { play('tap'); say(`Si sblocca al livello ${l}. Ora sei al ${care.level}.`); } return !!l; };
+    const closed = (l) => { if (l) { play('tap'); say(`Si sblocca al livello allenatore ${l}. Tu sei al ${care.level}.`); } return !!l; };
     w.innerHTML = `<h3>${bed ? 'La cuccia' : 'La ciotola'}</h3>${dyes(bed ? h.bed : h.bowl, COLORS, bed ? 'Cuccia' : 'Ciotola', colorLock)}${bed ? `<div class="shelf">${Object.entries(SHAPES).map(([k, n]) => `<button data-shape="${k}" aria-pressed="${h.shape === k}" aria-disabled="${shapeLock(k) > 0}">${n}${shapeLock(k) ? `<small>Livello ${shapeLock(k)}</small>` : ''}</button>`).join('')}</div>` : ''}<button class="main">${bed ? 'Mandalo a nanna' : 'Dagli la pappa'}</button>`;
     const put = (o) => { Object.assign(h, o); furnish(); play('heart'); save(); drawDecor(); };
     for (const b of w.querySelectorAll('[data-c]')) b.onclick = () => closed(colorLock(b.dataset.c)) || put(bed ? { bed: b.dataset.c } : { bowl: b.dataset.c });
@@ -393,8 +401,8 @@ function openHome(care, first) {
     unlock(); play('tap');
     const days = Math.max(1, Math.floor((Date.now() - care.born) / 864e5) + 1);
     const prova = !!care.home.prova;
-    const c = modal(`<h2></h2><p></p><div class="row"><button class="pill">Suoni: ${sound.on ? 'sì' : 'no'}</button><button class="pill" id="all" aria-pressed="${prova}">Sblocca tutto: ${prova ? 'sì' : 'no'}</button></div>${prova ? '<p>Stai provando su una copia: quando spegni «Sblocca tutto» torni a com\'eri prima.</p>' : ''}${prova ? '<div class="row"><button class="pill" id="tools-prova">Strumenti di prova</button></div>' : ''}<button class="main">Continua</button><small>Versione 1.${VERSION}</small>`);
-    c.querySelector('h2').textContent = care.name; c.querySelector('p').textContent = `Insieme da ${days} ${days === 1 ? 'giorno' : 'giorni'}. ${care.info.name}, livello ${care.level}. ${care.info.intro}`;
+    const c = modal(`<h2></h2><p></p>${coach()}<div class="row"><button class="pill">Suoni: ${sound.on ? 'sì' : 'no'}</button><button class="pill" id="all" aria-pressed="${prova}">Sblocca tutto: ${prova ? 'sì' : 'no'}</button></div>${prova ? '<p>Stai provando su una copia: quando spegni «Sblocca tutto» torni a com\'eri prima.</p>' : ''}${prova ? '<div class="row"><button class="pill" id="tools-prova">Strumenti di prova</button></div>' : ''}<button class="main">Continua</button><small>Versione 1.${VERSION}</small>`);
+    c.querySelector('h2').textContent = care.name; c.querySelector('p').textContent = `Insieme da ${days} ${days === 1 ? 'giorno' : 'giorni'}. ${care.info.name}. ${care.info.intro}`;
     const [snd, all] = c.querySelectorAll('button'); c.querySelector('.main').onclick = closeModal; all.onclick = prova ? lockAgain : unlockAll;
     snd.onclick = () => { sound.on = !sound.on; care.mute = !sound.on; snd.textContent = `Suoni: ${sound.on ? 'sì' : 'no'}`; save(); };
     if (prova) c.querySelector('#tools-prova').onclick = provaTools;

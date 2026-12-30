@@ -152,17 +152,24 @@ export function makeRoom(style = STYLE) {
   }
   for (let i = 0; i < 5; i++) { const lf = box(slices[0], 0.07, 0.008, 0.012, i % 2 ? '#4f9a57' : '#6cb04a', -SW / 2 - 0.03, 0, 0); lf.rotation.set(0, (i - 2) * 0.35, 0.2); }
   for (let j = 0; j < SEG - 1; j++) { const m = mesh(carrot, new THREE.TorusGeometry(rad(j + 1) + 0.002, 0.0022, 6, 24), new THREE.MeshBasicMaterial({ color: '#ffffff' })); m.rotation.y = Math.PI / 2; m.castShadow = false; marks.push(m); }
+  // Baccelli: il coperchio scivola via e si vedono i piselli
+  const pods = [[-0.12, -0.06], [0.1, -0.07], [-0.1, 0.08], [0.12, 0.07]].map(([x, z], n) => {
+    const q = group(bd, x, 0.036, z), shell = (c, y) => { const m = mesh(q, new THREE.SphereGeometry(1, 24, 12), mat(c, { flatShading: false }), 0, y, 0); m.scale.set(0.09, 0.02, 0.032); return m; };
+    q.rotation.y = (n % 2 ? -1 : 1) * 0.12; shell('#3f8a4a', 0); const peas = [-1.5, -0.5, 0.5, 1.5].map((i) => { const b = mesh(q, new THREE.SphereGeometry(0.0165 - Math.abs(i) * 0.0015, 14, 10), mat('#a5dc6e', { flatShading: false }), i * 0.033, 0.018, 0); return b; });
+    return { q, peas, lid: shell('#5fae57', 0.014) };
+  });
   const knife = group(bd); box(knife, 0.004, 0.06, 0.2, '#dfe6e8', 0, 0.03, -0.02); box(knife, 0.018, 0.026, 0.11, '#6b4634', 0, 0.045, 0.135);
   const lumps = [[-0.12, -0.06], [0.1, -0.07], [-0.1, 0.08], [0.12, 0.07]].map(([x, z], n) => { const q = group(bd, x, 0.05, z); return { q, rough: mesh(q, new THREE.DodecahedronGeometry(0.05, 0), '#b9624c', 0, 0, 0), round: mesh(q, new THREE.SphereGeometry(0.043, 20, 14), mat('#a9503d', { flatShading: false }), 0, 0, 0), n }; });
   const prep = {
     marks: SEG - 1, lumps: lumps.length, done: [],
-    /** `step`: 'carote', 'polpette' oppure null per riporre tutto. */
-    show(step) { carrot.visible = knife.visible = step === 'carote'; this.done = []; this.lay(); lumps.forEach((l, i) => { l.q.visible = step === 'polpette'; this.roll(i, 0, 0); }); if (step === 'carote') this.knife(0.16, 0); },
+    /** `step`: 'carote', 'polpette', 'piselli' oppure null per riporre tutto. */
+    show(step) { carrot.visible = knife.visible = step === 'carote'; this.done = []; this.lay(); lumps.forEach((l, i) => { l.q.visible = step === 'polpette'; this.roll(i, 0, 0); }); pods.forEach((l, i) => { l.q.visible = step === 'piselli'; this.open(i, 0); }); if (step === 'carote') this.knife(0.16, 0); },
     lay() { let n = 0; const all = this.done.filter(Boolean).length, x0 = -SEG * SW / 2 + SW / 2; slices.forEach((q, i) => { if (i && this.done[i - 1]) n++; q.position.x = x0 + i * SW + (n - all / 2) * 0.012; if (i < SEG - 1) { marks[i].position.x = q.position.x + SW / 2; marks[i].visible = !this.done[i]; } }); },
     knife(x, down) { knife.position.set(Math.max(-0.21, Math.min(0.21, x)), 0.028 + 0.1 * (1 - down), 0.03); knife.rotation.x = 0.12 * (1 - down); },
     /** Prova a tagliare in `x`: restituisce la distanza dal segno più vicino, o null se non c'era niente da tagliare. */
     cut(x) { let best = null, d = 0.04; marks.forEach((m, j) => { const q = Math.abs(m.position.x - x); if (!this.done[j] && q < d) { d = q; best = j; } }); if (best === null) return null; this.done[best] = true; this.lay(); return d; },
     roll(i, p, spin) { const l = lumps[i]; l.rough.scale.set(1.25 - p * 0.5, 0.75 + p * 0.05, 1.1 - p * 0.35); l.rough.visible = p < 0.95; l.round.scale.setScalar(0.55 + p * 0.45); l.q.rotation.y = spin; },
+    open(i, p) { const { lid, peas } = pods[i]; lid.position.z = -p * 0.045; lid.rotation.x = -p * 0.9; peas.forEach((b, j) => { b.position.y = 0.018 + p * 0.008 + (p >= 1 ? (j % 2) * 0.004 : 0); b.position.z = p >= 1 ? 0.012 : 0; }); },
     /** I segni ancora da tagliare, in coordinate del mondo. */
     marksX() { return marks.filter((m, j) => !this.done[j]).map((m) => m.getWorldPosition(new THREE.Vector3()).toArray()); },
     /** Punto del mondo → coordinate sul tagliere. */
