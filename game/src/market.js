@@ -1,4 +1,4 @@
-// Il negozietto: bancone, cassette, scaffali, e Pina dietro il banco (il tendone le copre la faccia).
+// Il negozietto: bancone, cassette, scaffali, e il commesso dietro il banco (il tendone gli copre la faccia).
 import * as THREE from 'three';
 import { mat, mesh, group, box, cyl, ball } from './shapes.js';
 import { lights, paw, COLORS } from './room.js';
@@ -58,7 +58,7 @@ function keeper(scene) {
   const g = group(scene, 0, -0.15, -0.76), SK = '#eab890', SH = '#f0c465', AP = '#4f8a6b', DARK = '#3f7359';
   const body = group(g, 0, 0.8, 0), torso = cyl(body, 0.205, 0.225, 0.6, 10, SH, 0, 0.27, 0); torso.scale.z = 0.72; const sh = ball(body, 0.21, SH, 0, 0.555, 0, 2); sh.scale.set(1.08, 0.42, 0.74);
   cyl(body, 0.068, 0.08, 0.14, 9, SK, 0, 0.66, 0.005); const chin = mesh(body, new THREE.SphereGeometry(0.135, 28, 20), smoothMat(SK), 0, 0.835, 0.03); chin.scale.set(0.94, 1, 0.92);
-  const hair = smoothMat('#7a4a34'); put(mesh(body, new THREE.SphereGeometry(0.165, 24, 16), hair, 0, 0.88, -0.045), 1.08, 1.1, 0.85); for (const s of [-1, 1]) { put(mesh(body, new THREE.SphereGeometry(0.06, 16, 12), hair, s * 0.135, 0.82, 0.02), 0.8, 1.7, 0.95); mesh(body, new THREE.SphereGeometry(0.013, 10, 8), smoothMat('#ffd057'), s * 0.118, 0.765, 0.075); mesh(chin, new THREE.SphereGeometry(0.027, 14, 10), smoothMat('#e59a80'), s * 0.077, 0.012, 0.093).scale.z = 0.35; }
+  const hair = smoothMat('#7a4a34'); put(mesh(body, new THREE.SphereGeometry(0.165, 24, 16), hair, 0, 0.88, -0.045), 1.08, 1.1, 0.85); for (const s of [-1, 1]) { mesh(chin, new THREE.SphereGeometry(0.027, 14, 10), smoothMat('#e59a80'), s * 0.077, 0.012, 0.093).scale.z = 0.35; }
   const smile = mesh(chin, new THREE.TorusGeometry(0.05, 0.0065, 6, 16, Math.PI * 0.7), '#a5452f', 0, -0.012, 0.127); smile.rotation.z = -Math.PI * 0.85; smile.castShadow = false;
   for (const s of [-1, 1]) { const c = box(body, 0.1, 0.05, 0.03, '#fffaf0', s * 0.055, 0.615, 0.098); c.rotation.set(-0.5, 0, s * 0.55); }
   // Grembiule con le bretelle, la tasca e la zampetta
@@ -110,7 +110,7 @@ export function makeMarket(stock, have, dog) {
   for (const x of [-0.98, 0.98]) { box(scene, 0.06, 1.82, 0.06, '#b9824c', x, 0.91, 0.1); }
   for (const x of [-0.72, 0.72]) { cyl(scene, 0.006, 0.006, 0.7, 5, '#6b5a4c', x, 2.55, 0).castShadow = false; ball(scene, 0.055, mat('#ffe2a0', { emissive: '#ffd070', emissiveIntensity: 0.9 }), x, 2.17, 0, 2).castShadow = false; }
 
-  const pina = keeper(scene);
+  const clerk = keeper(scene);
   // Ingredienti: tre cassette inclinate davanti al bancone
   stock.food.forEach((id, n) => {
     const g = group(scene, (n - 1) * 0.46, 0.6, 0.13); g.rotation.x = 0.42; const C = '#c98f55', E = '#e0ac70';
@@ -130,7 +130,7 @@ export function makeMarket(stock, have, dog) {
 
   const fly = []; let hop = 0; const show = V(0, 1.2, 0.42), q = V(0, 0, 0);
   return {
-    scene, things, pina,
+    scene, things, clerk,
     /** Mette nella borsa: la cosa vola in arco e la borsa sobbalza. */
     take(t) { const o = t.item; if (!o) return; scene.attach(o); o.gone = true; fly.push({ o, from: o.position.clone(), s: o.scale.x, t: 0 }); if (!t.food) delete things[t.id]; },
     update(dt, picked) {

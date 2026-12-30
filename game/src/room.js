@@ -4,7 +4,7 @@ import { box, cyl, ball, mesh, group, mat } from './shapes.js';
 import { FOODS, RECIPES, dishOf } from './kitchen.js';
 
 // Misure della stanza: mezza larghezza, parete di fondo, altezza, e la portafinestra sulla parete destra.
-const WX = 1.6, B = -2.4, TOP = 2.75, DZ = -0.7, DW = 1.3, DH = 2.1;
+const WX = 1.6, XL = -2.4, B = -2.4, TOP = 2.75, DZ = -0.7, DW = 1.3, DH = 2.1;
 export const DOOR = { x: WX, z0: DZ - DW / 2, z1: DZ + DW / 2, h: DH };
 // Dove può camminare il cane, dentro e fuori, e dove sono le sue cose.
 export const AREA = { x0: -1.1, x1: 1.05, z0: -0.6, z1: 1.35 };
@@ -12,22 +12,35 @@ export const YARD = { x0: WX + 0.9, x1: WX + 3.6, z0: DZ - 1.5, z1: DZ + 1.4 };
 export const SPOTS = { bowl: [0.02, -0.85], bed: [0.78, 0.42], crate: [-1.02, 0.4], door: [WX, DZ], garden: [WX + 1.9, DZ + 0.2], front: [-0.1, 0.95] };
 /** Cose da aggirare: [x, z, raggio]. */
 export const SOLID = [[...SPOTS.crate, 0.4], [WX + 3.3, DZ + 0.95, 0.4]];
+/** Le stanze: dove si cammina, che cosa si aggira, da dove si entra. */
+export const PLACES = {
+  sotto: { name: 'Soggiorno', where: 'in soggiorno', area: AREA, solid: SOLID, way: [-1.95, -0.3] },
+  camera: { name: 'Camera', where: 'in camera', area: { x0: -1.1, x1: 0.85, z0: -0.15, z1: 1.35 }, solid: [[1.35, 0.42, 0.42]], way: [-1.14, -2.05], bed: [0.72, -0.75, 0.5] },
+  bagno: { name: 'Bagno', where: 'in bagno', area: { x0: -0.8, x1: 0.95, z0: -0.5, z1: 1.35 }, solid: [[1.25, -0.42, 0.35], [-1.4, 0.4, 0.35]], way: [-1.14, -2.05], tub: [0.45, -1.62] },
+};
+export const RUGS_AT = { tappeto: [-0.12, 0.5], zerbino: [-1.14, -2.06], scendiletto: [-0.3, 0.3], tappetino: [0.3, -0.72] };
+/** Altezza delle scale: salgono verso il fondo, uno scalino ogni venti centimetri. */
+export const rise = (z) => Math.max(0, Math.min(2.2, (-0.62 - z) * 1));
 /** Cose da toccare: [zona a cui ti avvicini con due tocchi, angolo minimo, angolo massimo]. */
 export const THINGS = {
   porta: ['porta', [-1.54, 0, B - 0.1], [-0.75, 2.06, B + 0.12]], fornelli: ['cucina', [-0.74, 0, B], [0.41, 1.4, B + 0.62]], frigo: ['cucina', [0.41, 0, B], [1.1, 1.82, B + 0.72]],
   bancone: ['cucina', [0.27, 0, -1.85], [1.6, 1.12, -0.85]], ciotola: ['ciotola', [-0.26, 0, -1.28], [0.3, 0.24, -0.58]], giochi: ['giochi', [-1.38, 0, 0.12], [-0.66, 0.5, 0.72]],
   cuccia: ['cuccia', [0.24, 0, -0.12], [1.32, 0.28, 0.96]], finestra: ['finestra', [WX - 0.12, 0, DOOR.z0], [WX + 0.1, DH, DOOR.z1]],
+  scale: ['scale', [-2.36, 0, -2.6], [-1.56, 2.4, -0.55]],
+  letto: ['letto', [0.08, 0, -2.4], [1.36, 1, -0.45], 'camera'], uscita: ['uscita', [-1.52, 0, B - 0.1], [-0.76, 2.06, B + 0.12], 'camera'],
+  vasca: ['vasca', [-0.33, 0, -2.05], [1.22, 0.62, -1.18], 'bagno'], uscita2: ['uscita', [-1.52, 0, B - 0.1], [-0.76, 2.06, B + 0.12], 'bagno'],
 };
 /** Da dove si guarda una zona: occhio, punto guardato, larghezza in gradi. */
 export const ZOOM = {
   cucina: [[0.2, 1.62, 0.45], [0.29, 1.0, -2.1], 46], pentola: [[0.2, 1.72, -1.25], [0.22, 0.98, -2.08], 34], tagliere: [[-0.44, 1.72, -1.5], [-0.44, 0.86, -2.1], 33], ciotola: [[0.16, 0.95, 0.75], [0.03, -0.2, -0.85], 32],
   cuccia: [[0.6, 1.3, 2.15], [0.76, -0.28, 0.42], 40], porta: [[-0.8, 1.45, 0.1], [-1.14, 0.95, -2.4], 34],
+  scale: [[-1.35, 1.5, 2.1], [-1.93, 0.72, -1.4], 36], uscita: [[-0.8, 1.45, 0.3], [-1.14, 0.95, -2.4], 36], letto: [[-0.15, 1.75, 1.35], [0.62, 0.4, -1.3], 46], vasca: [[0.4, 1.4, 0.75], [0.45, 0.42, -1.62], 38],
 };
 export const COLORS = { corallo: '#d98a70', sole: '#ecbd5a', bosco: '#7fa377', mare: '#7ba0b5', lavanda: '#a68fbd', sabbia: '#c4b199', menta: '#8fc7b0', rosa: '#e3a0b2', notte: '#56618a' };
 export const SHAPES = { ciambella: 'Ciambella', cuscino: 'Cuscino', cesta: 'Cesta' };
 /** Da dove guardi: in casa e affacciato sul giardino. */
 export const EYE = { home: [-0.2, 1.85, 3.75], yard: [WX + 0.05, 1.5, DZ] };
-const SUN = new THREE.Vector3(-1.7, 3.9, 4.2);
+export const SUN = new THREE.Vector3(-1.7, 3.9, 4.2);
 
 // I colori di casa, un gruppo per ogni cosa: qui si aggancerà «Decora».
 export const STYLE = {
@@ -51,7 +64,7 @@ export function lights(scene) {
   return { hemi, sun };
 }
 
-function planks(p, x0, x1, z0, z1, w, colors) {
+export function planks(p, x0, x1, z0, z1, w, colors) {
   let i = 0;
   for (let x = x0; x < x1; x += w) {
     let z = z0 - ((i * 7) % 5) * 0.28, j = 0;
@@ -87,12 +100,16 @@ export function makeRoom(style = STYLE) {
   const Z1 = 4.4, wall = (z0, z1, y0, y1) => flat(0.12, y1 - y0, z1 - z0, style.walls, WX + 0.06, (y0 + y1) / 2, (z0 + z1) / 2);
 
   // Pavimento, pareti e soffitto
-  flat(WX * 2, 0.02, Z1 - B, '#8a5c36', 0, -0.05, (Z1 + B) / 2);
-  planks(scene, -WX, WX - 0.01, B, Z1, WX * 2 / 12, style.floor);
-  flat(0.1, TOP, Z1 - B, mat(style.walls, { emissive: style.walls, emissiveIntensity: 0.12 }), -WX - 0.05, TOP / 2, (Z1 + B) / 2); flat(WX * 2 + 0.2, TOP, 0.12, style.walls, 0, TOP / 2, B - 0.06);
-  const ceil = flat(WX * 2 + 0.3, 0.1, Z1 - B, new THREE.MeshStandardMaterial({ color: '#fbf6ea', emissive: '#fbf1de' }), 0, TOP + 0.05, (Z1 + B) / 2);
+  const RW = WX - XL, MX = (WX + XL) / 2; flat(RW, 0.02, Z1 - B, '#8a5c36', MX, -0.05, (Z1 + B) / 2);
+  planks(scene, XL, WX - 0.01, B, Z1, RW / 15, style.floor);
+  flat(0.1, TOP, Z1 - B, mat(style.walls, { emissive: style.walls, emissiveIntensity: 0.12 }), XL - 0.05, TOP / 2, (Z1 + B) / 2); flat(WX + 1.56, TOP, 0.12, style.walls, (WX - 1.56) / 2, TOP / 2, B - 0.06);
+  const ceil = flat(RW + 0.3, 0.1, Z1 - B, new THREE.MeshStandardMaterial({ color: '#fbf6ea', emissive: '#fbf1de' }), MX, TOP + 0.05, (Z1 + B) / 2);
   wall(B, DOOR.z0, 0, TOP); wall(DOOR.z1, Z1, 0, TOP); wall(DOOR.z0, DOOR.z1, DH, TOP);
-  flat(WX * 2, 0.12, 0.03, style.trim, 0, 0.06, B + 0.015); flat(0.03, 0.12, Z1 - B, style.trim, -WX + 0.015, 0.06, (Z1 + B) / 2);
+  flat(WX + 1.56, 0.12, 0.03, style.trim, (WX - 1.56) / 2, 0.06, B + 0.015); flat(0.03, 0.12, Z1 + 0.6, style.trim, XL + 0.015, 0.06, (Z1 - 0.6) / 2);
+  // Scale verso il piano di sopra: attraversano la parete di fondo
+  const SX = (XL - 1.56) / 2, SW2 = -1.56 - XL; for (let i = 0; i < 12; i++) { const z = -0.72 - i * 0.2, y = 0.2 * (i + 1); const f = box(scene, SW2 - 0.02, y, 0.2, '#fbf3e2', SX, y / 2, z - 0.1); f.castShadow = i < 9; box(scene, SW2, 0.035, 0.235, '#c99a66', SX, y, z - 0.09); flat(SW2 * 0.56, 0.012, 0.2, '#b8604a', SX, y + 0.02, z - 0.085); flat(SW2 * 0.56, 0.17, 0.012, '#a5523d', SX, y - 0.1, z + 0.004); }
+  flat(0.06, 3.6, 1.6, style.walls, -1.53, 1.8, B - 0.8); flat(0.06, 3.6, 1.6, style.walls, XL - 0.03, 1.8, B - 0.8); flat(SW2, 1.6, 0.06, mat('#f6e3b8', { emissive: '#f6e3b8', emissiveIntensity: 0.25 }), SX, 3, B - 0.9); flat(SW2, 0.3, 0.12, style.walls, SX, TOP - 0.02, B - 0.06);
+  for (let i = 0; i < 8; i++) { const z = -0.82 - i * 0.2, y = 0.2 * (i + 1); cyl(scene, 0.016, 0.016, 0.62, 8, '#fffaf0', -1.6, y + 0.31, z); } { const rail = box(scene, 0.055, 0.05, 2.12, '#c99a66', -1.6, 1.54, -1.57); rail.rotation.x = Math.PI / 4; box(scene, 0.085, 0.95, 0.085, '#c99a66', -1.6, 0.475, -0.66); ball(scene, 0.06, '#c99a66', -1.6, 0.99, -0.66, 2); }
   for (const [a, b] of [[B, DOOR.z0], [DOOR.z1, Z1]]) flat(0.03, 0.12, b - a, style.trim, WX - 0.015, 0.06, (a + b) / 2);
 
   // Portafinestra: disegnata di fronte e poi girata sulla parete destra, insieme al giardino
@@ -215,7 +232,7 @@ export function makeRoom(style = STYLE) {
   const fd = parts.front = group(scene, -1.14, 0, B), P = style.front;
   for (const q of [-1, 1]) flatOn(fd, 0.07, 2.02, 0.09, style.trim, q * 0.375, 1.01, 0.03); flatOn(fd, 0.82, 0.07, 0.09, style.trim, 0, 2.03, 0.03);
   flatOn(fd, 0.68, 2, 0.05, P.wood, 0, 1, 0.02); for (const [y, h] of [[0.5, 0.66], [1.42, 0.8]]) flatOn(fd, 0.46, h, 0.02, P.panel, 0, y, 0.045);
-  ball(fd, 0.035, '#f0c04f', 0.26, 0.98, 0.08); flatOn(fd, 0.7, 0.012, 0.4, '#9fb0a4', 0, 0.006, 0.32);
+  ball(fd, 0.035, '#f0c04f', 0.26, 0.98, 0.08);
 
   // Lampade sopra il bancone
   parts.lamps = [-0.3, 0.3].map((x) => { const p = group(scene, cx + x, 0, cz + 0.05); cyl(p, 0.008, 0.008, 0.75, 6, '#6b5a4c', 0, 2.38, 0).castShadow = false; const sh = cyl(p, 0.05, 0.16, 0.16, 20, glow(style.lamp, 0.3), 0, 1.95, 0); sh.castShadow = false; return p; });

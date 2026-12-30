@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Care, trial, swap, pupsOf, BREED_LEVEL, levelOf, isNight, TRAITS, STAGES, NEEDS, SKILLS } from '../src/logic.js';
+import { Care, trial, swap, pupsOf, BREED_LEVEL, levelOf, isNight, TRAITS, STAGES, NEEDS, SKILLS, RUGS } from '../src/logic.js';
 import { PORTRAITS } from '../src/portraits.js';
 import { FOODS, RECIPES, combine } from '../src/kitchen.js';
 import { stockFor } from '../src/shop.js';
@@ -183,4 +183,13 @@ test('riconosce i segni anche se tremolanti, grandi o schiacciati', () => {
   assert.ok(bad.length < n * 0.01, bad.join(' '));
   const ccw = SIGNS.rotola.map(([x, y]) => [200 - x * 120, y * 120]); assert.equal(read(ccw), 'rotola');
   assert.equal(read([[0, 0], [5, 3], [8, 4]]), null); assert.equal(read([[0, 0], [60, 60], [120, 120]]), null);
+});
+
+test('le marachelle: beccato impara, da solo combina guai, e si aggiusta', () => {
+  const c = Care.adopt('husky', 'A', 0); assert.deepEqual([c.stairs, c.manners, c.reach('sotto'), c.reach('camera')], [false, 0, true, false]);
+  assert.equal(c.alone(2, () => 0), null); const id = c.alone(6, () => 0); assert.equal(RUGS[id].place, 'sotto'); assert.equal(c.home.broken[id], 1); assert.ok(c.mend(id)); assert.deepEqual(c.home.broken, {});
+  for (let i = 0; i < 6; i++) c.scold(); assert.equal(c.manners, 100); assert.equal(c.temptation, 0); assert.equal(c.alone(20, () => 0), null);
+  c.stairs = true; assert.ok(c.reach('camera')); assert.ok(!c.reach('bagno')); c.xp = 600; assert.ok(c.reach('bagno'));
+  c.stage = 2; assert.equal(c.alone(20, () => 0), null); const big = c.alone(30, () => 0); assert.equal(c.home.broken[big], 2); c.home.coins = 1; assert.equal(c.mend(big), false); c.home.coins = 100; assert.ok(c.mend(big)); assert.ok(c.home.coins < 100);
+  assert.deepEqual([0, 1, 2].map((stage) => new Care({ stage }).manners), [0, 40, 100]); const s = swap(c, Care.adopt('corgi', 'B', 0), 5); assert.equal(s.stairs, false); assert.equal(s.pension[0].stairs, true); assert.equal(new Care(s.pension[0]).stairs, true);
 });

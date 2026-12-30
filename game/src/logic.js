@@ -17,7 +17,7 @@ export const STAGES = [
 // Voci dei menu. `later`: si vede solo un punto interrogativo, il modo per sbloccarle è ancora da decidere.
 export const MENUS = {
   gioca: { palla: { name: 'Pallina' }, comandi: { name: 'Comandi' }, altro: { name: 'Altro', later: true } },
-  pulisci: { spazzola: { name: 'Spazzola' }, bagno: { name: 'Bagnetto', later: true } },
+  pulisci: { spazzola: { name: 'Spazzola' }, bagno: { name: 'Bagnetto' } },
 };
 
 // Comandi. `stage`: età minima; `after`: comando da sapere già abbastanza bene.
@@ -28,6 +28,11 @@ export const SKILLS = {
 };
 const ENOUGH = 60;
 
+// ——— la casa ———
+/** Livello allenatore per il bagno al piano di sopra. */
+export const BATH_LEVEL = 3;
+/** Le cose che può mordicchiare: dove sono e quanto costa ricomprarle. */
+export const RUGS = { tappeto: { name: 'il tappeto', place: 'sotto', price: 25 }, zerbino: { name: 'lo zerbino', place: 'sotto', price: 12 }, scendiletto: { name: 'lo scendiletto', place: 'camera', price: 18 }, tappetino: { name: 'il tappetino del bagno', place: 'bagno', price: 15 } };
 const START = { manzo: 2, carota: 2 }, FOOD_MAX = 9;
 /** Monete per ogni punto: una stellina ne vale cinque. */
 const COINS = 0.5;
@@ -70,14 +75,16 @@ const clamp = (v) => Math.max(0, Math.min(100, v));
 
 export class Care {
   constructor(data) {
-    Object.assign(this, { breed: 'corgi', name: 'Fido', stage: 0, growth: 0, needs: {}, skills: {}, bladder: 20, toilet: 0, outing: 0, puddle: null, outfit: { collar: 'rosso' }, pension: [], home: null, xp: null, born: 0, last: 0 }, data);
+    Object.assign(this, { breed: 'corgi', name: 'Fido', stage: 0, growth: 0, needs: {}, skills: {}, bladder: 20, toilet: 0, outing: 0, puddle: null, stairs: false, manners: null, outfit: { collar: 'rosso' }, pension: [], home: null, xp: null, born: 0, last: 0 }, data);
     // La casa è tua, non del cane: ti segue quando li scambi
-    const h = this.home || {}; this.home = { ready: {}, tasty: {}, day: null, shop: null, bed: 'sabbia', shape: 'ciambella', bowl: 'corallo', ...h, food: { ...(h.food || START) } };
+    const h = this.home || {}; this.home = { ready: {}, tasty: {}, day: null, shop: null, broken: {}, bed: 'sabbia', shape: 'ciambella', bowl: 'corallo', ...h, food: { ...(h.food || START) } };
     const old = this.needs; this.needs = {};
     for (const k in NEEDS) this.needs[k] = Number.isFinite(old[k]) ? clamp(old[k]) : 55;
     for (const k of ['bladder', 'toilet', 'outing']) this[k] = Number.isFinite(this[k]) ? clamp(this[k]) : 0;
     for (const k in SKILLS) this.skills[k] = Number.isFinite(this.skills[k]) ? clamp(this.skills[k]) : 0;
     this.stage = Math.max(0, Math.min(STAGES.length - 1, this.stage | 0));
+    // Educazione: i cani già cresciuti sanno più o meno come ci si comporta
+    this.manners = Number.isFinite(this.manners) ? clamp(this.manners) : [0, 40, 100][this.stage];
     // Chi giocava prima dei livelli parte da quello che ha già fatto
     if (!Number.isFinite(this.xp)) this.xp = this.growth + STAGES.slice(0, this.stage).reduce((s, q) => s + q.grow, 0);
     // Chi giocava prima del negozietto tiene quello che aveva già sbloccato
@@ -158,6 +165,7 @@ export class Care {
     let awake = 0;
     for (let t = from; t < now; t += step) if (!isNight(new Date(t).getHours(), this.stage)) awake += Math.min(step, now - t) / 1000;
     for (const k in NEEDS) this.needs[k] = Math.min(this.needs[k], Math.max(FLOOR, this.needs[k] - CLOSED * awake * this.rate(k)));
+    this.news = this.alone((now - this.last) / 36e5);
     this.bladder = Math.min(this.bladder, 50); // mentre non ci sei si arrangia
     this.last = now;
   }
@@ -173,7 +181,7 @@ export class Care {
 
   grow() {
     if (!this.readyToGrow) return false;
-    this.stage++;
+    this.stage++; this.manners = clamp(this.manners + 25);
     this.growth = 0;
     return true;
   }
@@ -183,6 +191,25 @@ export class Care {
     const { stage, after } = SKILLS[skill];
     if (stage > this.stage) return `Da ${STAGES[stage].name.toLowerCase()}`;
     return after && this.skills[after] < ENOUGH ? `Prima ${SKILLS[after].name}` : null;
+  }
+
+  // ——— marachelle ———
+  /** Può andare in questa stanza? Serve il coraggio di fare le scale, e il bagno deve essere aperto. */
+  reach(place) { return place === 'sotto' || (this.stairs && this.open(place)); }
+  open(place) { return place !== 'bagno' || this.level >= BATH_LEVEL; }
+  /** Quanto è tentato di combinare guai: da cucciolo spesso, da educato mai. */
+  get temptation() { return [0.065, 0.045, 0.025][this.stage] * (1 - this.manners / 100); }
+  /** Beccato sul fatto: impara. Vero se da ora non lo fa più. */
+  scold() { const was = this.manners; this.manners = clamp(was + 17 * (this.trait.learn || 1)); this.gain(10); return was < 100 && this.manners >= 100; }
+  /** Rovina una cosa: 1 morsicata (si ricuce), 2 distrutta (si ricompra). */
+  ruin(id, level) { this.home.broken[id] = Math.max(level, this.home.broken[id] || 0); }
+  /** Aggiusta. Falso se non bastano le monete. */
+  mend(id) { const h = this.home; if (h.broken[id] === 2) { if (h.coins < RUGS[id].price) return false; h.coins -= RUGS[id].price; } delete h.broken[id]; this.earn(5); return true; }
+  /** Che cosa ha combinato mentre il gioco era chiuso, se ha combinato qualcosa. Gli adulti solo dopo un giorno intero. */
+  alone(hours, rnd = Math.random) {
+    const adult = this.stage === 2, list = Object.keys(RUGS).filter((id) => !this.home.broken[id] && this.reach(RUGS[id].place));
+    if (!list.length || rnd() >= (adult ? (hours >= 24 ? 0.6 : 0) : hours >= 5 ? 0.6 * (1 - this.manners / 100) : 0)) return null;
+    const id = list[rnd() * list.length | 0]; this.ruin(id, adult ? 2 : 1); return id;
   }
 
   // ——— pipì ———
