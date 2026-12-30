@@ -1,6 +1,8 @@
 // Il cane: modello low poly costruito da pochi numeri, pose e zampe che restano a terra.
 import * as THREE from 'three';
-import { fur as skin, pelt, bendy, smooth, mesh, group, pearl as ball, mat } from './shapes.js';
+import { fur as skin, mesh, group, pearl as ball, mat } from './shapes.js';
+import { sculpt, field, bodyCoat, faceCoat } from './sculpt.js';
+import { dress } from './wardrobe.js';
 
 // L lunghezza, R torace, leg zampe, H testa, muz muso; `spot` è il punto preferito per le carezze.
 export const BREEDS = {
@@ -49,14 +51,14 @@ export class Dog {
     this.pose = 'stand';
     this.k = { r: 1, f: 1, rz: 0, fz: 0, head: 0, neck: 0, paw: 0, roll: 0 };
     this.look = null; this.joy = 0.4; this.shut = 0; this.gait = 0; this.speed = 0;
-    this.pant = 0; this.jaw = 0; this.tilt = 0; this.t = Math.random() * 9; this.blink = 2; this.yap = 0; this.dirt = 0;
+    this.pant = 0; this.jaw = 0; this.tilt = 0; this.t = Math.random() * 9; this.blink = 2; this.yap = 0; this.dirtU = { value: 0 }; this.outfit = {};
     this.build(breed, stage);
   }
 
   build(breed, stage) {
     const b = BREEDS[breed], a = AGES[stage];
     if (this.tiltG) { this.root.remove(this.tiltG);
-      this.tiltG.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.skeleton) o.skeleton.dispose(); if (o.material && o.material.userData.own) { o.material.map.dispose(); o.material.dispose(); } });
+      this.tiltG.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.skeleton) o.skeleton.dispose(); if (o.material && o.material.userData.own) { o.material.dispose(); } });
     }
     this.root.scale.setScalar(a.s);
     this.size = a.s;
@@ -64,67 +66,61 @@ export class Dog {
     Object.assign(this, { L, R, H, leg, spot: b.spot, fav: b.fav, earsUp: b.ear === 'up' });
     const top = this.tiltG = group(this.root), body = this.body = group(top);
 
-    // Disegno del pelo: ogni funzione restituisce [colore, colore, sfumatura]
-    const edge = (f, e = 0.035) => smooth(-e, e, f);
-    const coat = (x, y, z) => {
-      const u = Math.abs(x) / R, h = y / R, l = z / L;
-      const pale = Math.max(edge(-h - 0.62 - u * 0.35, 0.06), edge(l - 0.35 - 0.42 * u * u - h * 0.1));
-      if (pale > 0.001) return [b.saddle ? b.main : b.mask && h > 0.1 ? b.dark : b.main, b.light, pale];
-      if (b.saddle) return [b.main, b.dark, edge(1 - ((l + 0.1) / 0.37) ** 2 - ((1.05 - h) / 1.3) ** 2, 0.06)];
-      return [b.main, b.dark, b.mask ? smooth(0.1, 0.6, h) : 0.55 * smooth(0.3, 1, h)];
-    };
-    const fluff = b.tail === 'plume' || b.tail === 'curl' ? 1.08 : 1;
-    skin(body, [[-L * 0.52, R * 0.62, R * 0.64, R * 0.08], [-L * 0.45, R * 0.86, R * 0.87, R * 0.03], [-L * 0.3, R * 0.96, R * 0.95],
-      [-L * 0.05, R * 0.91, R * 0.89, R * 0.03], [L * 0.2, R * 1.01 * fluff, R * 1.03 * fluff, -R * 0.01], [L * 0.4, R * 0.95 * fluff, R * 1.0 * fluff, R * 0.04],
-      [L * 0.5, R * 0.68, R * 0.74, R * 0.12]], 12, coat).userData.part = 'body';
-
-    // Schizzi di fango, che si vedono quando è sporco
-    this.mud = [[-0.38, 0.5], [-0.22, 2.7], [-0.05, 0.15], [0.12, 2.3], [0.26, 0.7], [-0.3, 1.7], [0.05, 3.25], [0.3, 2.95], [-0.12, 1.1]].map(([l, a], i) => {
-      const nrm = new THREE.Vector3(Math.cos(a), Math.sin(a), 0), m = ball(body, R * (0.17 + (i % 3) * 0.05), '#6f4e34', nrm.x * R * 0.92, nrm.y * R * 0.92, l * L);
-      m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), nrm); m.castShadow = false; return m;
-    });
-
-    // Collo e testa
-    const nl = R * 0.75 + H * 0.75;
+    // Collo, testa, coda e zampe: qui solo le ossa, la pelle viene dopo tutta insieme
+    const nl = R * 0.75 + H * 0.75, up = leg * 0.6, lo = leg * 0.56;
     const neck = this.neck = group(body, 0, R * 0.32, L * 0.38);
-    const tube = group(neck); tube.rotation.x = -1.0;
-    skin(tube, [[-R * 0.3, R * 0.78, R * 0.8], [nl * 0.5, H * 0.72, H * 0.74], [nl, H * 0.62, H * 0.62]], 8,
-      (x, y) => [b.mask ? b.dark : b.main, b.light, edge(-y / H - 0.12 - Math.abs(x) / H * 0.45, 0.05)]).userData.part = 'body';
-    // Collare
-    const collar = skin(tube, [[nl * 0.42, H * 0.82, H * 0.84], [nl * 0.62, H * 0.78, H * 0.8]], 8, '#ff5d47');
-    collar.userData.part = 'body';
-    ball(tube, H * 0.15, '#ffd057', 0, -H * 0.86, nl * 0.5);
     const head = this.head = group(neck, 0, Math.sin(1) * nl + H * 0.12, Math.cos(1) * nl + H * 0.08);
+    const T = { stub: [2, 0.045, 0.07, 0.2], thin: [6, 0.065, 0.034, 0.1], up: [6, 0.066, 0.036, 0.16], plume: [6, 0.075, 0.05, 0.05], curl: [8, 0.055, 0.046, 0.42] }[b.tail];
+    const [TN, tl, tr] = [T[0], T[1] * a.L, T[2] * a.R], ty = R * 0.48, tz = -L * 0.5;
+    let link = group(body, 0, ty, tz);
+    this.tail = [link]; this.tailBend = T[3];
+    for (let i = 1; i < TN; i++) this.tail.push(link = group(link, 0, 0, -tl));
+    this.legs = [];
+    for (const hind of [true, false]) for (const s of [-1, 1]) {
+      const r = R * (hind ? 0.42 : 0.38), upper = group(top), lower = group(upper, 0, -up, 0), foot = group(lower, 0, -lo, 0);
+      this.legs.push({ upper, lower, foot, hind, s, up, lo, r, x: s * R * (hind ? 0.58 : 0.54), sole: r * 0.36 });
+    }
+
+    // Forme da fondere: [da, a, raggio, raggio, osso, quanto si fonde, larghezza]
+    const fluff = b.tail === 'plume' || b.tail === 'curl' ? 1.06 : 1, K = R * 0.42;
+    const S = [
+      [[0, R * 0.04, -L * 0.36], [0, R * 0.04, -L * 0.08], R * 0.88, R * 0.84, 0, K], [[0, R * 0.04, -L * 0.08], [0, 0, L * 0.2], R * 0.84, R * 0.97 * fluff, 0, K],
+      [[0, 0, L * 0.2], [0, R * 0.05, L * 0.37], R * 0.97 * fluff, R * 0.86 * fluff, 0, K],
+      [[0, R * 0.3, L * 0.36], [0, R * 0.32 + Math.sin(1) * nl, L * 0.38 + Math.cos(1) * nl], R * 0.76, H * 0.6, 1, K],
+    ];
+    const bones = [body, neck], rest = [[0, 0, 0], [0, R * 0.32, L * 0.38]];
+    for (const l of this.legs) {
+      const n = bones.length, z = (l.hind ? -1 : 1) * L * 0.4, { x, r } = l;
+      bones.push(l.upper, l.lower, l.foot); rest.push([x, 0, z], [x, -up, z], [x, -up - lo, z]);
+      S.push([[x, l.hind ? 0 : -R * 0.08, z], [x, -up, z], r * (l.hind ? 1.12 : 0.9), r * 0.66, n, K], [[x, -up, z], [x, -up - lo * 0.92, z], r * 0.66, r * 0.54, n + 1, r * 0.35],
+        [[x, -up - lo + r * 0.14, z], [x, -up - lo + r * 0.1, z + r * 0.62], r * 0.5, r * 0.46, n + 2, r * 0.3, 1.32]);
+    }
+    const plump = b.tail === 'plume' ? [0.9, 1.05, 1.15, 1.1, 0.9, 0.62, 0.34] : b.tail === 'curl' ? [1, 1.06, 1.08, 1.04, 0.96, 0.84, 0.68, 0.5, 0.32] : b.tail === 'stub' ? [1, 0.9, 0.6] : [1, 0.92, 0.83, 0.73, 0.62, 0.5, 0.36];
+    for (let i = 0; i < TN; i++) {
+      S.push([[0, i ? ty : ty * 0.8, i ? tz - i * tl : -L * 0.42], [0, ty, tz - (i + 1) * tl], tr * plump[i], tr * plump[i + 1], bones.length, i ? tr * 0.03 : R * 0.3]);
+      bones.push(this.tail[i]); rest.push([0, ty, tz - i * tl]);
+    }
+    const look = { base: b.main, light: b.light, dark: b.dark }, sock0 = -Math.max(R * 0.95, up * 0.85), skinM = bodyCoat({
+      ...look, R, L, up, lo, saddle: +!!b.saddle, mask: +!!b.mask, socks: +!!b.socks, sock0, sock1: sock0 - lo * 0.4, tailStep: tl, tailN: TN, tip: +!!b.socks }, this.dirtU);
+    const hide = new THREE.SkinnedMesh(sculpt(S, R * 0.1, R * 0.13), skinM);
+    hide.bind(new THREE.Skeleton(bones, rest.map(([x, y, z]) => new THREE.Matrix4().makeTranslation(-x, -y, -z))), new THREE.Matrix4());
+    hide.castShadow = hide.receiveShadow = true; hide.frustumCulled = false; top.add(hide);
+    this.shape = field(S.slice(0, 4)); this.neckRest = rest[1]; this.nl = nl;
+    // Sagoma invisibile per sentire le carezze sul corpo
+    const touch = mesh(body, new THREE.CapsuleGeometry(R * 0.98, L * 0.75, 4, 10), '#ffffff'); touch.rotation.x = Math.PI / 2; touch.visible = false; touch.userData.part = 'body';
 
     const M = H * (0.78 + muz * 0.75);
-    const cheek = b.mask ? 0.3 : b.blaze ? 0.68 : 0.78;
-    const face = (x, y, z) => {
-      const u = Math.abs(x) / H, h = y / H, l = z / H;
-      const muzzle = edge(l - h * 0.9 - u * 0.3 - cheek, 0.05);
-      // Riga bianca che si apre dalla fronte al muso, uguale ai due lati
-      const blaze = b.blaze && h > -0.2 ? edge((0.05 + 0.2 * smooth(-0.1, 0.85, l)) * smooth(-0.5, -0.1, l) - u, 0.022) : 0;
-      return [b.mask ? b.dark : b.main, b.light, Math.max(muzzle, blaze)];
-    };
     skin(head, [[-H * 0.86, H * 0.55, H * 0.55, 0], [-H * 0.6, H * 0.87, H * 0.85, H * 0.02], [-H * 0.12, H * 1.04, H * 0.98, H * 0.04],
-      [H * 0.36, H * 0.96, H * 0.88, 0], [H * 0.66, H * 0.68, H * 0.66, -H * 0.1], [H * 0.84, H * 0.47, H * 0.42, -H * 0.2],
-      [H * 0.84 + (M - H * 0.84) * 0.55, H * 0.4, H * 0.32, -H * 0.24], [M * 0.97, H * 0.32, H * 0.25, -H * 0.25]], 12, face).userData.part = 'head';
+      [H * 0.36, H * 0.96, H * 0.88, 0], [H * 0.66, H * 0.7, H * 0.68, -H * 0.1], [H * 0.84, H * 0.49, H * 0.44, -H * 0.2],
+      [H * 0.84 + (M - H * 0.84) * 0.55, H * 0.4, H * 0.33, -H * 0.24], [M * 0.97, H * 0.32, H * 0.25, -H * 0.24]], 12,
+    faceCoat({ base: b.mask ? b.dark : b.main, light: b.light, H, cheek: b.mask ? 0.3 : b.blaze ? 0.68 : 0.78, blaze: +!!b.blaze, tipZ: M / H }, this.dirtU)).userData.part = 'head';
     // Naso: poggia sulla punta del muso, tutto fuori
     const nose = ball(head, H * 0.165, mat('#2b2024', { roughness: 0.3, flatShading: false }), 0, -H * 0.02, M + H * 0.075);
     nose.scale.set(1.25, 0.85, 0.75); nose.userData.part = 'head';
-    // Bocca: due piccoli archi sotto il naso
-    for (const s of [-1, 1]) {
-      const arc = mesh(head, new THREE.TorusGeometry(H * 0.095, H * 0.016, 6, 12, Math.PI * 0.95), '#4a3431', s * H * 0.093, -H * 0.255, M + H * 0.105);
-      arc.rotation.set(0, s * 0.5, Math.PI + s * 0.05); arc.castShadow = false;
-    }
-
     // Bocca, con la lingua
     const jaw = this.jawG = group(head, 0, -H * 0.38, H * 0.55);
     skin(jaw, [[-H * 0.1, H * 0.32, H * 0.12], [(M - H * 0.55) * 0.6, H * 0.27, H * 0.1], [(M - H * 0.55) * 0.88, H * 0.14, H * 0.06]], 7, b.light).userData.part = 'head';
     this.tongue = skin(jaw, [[0, H * 0.17, H * 0.04], [(M - H * 0.55) * 0.75, H * 0.17, H * 0.045], [(M - H * 0.55) * 1.12, H * 0.12, H * 0.035, -H * 0.12]], 6, '#f2788a', 0, H * 0.1, 0);
-    // Un po' di fango anche davanti: petto, guancia e fronte
-    for (const [par, r, x, y, z] of [[body, R * 0.2, R * 0.38, -R * 0.12, L * 0.5 + R * 0.3], [body, R * 0.15, -R * 0.42, R * 0.16, L * 0.5 + R * 0.27], [head, H * 0.2, -H * 0.86, -H * 0.24, H * 0.42], [head, H * 0.15, H * 0.5, H * 0.7, H * 0.36], [head, H * 0.12, H * 0.74, -H * 0.34, H * 0.5]]) {
-      const m = ball(par, r, '#6f4e34', x, y, z); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(x, y, par === body ? R * 0.9 : z).normalize()); m.castShadow = false; this.mud.unshift(m);
-    }
     this.mouth = group(head, 0, -H * 0.42, M * 0.92);
 
     // Occhi
@@ -161,7 +157,7 @@ export class Dog {
         e.userData.rest = s * -0.22;
       } else {
         inner.rotation.set(Math.PI / 2, 0, 0);
-        skin(inner, [[-es * 0.12, es * 0.12, es * 0.3], [es * 0.3, es * 0.13, es * 0.42], [es * 0.85, es * 0.12, es * 0.46], [es * 1.25, es * 0.07, es * 0.26]], 7,
+        skin(inner, [[-es * 0.1, es * 0.07, es * 0.12], [es * 0.06, es * 0.12, es * 0.27], [es * 0.35, es * 0.13, es * 0.41], [es * 0.85, es * 0.12, es * 0.46], [es * 1.25, es * 0.07, es * 0.26]], 7,
           b.saddle ? b.main : b.dark).userData.part = 'ear';
         e.userData.rest = s * 0.22;
       }
@@ -169,34 +165,16 @@ export class Dog {
       return e;
     });
 
-    // Coda: un pezzo solo, che si piega su più ossa
-    const T = { stub: [1, 0.07, 0.075, 0], thin: [5, 0.08, 0.03, 0.12], up: [5, 0.08, 0.036, 0.2], plume: [5, 0.095, 0.062, 0.06], curl: [6, 0.08, 0.066, 0.6] }[b.tail];
-    const tl = T[1] * a.L, TN = T[0], tr = T[2] * a.R;
-    let at = group(body, 0, R * 0.5, -L * 0.5);
-    this.tail = [at]; this.tailBend = T[3];
-    for (let i = 1; i < TN; i++) this.tail.push(at = group(at, 0, 0, -tl));
-    const fat = b.tail === 'plume' ? [0.75, 0.95, 1.15, 1.2, 0.95, 0.4] : b.tail === 'curl' ? [0.8, 1, 1.05, 1, 0.85, 0.6, 0.3] : b.tail === 'stub' ? [1, 0.75] : [1, 0.9, 0.78, 0.64, 0.5, 0.3];
-    const tailRings = [[tr * 0.6, tr * fat[0], tr * fat[0]], ...fat.map((f, i) => [-i * tl - (i ? 0 : tr * 0.1), tr * f, tr * f])].reverse();
-    const top2 = b.saddle ? b.dark : b.mask ? b.dark : b.main;
-    bendy(body, pelt(tailRings, 7, (x, y, z) => [top2, b.light, b.socks ? edge(-z / tl - TN + (b.tail === 'stub' ? 0.6 : 1.3), 0.15) : b.tail === 'plume' ? 0.7 * smooth(0.2, -0.9, y / tr) : 0]),
-      this.tail, this.tail.map((_, i) => [0, 0, -i * tl]), (x, y, z) => { const s = Math.max(0, -z / tl), i = Math.min(TN - 1, Math.round(s)); return i ? [i - 1, i, smooth(-0.5, 0.5, s - i)] : [0, 0, 0]; });
-
-    // Zampe: un pezzo solo dalla spalla al piede, con il ginocchio che si piega
-    this.legs = [];
-    for (const hind of [true, false]) for (const s of [-1, 1]) {
-      const r = R * (hind ? 0.42 : 0.38), up = leg * 0.6, lo = leg * 0.56;
-      const upper = group(top), lower = group(upper, 0, -up, 0), foot = group(lower, 0, -lo, 0);
-      const parts = pelt([hind ? [-r * 0.55, r * 0.9, r * 1.25] : [-r * 0.1, r * 0.7, r * 0.8], hind ? [up * 0.1, r * 1.04, r * 1.5] : [up * 0.25, r * 0.92, r * 1.02], [up * 0.55, r * 0.88, r * (hind ? 1.14 : 0.95)], [up * 0.95, r * 0.66, r * 0.74],
-        [up + lo * 0.4, r * 0.56, r * 0.58], [up + lo * 0.95, r * 0.6, r * 0.62]], 7,
-      (x, y, z) => [b.main, b.light, b.socks ? smooth(up * 0.55, up + lo * 0.15, z) : smooth(up + lo * 0.35, up + lo * 0.95, z)]);
-      parts[0].rotateX(Math.PI / 2);
-      bendy(top, parts, [upper, lower], [[0, 0, 0], [0, -up, 0]], (x, y) => [0, 1, smooth(up * 0.65, up + lo * 0.35, -y)]);
-      skin(foot, [[-r * 0.5, r * 0.56, r * 0.4, r * 0.16], [r * 0.05, r * 0.76, r * 0.52, r * 0.16], [r * 0.7, r * 0.74, r * 0.44, r * 0.1], [r * 0.98, r * 0.5, r * 0.3, r * 0.02]], 7, b.light);
-      this.legs.push({ upper, lower, foot, hind, s, up, lo, x: s * R * (hind ? 0.58 : 0.54), sole: r * 0.36 });
-    }
     this.parts = [];
     top.traverse((o) => { if (o.userData.part) this.parts.push(o); });
-    this.fit();
+    this.fit(); this.wear(this.outfit);
+  }
+
+  /** Collare e accessori: { collar, neck, head }. */
+  wear(outfit) {
+    this.outfit = { ...outfit };
+    for (const g of this.worn || []) { g.removeFromParent(); g.traverse((o) => o.geometry && o.geometry.dispose()); }
+    this.worn = dress(this, this.outfit);
   }
 
   /** Prova ogni posa e misura quanto alzare il corpo perché niente attraversi il pavimento. */
@@ -206,7 +184,7 @@ export class Dog {
     const lowest = (pose) => {
       this.pose = pose; this.update(9); this.root.updateMatrixWorld(true);
       let m = 9; const v = new THREE.Vector3();
-      this.tiltG.traverse((o) => { if (!o.isMesh || !o.visible) return; const n = o.geometry.attributes.position.count; for (let i = 0; i < n; i += 5) m = Math.min(m, o.getVertexPosition(i, v).applyMatrix4(o.matrixWorld).y); });
+      this.tiltG.traverse((o) => { if (!o.isMesh || !o.visible) return; const n = o.geometry.attributes.position.count; for (let i = 0; i < n; i += 7) m = Math.min(m, o.getVertexPosition(i, v).applyMatrix4(o.matrixWorld).y); });
       return m;
     };
     // Mangiando il muso arriva alla ciotola, non al pavimento
@@ -282,9 +260,6 @@ export class Dog {
     this.head.rotation.x = damp(this.head.rotation.x, -lift - k.neck, 8, dt);
     this.head.rotation.y = damp(this.head.rotation.y, yaw * 0.6, 7, dt);
     this.head.rotation.z = damp(this.head.rotation.z, this.tilt, 6, dt);
-
-    // Fango
-    this.mud.forEach((m, i) => { const u = Math.max(0, Math.min(1, this.dirt * 1.5 - i * 0.06)); m.visible = u > 0.02; m.scale.set(u, u, u * 0.35); });
 
     // Faccia
     this.yap -= dt;

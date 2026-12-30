@@ -9,6 +9,7 @@ export const ICON = {
   pulito: s('<path d="M13 4l2.500 7.500L23 14l-7.500 2.500L13 24l-2.500-7.500L3 14l7.500-2.500z" fill="currentColor"/><path d="M24 20v7M20.500 23.500h7M25 4v5M22.500 6.500h5"/>'),
   goccia: s('<path d="M16 4c5 7 8 11 8 15a8 8 0 0 1-16 0c0-4 3-8 8-15z" fill="#f4c91f" stroke="none"/>'),
   boh: s('<path d="M11 12a5 5 0 1 1 7 4.500c-1.500.700-2 1.500-2 3.500M16 25v.100" stroke-width="3.400"/>'),
+  vesti: s('<path d="M16 11c0-3 4-2.500 4-5.500a3.500 3.500 0 0 0-7 0M16 11L4 21c-1.500 1.500-.500 4 1.500 4h21c2 0 3-2.500 1.500-4z"/>'),
   lucchetto: s('<rect x="7" y="14" width="18" height="13" rx="3" fill="currentColor"/><path d="M11 14v-4a5 5 0 0 1 10 0v4"/>'),
   crocchette: s('<g stroke="none"><circle cx="10" cy="19" r="5" fill="#a9713f"/><circle cx="21" cy="20" r="5.500" fill="#8c5a30"/><circle cx="16" cy="11" r="5" fill="#c08a4e"/></g>'),
   umido: s('<g stroke="none"><rect x="4" y="15" width="12" height="10" rx="3" fill="#8e4632"/><rect x="17" y="14" width="11" height="11" rx="3" fill="#a65a3e"/><rect x="10" y="5" width="12" height="9" rx="3" fill="#7a3828"/></g>'),

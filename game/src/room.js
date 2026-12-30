@@ -41,23 +41,23 @@ function paw(p, color, x, y, z, s = 1) {
 }
 
 export function makeRoom() {
-  const scene = new THREE.Scene(), l = lights(scene), W = '#6fae9f', B = -2.6;
+  const scene = new THREE.Scene(), l = lights(scene), W = '#dbe3d3', B = -2.6;
   scene.background = new THREE.Color('#9ddcf0');
   box(scene, 6, 0.02, 6.2, '#8a5c36', 0, -0.05, 0.5).castShadow = false;
-  planks(scene, -2.8, 2.8, B, 3.6, 0.28, ['#c98f58', '#d29a63', '#bf844e', '#cc935d']);
+  planks(scene, -2.8, 2.8, B, 3.6, 0.28, ['#dcb98d', '#e0be93', '#d8b487', '#debb90']);
   const flat = (...a) => { const m = box(scene, ...a); m.castShadow = false; return m; };
   // Pareti laterali e soffitto
-  for (const x of [-2.75, 2.75]) { flat(0.1, 3.4, 6.4, W, x, 1.7, 0.5); flat(0.13, 0.9, 6.4, '#f3e6cf', x, 0.45, 0.5); flat(0.17, 0.06, 6.4, '#fffaf0', x, 0.92, 0.5); flat(0.17, 0.14, 6.4, '#fffaf0', x, 0.07, 0.5); }
+  for (const x of [-2.75, 2.75]) { flat(0.1, 3.4, 6.4, W, x, 1.7, 0.5); flat(0.17, 0.14, 6.4, '#fffaf0', x, 0.07, 0.5); }
   flat(5.8, 0.1, 6.4, '#f7ecd9', 0, 3.45, 0.5);
   // Parete di fondo, con i buchi veri della finestra e della portafinestra
   const D0 = 0.1, D1 = 1.34, DH = 2.12, wall = (x0, x1, y0, y1) => flat(x1 - x0, y1 - y0, 0.12, W, (x0 + x1) / 2, (y0 + y1) / 2, B - 0.06);
-  wall(-2.8, -2.05, 0.9, 3.4); wall(-0.85, D0, 0.9, 3.4); wall(-2.05, -0.85, 0.9, 1.35); wall(-2.05, -0.85, 2.4, 3.4); wall(D0, D1, DH, 3.4); wall(D1, 2.8, 0.9, 3.4);
-  for (const [a, b] of [[-2.8, D0], [D1, 2.8]]) { const w = b - a, x = (a + b) / 2; flat(w, 0.92, 0.12, '#f3e6cf', x, 0.46, B - 0.045); flat(w, 0.06, 0.16, '#fffaf0', x, 0.92, B - 0.04); flat(w, 0.14, 0.15, '#fffaf0', x, 0.07, B - 0.04); }
+  wall(-2.8, -2.05, 0, 3.4); wall(-0.85, D0, 0, 3.4); wall(-2.05, -0.85, 0, 1.35); wall(-2.05, -0.85, 2.4, 3.4); wall(D0, D1, DH, 3.4); wall(D1, 2.8, 0, 3.4);
+  for (const [a, b] of [[-2.8, D0], [D1, 2.8]]) flat(b - a, 0.14, 0.15, '#fffaf0', (a + b) / 2, 0.07, B - 0.04);
 
   // Finestra sopra il divano
   const win = group(scene, -1.45, 1.875, B);
   for (const [w, h, x, y] of [[1.32, 0.08, 0, 0.55], [1.42, 0.09, 0, -0.56], [0.08, 1.1, -0.63, 0], [0.08, 1.1, 0.63, 0], [0.04, 1.05, 0, 0], [1.2, 0.04, 0, 0.05]]) box(win, w, h, y === -0.56 ? 0.22 : 0.14, '#fffaf0', x, y, 0);
-  const curtain = (x, y, h, n, s) => { for (let i = 0; i < n; i++) box(scene, 0.1, h, 0.06 + (i % 2) * 0.05, i % 2 ? '#f4c04f' : '#eab03b', x + s * i * 0.095, y, B + 0.12); };
+  const curtain = (x, y, h, n, s) => { for (let i = 0; i < n; i++) box(scene, 0.1, h, 0.06 + (i % 2) * 0.05, i % 2 ? '#fbf4e6' : '#f3e9d6', x + s * i * 0.095, y, B + 0.12); };
   curtain(-2.03, 1.82, 1.34, 3, -1); curtain(-0.87, 1.82, 1.34, 3, 1); box(scene, 1.75, 0.04, 0.04, '#a86b3f', -1.45, 2.52, B + 0.12);
 
   // Portafinestra sul giardino
@@ -85,48 +85,38 @@ export function makeRoom() {
   const sunOrb = mesh(scene, new THREE.CircleGeometry(0.7, 20), new THREE.MeshBasicMaterial({ color: '#fff3b8' }), -3.2, 5.6, -14); sunOrb.castShadow = false;
 
   // Divano
-  const sofa = group(scene, -1.5, 0, -2.02);
-  box(sofa, 1.75, 0.26, 0.8, '#e8674f', 0, 0.27, 0); box(sofa, 1.75, 0.55, 0.24, '#dd5b44', 0, 0.62, -0.34).rotation.x = -0.1;
-  for (const s of [-1, 1]) { box(sofa, 0.24, 0.52, 0.86, '#dd5b44', s * 0.84, 0.38, 0); box(sofa, 0.7, 0.13, 0.62, '#f07a63', s * 0.365, 0.45, 0.07); for (const z of [-0.3, 0.32]) box(sofa, 0.07, 0.15, 0.07, '#8a5c36', s * 0.82, 0.07, z); }
-  for (const [x, c, r] of [[-0.52, '#f4c04f', 0.15], [0.5, '#fffaf0', -0.2]]) { const q = box(sofa, 0.36, 0.36, 0.13, c, x, 0.68, -0.12); q.rotation.set(-0.3, 0, r); }
-  const cp = paw(sofa, '#e8674f', 0.5, 0.7, -0.04, 0.6); cp.rotation.set(-0.3, 0, -0.2);
+  const sofa = group(scene, -1.5, 0, -2.02), C1 = '#d98a70', C2 = '#cf7d63';
+  box(sofa, 1.75, 0.26, 0.8, C1, 0, 0.27, 0); box(sofa, 1.75, 0.55, 0.24, C2, 0, 0.62, -0.34).rotation.x = -0.1;
+  for (const s of [-1, 1]) { box(sofa, 0.24, 0.52, 0.86, C2, s * 0.84, 0.38, 0); box(sofa, 0.7, 0.13, 0.62, '#e09a82', s * 0.365, 0.45, 0.07); for (const z of [-0.3, 0.32]) box(sofa, 0.07, 0.15, 0.07, '#b9824c', s * 0.82, 0.07, z); }
+  box(sofa, 0.36, 0.36, 0.13, '#fbf4e6', 0.5, 0.68, -0.12).rotation.set(-0.3, 0, -0.2);
 
   // Lampada a stelo tra divano e porta
   cyl(scene, 0.14, 0.16, 0.03, 12, '#3d4b52', -0.38, 0.015, -2.28); cyl(scene, 0.015, 0.015, 1.5, 6, '#3d4b52', -0.38, 0.77, -2.28);
   const shade = cyl(scene, 0.13, 0.21, 0.26, 12, glow('#ffd98a', 0.3), -0.38, 1.56, -2.28); shade.castShadow = false;
   const lamp = new THREE.PointLight('#ffc476', 0, 6, 1.5); lamp.position.set(-0.3, 1.5, -1.85); scene.add(lamp);
 
-  // Libreria a destra della porta
-  const shelf = group(scene, 2.18, 0, -2.36);
-  box(shelf, 1.0, 1.75, 0.03, '#94592f', 0, 0.9, -0.16);
-  for (const x of [-0.49, 0.49]) box(shelf, 0.05, 1.8, 0.36, '#a86b3f', x, 0.9, 0); for (const y of [0.06, 0.62, 1.18, 1.78]) box(shelf, 1.03, 0.05, 0.36, '#a86b3f', 0, y, 0);
-  for (let r = 0; r < 2; r++) for (let i = 0; i < 8; i++) { const h = 0.3 + ((i * 5 + r * 3) % 4) * 0.035; if (r && i > 4) break; box(shelf, 0.065, h, 0.22, ['#e8674f', '#f4c04f', '#5c8fb0', '#fffaf0', '#8a5b88', '#4f9a57'][(i + r * 2) % 6], -0.4 + i * 0.075, 0.65 + r * 0.56 + h / 2, 0.02); }
-  ball(shelf, 0.11, '#f4c04f', 0.27, 1.32, 0.02); box(shelf, 0.42, 0.36, 0.28, '#d9a066', -0.22, 0.27, 0.03); box(shelf, 0.36, 0.3, 0.28, '#5c8fb0', 0.25, 0.24, 0.03);
-  cyl(shelf, 0.1, 0.075, 0.15, 8, '#fffaf0', 0.2, 1.88, 0); for (let i = 0; i < 6; i++) ball(shelf, 0.09, i % 2 ? '#5fa85c' : '#6fb568', 0.2 + Math.cos(i * 1.6) * 0.09, 2.02 + i * 0.025, Math.sin(i * 1.6) * 0.06, 0);
+  // Mobiletto a destra della porta
+  const shelf = group(scene, 2.18, 0, -2.34);
+  box(shelf, 1.0, 0.72, 0.4, '#fbf4e6', 0, 0.48, 0); for (const x of [-0.25, 0.25]) { box(shelf, 0.46, 0.62, 0.02, '#f3e9d6', x, 0.48, 0.205); ball(shelf, 0.02, '#b9824c', x > 0 ? 0.06 : -0.06, 0.5, 0.225); }
+  box(shelf, 1.04, 0.045, 0.43, '#c99a66', 0, 0.86, 0.005).castShadow = false; for (const x of [-0.42, 0.42]) for (const z of [-0.14, 0.14]) box(shelf, 0.05, 0.13, 0.05, '#c99a66', x, 0.06, z);
+  ['#d98a70', '#7ba0b5', '#e6c36a'].forEach((c, i) => box(shelf, 0.06, 0.27 - i * 0.03, 0.2, c, -0.38 + i * 0.068, 1.015 - i * 0.015, 0));
+  cyl(shelf, 0.1, 0.075, 0.15, 10, '#7ba0b5', 0.24, 0.955, 0); for (let i = 0; i < 6; i++) ball(shelf, 0.09, i % 2 ? '#79ab72' : '#8bb981', 0.24 + Math.cos(i * 1.6) * 0.09, 1.1 + i * 0.03, Math.sin(i * 1.6) * 0.06, 0);
   // Quadretto
-  box(scene, 0.44, 0.52, 0.04, '#7a4b2d', -0.38, 2.12, B + 0.02); box(scene, 0.38, 0.46, 0.05, '#ffd057', -0.38, 2.12, B + 0.02); paw(scene, '#e8674f', -0.38, 2.1, B + 0.05, 0.85);
-
-  // Filo di lucine
-  const bulbs = [];
-  for (let i = 0; i <= 12; i++) {
-    const u = i / 12, x = -2.6 + u * 5.2, y = 3.05 - Math.abs(Math.sin(u * Math.PI * 3)) * 0.2;
-    const b = ball(scene, 0.04, mat('#ffe3a0', { emissive: '#ffc25a', emissiveIntensity: 0.4 }), x, y, B + 0.09, 0); b.castShadow = false; bulbs.push(b);
-  }
+  box(scene, 0.4, 0.5, 0.03, '#c99a66', -0.38, 2.1, B + 0.02); box(scene, 0.35, 0.45, 0.04, '#fffaf0', -0.38, 2.1, B + 0.02); paw(scene, '#d98a70', -0.38, 2.08, B + 0.045, 0.7);
 
   // Tappeto
-  for (const [r, c, y] of [[1.22, '#e98a6c', 0.008], [1.06, '#fbe7cb', 0.014], [0.92, '#e98a6c', 0.02]]) {
-    const m = cyl(scene, r, r, 0.012, 22, c, 0.05, y, 0.1); m.castShadow = false;
+  for (const [r, c, y] of [[1.22, '#7f9fa8', 0.008], [1.12, '#eef0e6', 0.014], [1.07, '#8fadb5', 0.02]]) {
+    const m = cyl(scene, r, r, 0.012, 56, c, 0.05, y, 0.1); m.castShadow = false;
   }
-  const rp = paw(scene, '#fbe7cb', 0.05, 0.03, 0.12, 3); rp.rotation.x = -Math.PI / 2;
 
   // Cuccia, ciotola, ciabatte, cesta dei giochi
   const [cx, cz] = SPOTS.bed, cu = group(scene, cx, 0, cz);
-  cyl(cu, 0.5, 0.54, 0.1, 14, '#5c8fb0', 0, 0.05, 0); cyl(cu, 0.4, 0.4, 0.05, 14, '#fff3dd', 0, 0.105, 0);
-  const rim = mesh(cu, new THREE.TorusGeometry(0.47, 0.1, 6, 16, Math.PI * 1.6), '#5c8fb0', 0, 0.13, 0); rim.rotation.set(-Math.PI / 2, 0, -Math.PI * 0.3); rim.scale.z = 0.75;
+  cyl(cu, 0.5, 0.54, 0.1, 28, '#b9a58c', 0, 0.05, 0); cyl(cu, 0.4, 0.4, 0.05, 28, '#fff3dd', 0, 0.105, 0);
+  const rim = mesh(cu, new THREE.TorusGeometry(0.47, 0.1, 10, 32, Math.PI * 1.6), mat('#c4b199', { flatShading: false }), 0, 0.13, 0); rim.rotation.set(-Math.PI / 2, 0, -Math.PI * 0.3); rim.scale.z = 0.75;
 
   const bowl = group(scene, SPOTS.bowl[0] - 0.32, 0, SPOTS.bowl[1]);
-  box(bowl, 0.5, 0.012, 0.8, '#f4c04f', 0, 0.012, 0);
-  for (const [z, c, inside] of [[-0.18, '#e8674f', '#a8432f'], [0.2, '#5c8fb0', '#8fd6ea']]) {
+  box(bowl, 0.5, 0.012, 0.8, '#e9dcc3', 0, 0.012, 0);
+  for (const [z, c, inside] of [[-0.18, '#d98a70', '#a8604a'], [0.2, '#7ba0b5', '#8fd6ea']]) {
     cyl(bowl, 0.15, 0.19, 0.11, 18, c, 0, 0.07, z); cyl(bowl, 0.135, 0.135, 0.01, 18, inside, 0, 0.122, z);
     mesh(bowl, new THREE.TorusGeometry(0.143, 0.017, 6, 20), c, 0, 0.126, z).rotation.x = Math.PI / 2;
   }
@@ -163,7 +153,7 @@ export function makeRoom() {
     bag.position.y = 0.66 + lift; bag.rotation.z = 1.05 + shake;
   }
 
-  const slipper = () => { const g = new THREE.Group(); box(g, 0.13, 0.03, 0.3, '#5c4a72', 0, 0.02, 0); const t = skin(g, [[-0.02, 0.07, 0.06, 0.02], [0.08, 0.075, 0.06, 0.03], [0.16, 0.05, 0.03, 0.02]], 7, '#8a6fa8', 0, 0.03, 0); t.castShadow = true; return g; };
+  const slipper = () => { const g = new THREE.Group(); box(g, 0.13, 0.03, 0.3, '#8f8578', 0, 0.02, 0); const t = skin(g, [[-0.02, 0.07, 0.06, 0.02], [0.08, 0.075, 0.06, 0.03], [0.16, 0.05, 0.03, 0.02]], 7, '#b3a898', 0, 0.03, 0); t.castShadow = true; return g; };
   const s1 = slipper(), s2 = slipper(); s1.position.set(SPOTS.slipper[0], 0, SPOTS.slipper[1] - 0.25); s1.rotation.y = 0.7; s2.position.set(SPOTS.slipper[0] - 0.22, 0, SPOTS.slipper[1] - 0.12); s2.rotation.y = 0.35; scene.add(s1, s2);
 
   const crate = group(scene, 2.2, 0, 0.6);
@@ -206,7 +196,6 @@ export function makeRoom() {
       scene.background.copy(col('#27325f', '#9ddcf0', day)).lerp(new THREE.Color('#f5a37a'), dusk * 0.6);
       grass.material.color.copy(col('#4c7a72', '#86c06b', day));
       sunOrb.material.color.set(day > 0.3 ? '#fff3b8' : '#f4f1ff');
-      bulbs.forEach((b) => { b.material.emissiveIntensity = 0.3 + (1 - day) * 1.4; });
     },
   };
 }

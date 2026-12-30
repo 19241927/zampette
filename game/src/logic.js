@@ -26,6 +26,11 @@ export const SKILLS = {
 };
 const ENOUGH = 60;
 
+// Livello del giocatore: resta anche se cambi cane. `BREED_LEVEL`: quando una razza arriva al canile.
+export const BREED_LEVEL = { golden: 1, bassotto: 1, husky: 1, beagle: 4, corgi: 7 };
+export const xpFor = (level) => 50 * (level - 1) * (level + 2);
+export const levelOf = (xp) => { let l = 1; while (xp >= xpFor(l + 1)) l++; return l; };
+
 /** Di notte dorme, secondo l'ora vera. I cuccioli vanno a letto prima. */
 export const isNight = (hour, stage) => hour < 7 || hour >= (stage === 0 ? 21 : 22);
 
@@ -36,19 +41,24 @@ const clamp = (v) => Math.max(0, Math.min(100, v));
 
 export class Care {
   constructor(data) {
-    Object.assign(this, { breed: 'corgi', name: 'Fido', stage: 0, growth: 0, needs: {}, skills: {}, bladder: 20, toilet: 0, puddle: null, born: 0, last: 0 }, data);
+    Object.assign(this, { breed: 'corgi', name: 'Fido', stage: 0, growth: 0, needs: {}, skills: {}, bladder: 20, toilet: 0, puddle: null, outfit: { collar: 'rosso' }, xp: null, born: 0, last: 0 }, data);
     const old = this.needs; this.needs = {};
     for (const k in NEEDS) this.needs[k] = Number.isFinite(old[k]) ? clamp(old[k]) : 55;
     for (const k of ['bladder', 'toilet']) this[k] = Number.isFinite(this[k]) ? clamp(this[k]) : 0;
     for (const k in SKILLS) this.skills[k] = Number.isFinite(this.skills[k]) ? clamp(this.skills[k]) : 0;
     this.stage = Math.max(0, Math.min(STAGES.length - 1, this.stage | 0));
+    // Chi giocava prima dei livelli parte da quello che ha già fatto
+    if (!Number.isFinite(this.xp)) this.xp = this.growth + STAGES.slice(0, this.stage).reduce((s, q) => s + q.grow, 0);
   }
 
-  static adopt(breed, name, now) {
-    return new Care({ breed, name: name.trim().slice(0, 14) || 'Fido', born: now, last: now });
+  static adopt(breed, name, now, xp = 0, outfit) {
+    return new Care({ breed, xp, outfit: outfit || { collar: 'rosso' }, name: name.trim().slice(0, 14) || 'Fido', born: now, last: now });
   }
 
   get wants() { return Object.keys(NEEDS); }
+  get level() { return levelOf(this.xp); }
+  get levelProgress() { const a = xpFor(this.level), b = xpFor(this.level + 1); return (this.xp - a) / (b - a); }
+  earn(n) { this.growth += n; this.xp += n; }
   get info() { return STAGES[this.stage]; }
   get progress() { return this.info.grow === Infinity ? 1 : Math.min(1, this.growth / this.info.grow); }
   get readyToGrow() { return this.growth >= this.info.grow; }
@@ -80,7 +90,7 @@ export class Care {
     const before = this.needs[need];
     this.needs[need] = clamp(before + amount);
     const got = this.needs[need] - before;
-    this.growth += got;
+    this.earn(got);
     return got;
   }
 
@@ -106,7 +116,7 @@ export class Care {
   relieve(outside) {
     const needed = this.bladder >= 30;
     this.bladder = 0;
-    if (outside && needed) { this.toilet = clamp(this.toilet + 14); this.growth += 12; }
+    if (outside && needed) { this.toilet = clamp(this.toilet + 14); this.earn(12); }
     return needed;
   }
 

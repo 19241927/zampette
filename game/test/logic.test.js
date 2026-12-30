@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Care, isNight, STAGES, NEEDS, SKILLS } from '../src/logic.js';
+import { Care, levelOf, isNight, STAGES, NEEDS, SKILLS } from '../src/logic.js';
 
 test('ogni età ha gli stessi bisogni, ma con ritmi diversi', () => {
   assert.equal(new Set(STAGES.map((s) => JSON.stringify(s.rate))).size, 3);
@@ -95,4 +95,13 @@ test('impara a fare la pipì fuori, e resiste sempre di più', () => {
   let n = 0; while (c.toilet < 100 && n < 50) { c.bladder = 80; c.relieve(true); n++; }
   assert.equal(n, 8); assert.ok(before < 60); assert.equal(c.patience, Infinity);
   c.bladder = 99; c.away(1e6); assert.ok(!c.needsOut);
+});
+
+test('il livello sale con la cura e resta cambiando cane', () => {
+  assert.deepEqual([0, 199, 200, 500, 900, 2000].map(levelOf), [1, 1, 2, 3, 4, 6]);
+  const c = Care.adopt('husky', 'A', 0);
+  c.needs.fame = 0; c.give('fame', 100); c.earn(120);
+  assert.equal(c.level, 2); assert.ok(c.levelProgress > 0 && c.levelProgress < 1);
+  assert.equal(Care.adopt('golden', 'B', 0, c.xp).level, 2);
+  assert.equal(new Care({ stage: 1, growth: 200 }).xp, 950); // salvataggio di prima dei livelli
 });

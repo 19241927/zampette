@@ -1,0 +1,121 @@
+// Scolpisce il cane come plastilina: tante forme semplici fuse in un'unica superficie, che poi si piega sulle ossa.
+import * as THREE from 'three';
+
+const blend = (a, b, k) => { const h = Math.max(0, k - Math.abs(a - b)) / k; return Math.min(a, b) - h * h * k * 0.25; };
+
+/** Bastoncino arrotondato da `a` a `b`, con raggio che cambia; `wide` lo allarga di lato. */
+function stick([a, b, ra, rb, , , wide = 1], x, y, z) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], px = x - a[0], py = y - a[1], pz = z - a[2];
+  const t = Math.max(0, Math.min(1, (px * dx + py * dy + pz * dz) / (dx * dx + dy * dy + dz * dz || 1)));
+  const ex = (px - dx * t) / wide, ey = py - dy * t, ez = pz - dz * t;
+  return Math.sqrt(ex * ex + ey * ey + ez * ez) - (ra + (rb - ra) * t);
+}
+
+/** `sticks`: [a, b, raggioA, raggioB, osso, fusione, larghezza]. Restituisce la funzione distanza dalla superficie. */
+export const field = (sticks) => (x, y, z) => { let d = 9; for (const s of sticks) d = blend(d, stick(s, x, y, z), s[5]); return d; };
+
+/** Superficie liscia attorno alla forma, con i pesi per piegarla sulle ossa. */
+export function sculpt(sticks, cell, soft) {
+  const f = field(sticks), lo = [9, 9, 9], hi = [-9, -9, -9];
+  for (const [a, b, ra, rb, , , w = 1] of sticks) for (let i = 0; i < 3; i++) { const r = Math.max(ra, rb) * (i ? 1 : w) + cell * 3; lo[i] = Math.min(lo[i], a[i] - r, b[i] - r); hi[i] = Math.max(hi[i], a[i] + r, b[i] + r); }
+  const [nx, ny, nz] = lo.map((l, i) => Math.ceil((hi[i] - l) / cell) + 1), at = (i, j, k) => i + nx * (j + ny * k);
+  const v = new Float32Array(nx * ny * nz).fill(1), B = 4, far = cell * B * 0.9 + sticks[0][5] * 0.3;
+  for (let k = 0; k < nz; k += B) for (let j = 0; j < ny; j += B) for (let i = 0; i < nx; i += B) { // salta i blocchi lontani dalla superficie
+    const c = f(lo[0] + (i + 1.5) * cell, lo[1] + (j + 1.5) * cell, lo[2] + (k + 1.5) * cell), skip = Math.abs(c) > far;
+    for (let c3 = k; c3 < Math.min(nz, k + B); c3++) for (let c2 = j; c2 < Math.min(ny, j + B); c2++) for (let c1 = i; c1 < Math.min(nx, i + B); c1++)
+      v[at(c1, c2, c3)] = skip ? c : f(lo[0] + c1 * cell, lo[1] + c2 * cell, lo[2] + c3 * cell);
+  }
+  const id = new Int32Array(nx * ny * nz).fill(-1), pos = [], nor = [], idx = [], si = [], sw = [];
+  const bones = Math.max(...sticks.map((s) => s[4])) + 1, near = new Float32Array(bones), pick = [0, 0, 0, 0], wt = [0, 0, 0, 0];
+  for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+    let mask = 0; for (let q = 0; q < 8; q++) if (v[at(i + (q & 1), j + (q >> 1 & 1), k + (q >> 2))] < 0) mask |= 1 << q;
+    if (!mask || mask === 255) continue;
+    let n = 0, x = 0, y = 0, z = 0;
+    for (let q = 0; q < 8; q++) for (const e of [1, 2, 4]) {
+      if (q & e || (mask >> q & 1) === (mask >> (q | e) & 1)) continue;
+      const g = (r) => v[at(i + (r & 1), j + (r >> 1 & 1), k + (r >> 2))], a = g(q), t = a / (a - g(q | e));
+      x += (q & 1) + (e === 1 ? t : 0); y += (q >> 1 & 1) + (e === 2 ? t : 0); z += (q >> 2) + (e === 4 ? t : 0); n++;
+    }
+    x = lo[0] + (i + x / n) * cell; y = lo[1] + (j + y / n) * cell; z = lo[2] + (k + z / n) * cell;
+    // Appoggia il punto esattamente sulla superficie
+    const h = cell * 0.5; let gx, gy, gz;
+    for (let it = 0; it < 2; it++) {
+      gx = f(x + h, y, z) - f(x - h, y, z); gy = f(x, y + h, z) - f(x, y - h, z); gz = f(x, y, z + h) - f(x, y, z - h);
+      const l = Math.sqrt(gx * gx + gy * gy + gz * gz) || 1; gx /= l; gy /= l; gz /= l;
+      if (!it) { const d = Math.max(-cell, Math.min(cell, f(x, y, z))); x -= gx * d; y -= gy * d; z -= gz * d; }
+    }
+    id[at(i, j, k)] = pos.length / 3; pos.push(x, y, z); nor.push(gx, gy, gz);
+    near.fill(9); for (const s of sticks) near[s[4]] = Math.min(near[s[4]], stick(s, x, y, z));
+    let sum = 0, first = 0;
+    for (let q = 0; q < 4; q++) { let m = 0; for (let b = 1; b < bones; b++) if (near[b] < near[m]) m = b; if (!q) first = near[m]; pick[q] = m; sum += wt[q] = near[m] > 8 ? 0 : Math.exp((first - near[m]) / soft); near[m] = 9; }
+    for (let q = 0; q < 4; q++) { si.push(pick[q]); sw.push(wt[q] / sum); }
+  }
+  for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) {
+    const s = v[at(i, j, k)] < 0;
+    for (const [e, a, b] of [[[1, 0, 0], [0, 1, 0], [0, 0, 1]], [[0, 1, 0], [0, 0, 1], [1, 0, 0]], [[0, 0, 1], [1, 0, 0], [0, 1, 0]]]) {
+      if (s === v[at(i + e[0], j + e[1], k + e[2])] < 0) continue;
+      const c = (p, q) => id[at(i - a[0] * p - b[0] * q, j - a[1] * p - b[1] * q, k - a[2] * p - b[2] * q)], A = c(1, 1), C = c(0, 1), D = c(0, 0), E = c(1, 0);
+      if (A < 0 || C < 0 || D < 0 || E < 0) continue;
+      s ? idx.push(A, C, D, A, D, E) : idx.push(A, D, C, A, E, D);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
+  g.setIndex(idx);
+  return g;
+}
+
+/** Il pelo è disegnato punto per punto dalla scheda grafica: macchie nitide e simmetriche a ogni distanza. */
+function coat(uniforms, body, dirt) {
+  const m = new THREE.MeshStandardMaterial({ roughness: 0.85 });
+  const u = { ...Object.fromEntries(Object.entries(uniforms).map(([k, v]) => [k, { value: typeof v === 'string' ? new THREE.Color(v) : v }])), dirt };
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, u);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = position;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec3 vRest; uniform float dirt;
+      ${Object.entries(uniforms).map(([k, v]) => `uniform ${typeof v === 'string' ? 'vec3' : 'float'} ${k};`).join('\n')}
+      float edge(float f, float e) { return smoothstep(-e, e, f); }
+      vec3 mud(vec3 c, vec3 q) {
+        float n = sin(q.x * 3.7 + 1.3) * sin(q.y * 3.1 + q.x) * sin(q.z * 3.9 + 0.7) + 0.35 * sin(q.x * 7.1 + q.z * 5.3) * sin(q.y * 6.7 + 2.0);
+        return mix(c, vec3(0.16, 0.085, 0.04), 0.85 * step(0.02, dirt) * smoothstep(0.0, 0.05, n - 1.05 + dirt * 0.85));
+      }
+      vec3 fur(vec3 p) { ${body} }`)
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = fur(vRest);');
+  };
+  m.customProgramCacheKey = () => body;
+  m.userData.own = true;
+  return m;
+}
+
+export const bodyCoat = (u, dirt) => coat(u, `
+  float u = abs(p.x) / R, h = p.y / R, l = p.z / L;
+  vec3 c = mix(base, dark, mask > 0.5 ? smoothstep(0.0, 0.7, h) : 0.4 * smoothstep(0.3, 1.0, h) * (1.0 - saddle));
+  c = mix(c, dark, saddle * edge(1.0 - pow((l + 0.1) / 0.38, 2.0) - pow((1.05 - h) / 1.3, 2.0), 0.03));
+  float t = (-0.5 * L - p.z) / tailStep;                       // coda
+  c = mix(c, dark, max(saddle, mask) * smoothstep(-0.6, 0.2, t));
+  float front = (-0.54 * (p.y - 0.28 * R) + 0.84 * (p.z - 0.36 * L)) / R; // petto e gola
+  float pale = max(edge(front - 0.3 - 0.5 * u * u, 0.05), edge(-h - 0.66 - 0.35 * u, 0.08));
+  float fore = smoothstep(0.08, 0.3, l);
+  float leg = socks > 0.5 ? smoothstep(mix(sock0, -0.5 * R, fore), mix(sock1, -1.0 * R, fore), p.y) : smoothstep(-(up + lo * 0.45), -(up + lo * 0.95), p.y);
+  // La pancia chiara non scende lungo le zampe
+  pale *= 1.0 - smoothstep(0.93, 1.16, -h) * smoothstep(0.2, 0.36, u);
+  pale = max(pale * step(-0.5 * L, p.z), leg);
+  pale = max(pale, tip * smoothstep(tailN - 1.5, tailN - 1.25, t));
+  return mud(mix(c, light, pale), p / R);`, dirt);
+
+export const faceCoat = (u, dirt) => coat(u, `
+  vec3 q = p / H; float u = abs(q.x);
+  float pale = edge(q.z - q.y * 0.9 - u * 0.3 - cheek, 0.04);
+  float w = (0.05 + 0.2 * smoothstep(-0.1, 0.85, q.z)) * smoothstep(-0.45, 0.0, q.z);
+  if (blaze > 0.5 && q.y > -0.2 && q.z > -0.45) pale = max(pale, edge(w - u, 0.018) * smoothstep(-0.45, -0.3, q.z));
+  vec3 c = mud(mix(base, light, pale), q * 1.1 + 2.0);
+  // Bocca: una linea scende dal naso e si apre in un sorriso
+  if (q.z > tipZ - 0.35) {
+    float line = u < 0.02 ? 0.0 : u - 0.0, mouthY = -0.335;
+    float d = q.y < -0.05 && q.y > mouthY ? abs(q.x) : 9.0;
+    vec2 k = vec2(u - 0.115, q.y - mouthY); if (k.y < 0.02) d = min(d, abs(length(k * vec2(1.0, 1.35)) - 0.115));
+    c = mix(c, vec3(0.05, 0.025, 0.025), 1.0 - smoothstep(0.011, 0.02, d));
+  }
+  return c;`, dirt);
