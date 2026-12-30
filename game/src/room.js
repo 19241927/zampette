@@ -4,42 +4,46 @@ import { box, cyl, ball, mesh, group, mat } from './shapes.js';
 import { FOODS, RECIPES, dishOf } from './kitchen.js';
 
 // Misure della stanza: mezza larghezza, parete di fondo, altezza, e la portafinestra sulla parete destra.
-const WX = 1.6, XL = -2.4, B = -2.4, TOP = 2.75, DZ = -0.7, DW = 1.3, DH = 2.1;
+const WX = 1.6, XL = -2.4, B = -2.9, TOP = 2.75, DZ = 0.05, DW = 1.3, DH = 2.1;
 export const DOOR = { x: WX, z0: DZ - DW / 2, z1: DZ + DW / 2, h: DH };
 // Dove può camminare il cane, dentro e fuori, e dove sono le sue cose.
-export const AREA = { x0: -1.1, x1: 1.05, z0: -0.6, z1: 1.35 };
+export const AREA = { x0: -1.3, x1: 1.05, z0: -0.7, z1: 1.8 };
 export const YARD = { x0: WX + 0.9, x1: WX + 3.6, z0: DZ - 1.5, z1: DZ + 1.4 };
-export const SPOTS = { bowl: [0.02, -0.85], bed: [0.78, 0.42], crate: [-1.02, 0.4], door: [WX, DZ], garden: [WX + 1.9, DZ + 0.2], front: [-0.1, 0.95] };
+export const SPOTS = { bowl: [0.02, -0.85], bed: [0.86, 1.0], crate: [-1.8, 0.6], door: [WX, DZ], garden: [WX + 1.9, DZ + 0.2], front: [-0.3, 1.45] };
 /** Cose da aggirare: [x, z, raggio]. */
 export const SOLID = [[...SPOTS.crate, 0.4], [WX + 3.3, DZ + 0.95, 0.4]];
 /** Le stanze: dove si cammina, che cosa si aggira, da dove si entra. */
 export const PLACES = {
   sotto: { name: 'Soggiorno', where: 'in soggiorno', area: AREA, solid: SOLID, way: [-1.95, -0.3] },
+  // `ways`: per ogni stanza vicina, da dove si passa e dove si sparisce
+  corridoio: { name: 'Corridoio', where: 'nel corridoio', area: { x0: -0.4, x1: 0.95, z0: -1.6, z1: 1.3 }, solid: [], ways: { sotto: [[-0.3, -1.25], [-1.03, -1.2]], camera: [[-0.5, -1.9], [-0.5, -2.8]], bagno: [[0.5, -1.9], [0.5, -2.8]] } },
   camera: { name: 'Camera', where: 'in camera', area: { x0: -1.1, x1: 0.85, z0: -0.15, z1: 1.35 }, solid: [[1.35, 0.42, 0.42]], way: [-1.14, -2.05], bed: [0.72, -0.75, 0.5] },
   bagno: { name: 'Bagno', where: 'in bagno', area: { x0: -0.8, x1: 0.95, z0: -0.5, z1: 1.35 }, solid: [[1.25, -0.42, 0.35], [-1.4, 0.4, 0.35]], way: [-1.14, -2.05], tub: [0.45, -1.62] },
 };
-export const RUGS_AT = { tappeto: [-0.12, 0.5], zerbino: [-1.14, -2.06], scendiletto: [-0.3, 0.3], tappetino: [0.3, -0.72] };
+export const RUGS_AT = { zerbino: [-1.14, B + 0.34], scendiletto: [-0.3, 0.3], tappetino: [0.3, -0.72] };
 /** Altezza delle scale: salgono verso il fondo, uno scalino ogni venti centimetri. */
-export const rise = (z) => Math.max(0, Math.min(2.2, (-0.62 - z) * 1));
+export const rise = (z) => Math.max(0, Math.min(2.4, -0.62 - z));
 /** Cose da toccare: [zona a cui ti avvicini con due tocchi, angolo minimo, angolo massimo]. */
 export const THINGS = {
-  porta: ['porta', [-1.54, 0, B - 0.1], [-0.75, 2.06, B + 0.12]], fornelli: ['cucina', [-0.74, 0, B], [0.41, 1.4, B + 0.62]], frigo: ['cucina', [0.41, 0, B], [1.1, 1.82, B + 0.72]],
-  bancone: ['cucina', [0.27, 0, -1.85], [1.6, 1.12, -0.85]], ciotola: ['ciotola', [-0.26, 0, -1.28], [0.3, 0.24, -0.58]], giochi: ['giochi', [-1.38, 0, 0.12], [-0.66, 0.5, 0.72]],
-  cuccia: ['cuccia', [0.24, 0, -0.12], [1.32, 0.28, 0.96]], finestra: ['finestra', [WX - 0.12, 0, DOOR.z0], [WX + 0.1, DH, DOOR.z1]],
-  scale: ['scale', [-2.36, 0, -2.6], [-1.56, 2.4, -0.55]],
-  letto: ['letto', [0.08, 0, -2.4], [1.36, 1, -0.45], 'camera'], uscita: ['uscita', [-1.52, 0, B - 0.1], [-0.76, 2.06, B + 0.12], 'camera'],
-  vasca: ['vasca', [-0.33, 0, -2.05], [1.22, 0.62, -1.18], 'bagno'], uscita2: ['uscita', [-1.52, 0, B - 0.1], [-0.76, 2.06, B + 0.12], 'bagno'],
+  porta: ['porta', [-1.54, 0, B - 0.1], [-0.75, 2.06, B + 0.12]], fornelli: ['cucina', [-0.74, 0, B], [0.92, 1.4, B + 0.62]], frigo: ['cucina', [0.92, 0, B], [1.6, 1.82, B + 0.72]],
+  bancone: ['cucina', [0.3, 0, -1.95], [1.6, 1.12, -0.95]], ciotola: ['ciotola', [-0.26, 0, -1.28], [0.3, 0.24, -0.58]], giochi: ['giochi', [-2.18, 0, 0.27], [-1.42, 0.6, 0.93]],
+  cuccia: ['cuccia', [0.32, 0, 0.46], [1.4, 0.28, 1.54]], finestra: ['finestra', [WX - 0.12, 0, DOOR.z0], [WX + 0.1, DH, DOOR.z1]],
+  scale: ['scale', [-2.36, 0, -3.1], [-1.56, 2.6, -0.55]],
+  letto: ['letto', [0.08, 0, -2.4], [1.36, 1, -0.45], 'camera'], uscita: ['uscita', [-1.52, 0, -2.5], [-0.76, 2.06, -2.28], 'camera'],
+  vasca: ['vasca', [-0.33, 0, -2.05], [1.22, 0.62, -1.18], 'bagno'], uscita2: ['uscita', [-1.52, 0, -2.5], [-0.76, 2.06, -2.28], 'bagno'],
+  versoCamera: ['versoCamera', [-1.06, 0, -2.5], [-0.18, 2.06, -2.3], 'corridoio'], versoBagno: ['versoBagno', [0.18, 0, -2.5], [1.06, 2.06, -2.3], 'corridoio'], giu: ['giu', [-1.35, -0.3, -1.0], [-0.66, 0.95, 0.8], 'corridoio'],
 };
 /** Da dove si guarda una zona: occhio, punto guardato, larghezza in gradi. */
 export const ZOOM = {
-  cucina: [[0.2, 1.62, 0.45], [0.29, 1.0, -2.1], 46], pentola: [[0.2, 1.72, -1.25], [0.22, 0.98, -2.08], 34], tagliere: [[-0.44, 1.72, -1.5], [-0.44, 0.86, -2.1], 33], ciotola: [[0.16, 0.95, 0.75], [0.03, -0.2, -0.85], 32],
-  cuccia: [[0.6, 1.3, 2.15], [0.76, -0.28, 0.42], 40], porta: [[-0.8, 1.45, 0.1], [-1.14, 0.95, -2.4], 34],
-  scale: [[-1.35, 1.5, 2.1], [-1.93, 0.72, -1.4], 36], uscita: [[-0.8, 1.45, 0.3], [-1.14, 0.95, -2.4], 36], letto: [[-0.15, 1.75, 1.35], [0.62, 0.4, -1.3], 46], vasca: [[0.4, 1.4, 0.75], [0.45, 0.42, -1.62], 38],
+  cucina: [[0.38, 1.7, 0.45], [0.44, 0.86, -2.6], 50], pentola: [[0.2, 1.72, -1.75], [0.22, 0.98, -2.58], 34], tagliere: [[-0.44, 1.72, -2.0], [-0.44, 0.86, -2.6], 33], ciotola: [[0.16, 0.95, 0.75], [0.03, -0.2, -0.85], 32],
+  cuccia: [[0.66, 1.3, 2.73], [0.84, -0.28, 1.0], 40], porta: [[-0.8, 1.45, -0.4], [-1.14, 0.95, -2.9], 34], giochi: [[-1.3, 1.12, 1.6], [-1.81, 0.16, 0.57], 36],
+  versoCamera: [[-0.4, 1.5, -0.5], [-0.56, 1.0, -2.8], 38], versoBagno: [[0.4, 1.5, -0.5], [0.56, 1.0, -2.8], 38], giu: [[-0.75, 1.6, -1.9], [-1.03, -0.5, 0.2], 40],
+  scale: [[-1.35, 1.5, 2.1], [-1.93, 0.8, -1.5], 36], uscita: [[-0.8, 1.45, 0.3], [-1.14, 0.95, -2.4], 36], letto: [[-0.15, 1.75, 1.35], [0.62, 0.4, -1.3], 46], vasca: [[0.4, 1.4, 0.75], [0.45, 0.42, -1.62], 38],
 };
 export const COLORS = { corallo: '#d98a70', sole: '#ecbd5a', bosco: '#7fa377', mare: '#7ba0b5', lavanda: '#a68fbd', sabbia: '#c4b199', menta: '#8fc7b0', rosa: '#e3a0b2', notte: '#56618a' };
 export const SHAPES = { ciambella: 'Ciambella', cuscino: 'Cuscino', cesta: 'Cesta' };
 /** Da dove guardi: in casa e affacciato sul giardino. */
-export const EYE = { home: [-0.2, 1.85, 3.75], yard: [WX + 0.05, 1.5, DZ] };
+export const EYE = { sotto: [-0.45, 1.95, 4.8], corridoio: [0, 1.7, 2.2], camera: [-0.2, 1.85, 3.75], bagno: [-0.2, 1.85, 3.75], yard: [WX + 0.05, 1.5, DZ] };
 export const SUN = new THREE.Vector3(-1.7, 3.9, 4.2);
 
 // I colori di casa, un gruppo per ogni cosa: qui si aggancerà «Decora».
@@ -97,7 +101,7 @@ export function makeRoom(style = STYLE) {
   const scene = new THREE.Scene(), l = lights(scene), parts = {};
   scene.background = new THREE.Color('#9ddcf0');
   const flatOn = (p, ...a) => { const m = box(p, ...a); m.castShadow = false; return m; }, flat = (...a) => flatOn(scene, ...a);
-  const Z1 = 4.4, wall = (z0, z1, y0, y1) => flat(0.12, y1 - y0, z1 - z0, style.walls, WX + 0.06, (y0 + y1) / 2, (z0 + z1) / 2);
+  const Z1 = 5.6, wall = (z0, z1, y0, y1) => flat(0.12, y1 - y0, z1 - z0, style.walls, WX + 0.06, (y0 + y1) / 2, (z0 + z1) / 2);
 
   // Pavimento, pareti e soffitto
   const RW = WX - XL, MX = (WX + XL) / 2; flat(RW, 0.02, Z1 - B, '#8a5c36', MX, -0.05, (Z1 + B) / 2);
@@ -107,9 +111,9 @@ export function makeRoom(style = STYLE) {
   wall(B, DOOR.z0, 0, TOP); wall(DOOR.z1, Z1, 0, TOP); wall(DOOR.z0, DOOR.z1, DH, TOP);
   flat(WX + 1.56, 0.12, 0.03, style.trim, (WX - 1.56) / 2, 0.06, B + 0.015); flat(0.03, 0.12, Z1 + 0.6, style.trim, XL + 0.015, 0.06, (Z1 - 0.6) / 2);
   // Scale verso il piano di sopra: attraversano la parete di fondo
-  const SX = (XL - 1.56) / 2, SW2 = -1.56 - XL; for (let i = 0; i < 12; i++) { const z = -0.72 - i * 0.2, y = 0.2 * (i + 1); const f = box(scene, SW2 - 0.02, y, 0.2, '#fbf3e2', SX, y / 2, z - 0.1); f.castShadow = i < 9; box(scene, SW2, 0.035, 0.235, '#c99a66', SX, y, z - 0.09); flat(SW2 * 0.56, 0.012, 0.2, '#b8604a', SX, y + 0.02, z - 0.085); flat(SW2 * 0.56, 0.17, 0.012, '#a5523d', SX, y - 0.1, z + 0.004); }
+  const SX = (XL - 1.56) / 2, SW2 = -1.56 - XL; for (let i = 0; i < 13; i++) { const z = -0.72 - i * 0.2, y = 0.2 * (i + 1); const f = box(scene, SW2 - 0.02, y, 0.2, '#fbf3e2', SX, y / 2, z - 0.1); f.castShadow = i < 9; box(scene, SW2, 0.035, 0.235, '#c99a66', SX, y, z - 0.09); flat(SW2 * 0.56, 0.012, 0.2, '#b8604a', SX, y + 0.02, z - 0.085); flat(SW2 * 0.56, 0.17, 0.012, '#a5523d', SX, y - 0.1, z + 0.004); }
   flat(0.06, 3.6, 1.6, style.walls, -1.53, 1.8, B - 0.8); flat(0.06, 3.6, 1.6, style.walls, XL - 0.03, 1.8, B - 0.8); flat(SW2, 1.6, 0.06, mat('#f6e3b8', { emissive: '#f6e3b8', emissiveIntensity: 0.25 }), SX, 3, B - 0.9); flat(SW2, 0.3, 0.12, style.walls, SX, TOP - 0.02, B - 0.06);
-  for (let i = 0; i < 8; i++) { const z = -0.82 - i * 0.2, y = 0.2 * (i + 1); cyl(scene, 0.016, 0.016, 0.62, 8, '#fffaf0', -1.6, y + 0.31, z); } { const rail = box(scene, 0.055, 0.05, 2.12, '#c99a66', -1.6, 1.54, -1.57); rail.rotation.x = Math.PI / 4; box(scene, 0.085, 0.95, 0.085, '#c99a66', -1.6, 0.475, -0.66); ball(scene, 0.06, '#c99a66', -1.6, 0.99, -0.66, 2); }
+  for (let i = 0; i < 10; i++) { const z = -0.82 - i * 0.2, y = 0.2 * (i + 1); cyl(scene, 0.016, 0.016, 0.62, 8, '#fffaf0', -1.6, y + 0.31, z); } { const rail = box(scene, 0.055, 0.05, 2.8, '#c99a66', -1.6, 1.79, -1.82); rail.rotation.x = Math.PI / 4; box(scene, 0.085, 0.95, 0.085, '#c99a66', -1.6, 0.475, -0.66); ball(scene, 0.06, '#c99a66', -1.6, 0.99, -0.66, 2); }
   for (const [a, b] of [[B, DOOR.z0], [DOOR.z1, Z1]]) flat(0.03, 0.12, b - a, style.trim, WX - 0.015, 0.06, (a + b) / 2);
 
   // Portafinestra: disegnata di fronte e poi girata sulla parete destra, insieme al giardino
@@ -135,7 +139,7 @@ export function makeRoom(style = STYLE) {
   const sunOrb = mesh(g, new THREE.CircleGeometry(0.7, 20), new THREE.MeshBasicMaterial({ color: '#fff3b8' }), -2.2, 6.2, -14); sunOrb.castShadow = false;
 
   // Bancone della cucina
-  const cw = 1.2, cx = 0.92, cz = -1.5, cn = parts.counter = group(scene, cx, 0, cz), C = style.counter;
+  const cw = 1.2, cx = 0.98, cz = -1.62, cn = parts.counter = group(scene, cx, 0, cz), C = style.counter;
   box(cn, cw, 0.84, 0.42, C.body, 0, 0.45, -0.03); flatOn(cn, cw - 0.06, 0.06, 0.36, '#8d7a66', 0, 0.03, -0.03);
   for (let i = 0; i < 3; i++) flatOn(cn, cw / 3 - 0.06, 0.66, 0.02, C.panel, (i - 1) * cw / 3, 0.46, 0.185);
   box(cn, cw + 0.1, 0.06, 0.62, C.top, 0, 0.9, 0.03);
@@ -147,9 +151,12 @@ export function makeRoom(style = STYLE) {
     mesh(st, new THREE.TorusGeometry(0.135, 0.009, 6, 24), style.stools.leg, 0, 0.22, 0).rotation.x = Math.PI / 2; return st;
   });
   // Frigo
-  const fr = parts.fridge = group(scene, 0.74, 0, B + 0.34), F = style.fridge;
+  const fr = parts.fridge = group(scene, WX - 0.34, 0, B + 0.34), F = style.fridge;
   box(fr, 0.66, 1.72, 0.6, F.edge, 0, 0.9, 0); for (const [y, h] of [[0.6, 1.02], [1.44, 0.6]]) { box(fr, 0.64, h, 0.05, F.body, 0, y, 0.32); box(fr, 0.03, 0.24, 0.04, F.handle, -0.25, y > 1 ? 1.32 : 0.9, 0.36); }
   paw(fr, '#d98a70', 0.13, 1.5, 0.348, 0.45);
+
+  // Mobiletto tra i fornelli e il frigo
+  { const m = group(scene, 0.665, 0, B + 0.3), S = style.stove; box(m, 0.52, 0.82, 0.52, S.body, 0, 0.45, 0); box(m, 0.54, 0.05, 0.58, S.top, 0, 0.885, 0.01); for (const [y, h] of [[0.68, 0.18], [0.35, 0.42]]) { flatOn(m, 0.45, h, 0.02, S.panel, 0, y, 0.265); box(m, 0.14, 0.02, 0.03, S.top, 0, y + h / 2 - 0.06, 0.285); } flatOn(m, 0.54, 0.42, 0.015, '#dfe7df', 0, 1.12, -0.285); for (const x of [-0.14, 0.08]) flatOn(m, 0.008, 0.42, 0.004, '#cdd8ce', x, 1.12, -0.276); flatOn(m, 0.54, 0.008, 0.004, '#cdd8ce', 0, 1.12, -0.276); cyl(m, 0.055, 0.045, 0.1, 12, '#d98a70', 0.06, 0.96, -0.08); for (let i = 0; i < 6; i++) ball(m, 0.034, i % 2 ? '#6fae5c' : '#86c06b', 0.06 + Math.cos(i * 1.05) * 0.04, 1.04 + (i % 3) * 0.02, -0.08 + Math.sin(i * 1.05) * 0.04); }
 
   // Cucinetta accanto al frigo: due moduli, uno con il forno e i fornelli
   const kt = parts.stove = group(scene, -0.16, 0, B + 0.3), S = style.stove;
@@ -303,16 +310,14 @@ export function makeRoom(style = STYLE) {
   }
 
   // Cassa dei giochi, con il coperchio aperto
-  const crate = parts.crate = group(scene, SPOTS.crate[0], 0, SPOTS.crate[1]), K = style.crate; crate.rotation.y = 0.35;
+  const crate = parts.crate = group(scene, SPOTS.crate[0], 0, SPOTS.crate[1]), K = style.crate; crate.rotation.y = 0.75;
   box(crate, 0.56, 0.05, 0.4, K.dark, 0, 0.05, 0); for (const s of [-1, 1]) { box(crate, 0.6, 0.3, 0.035, K.wood, 0, 0.17, s * 0.2); box(crate, 0.035, 0.3, 0.4, K.wood, s * 0.283, 0.17, 0); }
   for (const x of [-0.2, 0.2]) box(crate, 0.05, 0.3, 0.02, K.dark, x, 0.17, 0.222);
   const lid = group(crate, 0, 0.33, -0.2); lid.rotation.x = -2.55; box(lid, 0.62, 0.035, 0.42, K.wood, 0, 0, 0.21); paw(crate, '#fffaf0', 0, 0.17, 0.221, 0.6);
-  ball(crate, 0.11, '#e6c36a', -0.13, 0.3, 0.02); ball(crate, 0.09, '#7ba0b5', 0.09, 0.31, -0.06); box(crate, 0.26, 0.05, 0.06, '#d98a70', 0.1, 0.34, 0.09).rotation.set(0.3, 0.5, 0.5);
+  box(crate, 0.53, 0.02, 0.37, '#8a5c36', 0, 0.17, 0).castShadow = false;
 
   // Giochi che si spostano
   const toy = {};
-  toy.ball = new THREE.Group(); ball(toy.ball, 0.075, '#f4d03f', 0, 0, 0, 1); const band = mesh(toy.ball, new THREE.TorusGeometry(0.073, 0.01, 4, 14), '#ffffff'); band.rotation.x = 0.6;
-  toy.bone = new THREE.Group(); { const c = '#fff6e4', r = cyl(toy.bone, 0.022, 0.022, 0.2, 7, c, 0, 0, 0); r.rotation.z = Math.PI / 2; for (const s of [-1, 1]) for (const t of [-1, 1]) ball(toy.bone, 0.034, c, s * 0.105, 0, t * 0.024, 0); }
   toy.sock = new THREE.Group(); { box(toy.sock, 0.08, 0.035, 0.2, '#fffaf0', 0, 0, 0); box(toy.sock, 0.08, 0.035, 0.05, '#e8674f', 0, 0.001, -0.08); box(toy.sock, 0.081, 0.036, 0.03, '#e8674f', 0, 0, 0.0); box(toy.sock, 0.14, 0.035, 0.08, '#fffaf0', 0.04, 0, 0.1); }
   for (const k in toy) { toy[k].visible = false; scene.add(toy[k]); }
 

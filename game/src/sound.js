@@ -29,6 +29,7 @@ export function play(name, pitch = 1) {
   else if (name === 'door') { noise(0.12, 0.16, 500); tone('sine', [[0, 180], [1, 90]], 0.12, 0.25, 0.05); }
   else if (name === 'whine') tone('triangle', [[0, 700 * pitch], [0.4, 980 * pitch], [1, 620 * pitch]], 0.55, 0.16);
   else if (name === 'whistle') { tone('sine', [[0, 1750], [0.5, 2350], [1, 2300]], 0.22, 0.16); tone('sine', [[0, 1900], [0.35, 2750], [1, 1500]], 0.42, 0.18, 0.27); noise(0.6, 0.03, 2600, 0, 3); }
+  else if (name === 'squeak') { tone('triangle', [[0, 900], [0.3, 1700], [1, 1250]], 0.16, 0.12); tone('triangle', [[0, 1300], [1, 800]], 0.1, 0.09, 0.17); }
   else if (name === 'splash') { noise(0.35, 0.3, 900, 0, 0.8); noise(0.25, 0.2, 2200, 0.05, 1); }
   else if (name === 'drops') for (let i = 0; i < 3; i++) noise(0.05, 0.13, 2400 + Math.random() * 1500, i * 0.05, 3);
   else if (name === 'rip') { noise(0.16, 0.22, 1500, 0, 1.2); noise(0.08, 0.16, 2600, 0.1, 2); }

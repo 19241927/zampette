@@ -20,7 +20,6 @@ export const ICON = {
   mela: s('<path d="M16 11c-3-3-11-2-11 6 0 6 5 11 8 11 1.500 0 2-1 3-1s1.500 1 3 1c3 0 8-5 8-11 0-8-8-9-11-6z" fill="#d2483f" stroke="none"/><path d="M16 11c0-3 1-5 3-6" stroke="#6b4634" stroke-width="2.500"/>'),
   zampa: s('<g fill="currentColor" stroke="none"><ellipse cx="16" cy="21" rx="7" ry="6"/><circle cx="6.500" cy="14" r="3"/><circle cx="12.500" cy="8.500" r="3"/><circle cx="19.500" cy="8.500" r="3"/><circle cx="25.500" cy="14" r="3"/></g>'),
   fischietto: s('<path d="M4 11h16l8-4v8l-5 1a8.500 8.500 0 1 1-15.500-1L4 15z" fill="currentColor"/><circle cx="15.500" cy="19" r="3" fill="#fffaf0" stroke="none"/><path d="M8 4v3M13 3v4M3 6l2 2" stroke-width="2.200"/>'),
-  scale: s('<path d="M4 27h6v-6h6v-6h6V9h6" stroke-width="3.400"/><path d="M6 13l6-6M7 7h5v5" stroke-width="2.600"/>'),
   luna: s('<path d="M21 4a12.500 12.500 0 1 0 7 17A11 11 0 0 1 21 4z" fill="#ffe9a8" stroke="none"/><path d="M25 7v4M23 9h4M29 13v2M28 14h2" stroke="#ffe9a8" stroke-width="1.600"/>'),
   casa: s('<path d="M4 15L16 5l12 10M7 13v14h18V13M13 27v-8h6v8"/>'), camera: s('<path d="M3 26V9M3 22h26v4M29 22v-4c0-3-2-5-5-5H12v9" /><circle cx="7.500" cy="16" r="2.500" fill="currentColor"/>'),
   vasca: s('<path d="M3 16h26c0 6-3 10-8 10H11c-5 0-8-4-8-10z" fill="currentColor"/><path d="M7 16V8a3 3 0 0 1 6 0M9 26l-1 3M23 26l1 3"/>'),

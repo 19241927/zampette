@@ -7,6 +7,7 @@ export const GOODS = {
   'neck:bandana': g('Bandana', 1), 'neck:papillon': g('Papillon', 2), 'neck:sciarpa': g('Sciarpa', 1, { late: true }),
   'head:fiocco': g('Fiocco', 1), 'head:berretto': g('Berretto di lana', 1, { late: true }), 'head:fiore': g('Fiore', 2), 'head:cappellino': g('Cappellino', 3), 'head:paglia': g('Cappello di paglia', 3, { late: true }), 'head:occhiali': g('Occhiali', 4), 'head:orecchie': g('Orecchie da coniglio', 4, { late: true }), 'head:cilindro': g('Cilindro', 5, { late: true }), 'head:corona': g('Corona', 6, { price: 200 }),
   'color:corallo': g('Color corallo', 1), 'color:sabbia': g('Color sabbia', 1), 'color:menta': g('Color menta', 1, { late: true }), 'color:mare': g('Color mare', 2), 'color:rosa': g('Color rosa', 2, { late: true }), 'color:sole': g('Color sole', 3), 'color:notte': g('Color notte', 4, { late: true }), 'color:bosco': g('Color bosco', 5), 'color:lavanda': g('Color lavanda', 6),
+  'toy:corda': g('Corda da tirare', 1, { late: true }), 'toy:papera': g('Paperella che fischia', 1, { late: true }), 'toy:frisbee': g('Frisbee', 2, { late: true }), 'toy:orsetto': g('Orsetto', 3, { late: true }), 'toy:riccio': g('Riccio che fischia', 4, { late: true }),
   'shape:ciambella': g('Cuccia a ciambella', 1), 'shape:cuscino': g('Cuccia a cuscino', 3), 'shape:cesta': g('Cuccia a cesta', 5),
 };
 export const PIECES_A_DAY = 3;

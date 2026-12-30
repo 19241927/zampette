@@ -1,5 +1,6 @@
 import { FOODS, combine } from './kitchen.js';
 import { GOODS, stockFor } from './shop.js';
+import { TOYS } from './toys.js';
 
 // Regole del gioco, senza grafica: bisogni, crescita, addestramento.
 export const NEEDS = { fame: 'Pappa', gioco: 'Gioco', coccole: 'Coccole', pulito: 'Pulizia' };
@@ -32,7 +33,7 @@ const ENOUGH = 60;
 /** Livello allenatore per il bagno al piano di sopra. */
 export const BATH_LEVEL = 3;
 /** Le cose che può mordicchiare: dove sono e quanto costa ricomprarle. */
-export const RUGS = { tappeto: { name: 'il tappeto', place: 'sotto', price: 25 }, zerbino: { name: 'lo zerbino', place: 'sotto', price: 12 }, scendiletto: { name: 'lo scendiletto', place: 'camera', price: 18 }, tappetino: { name: 'il tappetino del bagno', place: 'bagno', price: 15 } };
+export const RUGS = { zerbino: { name: 'lo zerbino', place: 'sotto', price: 12 }, scendiletto: { name: 'lo scendiletto', place: 'camera', price: 18 }, tappetino: { name: 'il tappetino del bagno', place: 'bagno', price: 15 } };
 const START = { manzo: 2, carota: 2 }, FOOD_MAX = 9;
 /** Monete per ogni punto: una stellina ne vale cinque. */
 const COINS = 0.5;
@@ -77,12 +78,13 @@ export class Care {
   constructor(data) {
     Object.assign(this, { breed: 'corgi', name: 'Fido', stage: 0, growth: 0, needs: {}, skills: {}, bladder: 20, toilet: 0, outing: 0, puddle: null, stairs: false, manners: null, outfit: { collar: 'rosso' }, pension: [], home: null, xp: null, born: 0, last: 0 }, data);
     // La casa è tua, non del cane: ti segue quando li scambi
-    const h = this.home || {}; this.home = { ready: {}, tasty: {}, day: null, shop: null, broken: {}, bed: 'sabbia', shape: 'ciambella', bowl: 'corallo', ...h, food: { ...(h.food || START) } };
+    const h = this.home || {}; this.home = { ready: {}, tasty: {}, day: null, shop: null, broken: {}, toys: {}, bed: 'sabbia', shape: 'ciambella', bowl: 'corallo', ...h, food: { ...(h.food || START) } };
     const old = this.needs; this.needs = {};
     for (const k in NEEDS) this.needs[k] = Number.isFinite(old[k]) ? clamp(old[k]) : 55;
     for (const k of ['bladder', 'toilet', 'outing']) this[k] = Number.isFinite(this[k]) ? clamp(this[k]) : 0;
     for (const k in SKILLS) this.skills[k] = Number.isFinite(this.skills[k]) ? clamp(this.skills[k]) : 0;
     this.stage = Math.max(0, Math.min(STAGES.length - 1, this.stage | 0));
+    for (const id in this.home.broken) if (!RUGS[id]) delete this.home.broken[id];
     // Educazione: i cani già cresciuti sanno più o meno come ci si comporta
     this.manners = Number.isFinite(this.manners) ? clamp(this.manners) : [0, 40, 100][this.stage];
     // Chi giocava prima dei livelli parte da quello che ha già fatto
@@ -106,6 +108,8 @@ export class Care {
   // ——— negozietto ———
   /** Quello che si vende oggi: resta uguale fino a domani, anche se compri o sali di livello. */
   shop(day) { const h = this.home; if (!h.shop || h.shop.day !== day) h.shop = stockFor(day, this.level, h.owned); return h.shop; }
+  /** I giocattoli che hai: `home.toys` dice quali sono in giro, tutti gli altri sono nella scatola. */
+  get toys() { return Object.keys(TOYS).filter((k) => TOYS[k].own || this.owns(`toy:${k}`)); }
   owns(id) { return this.home.owned.includes(id); }
   /** Compra un ingrediente o una cosa della merce di oggi. Falso se non si può. */
   buy(id) {

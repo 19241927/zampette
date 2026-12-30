@@ -1,5 +1,6 @@
 // Il negozietto: bancone, cassette, scaffali, e il commesso dietro il banco (il tendone gli copre la faccia).
 import * as THREE from 'three';
+import { TOYS, makeToy } from './toys.js';
 import { mat, mesh, group, box, cyl, ball } from './shapes.js';
 import { lights, paw, COLORS } from './room.js';
 import { dress } from './wardrobe.js';
@@ -32,6 +33,7 @@ function goods(g, id, dog) {
     if (k === 'cuscino') { put(ball(s, 0.5, '#c4b199', 0, 0.12, 0, 2), 1, 0.24, 1); paw(s, '#fffaf0', 0, 0.243, 0.02, 1.2).rotation.x = -Math.PI / 2; }
     else { const basket = k === 'cesta'; cyl(s, 0.48, 0.52, 0.1, 20, basket ? '#b9824c' : '#a3937f', 0, 0.05, 0); cyl(s, 0.42, 0.42, 0.05, 20, basket ? '#c4b199' : '#fff3dd', 0, 0.105, 0); for (const y of basket ? [0.1, 0.17, 0.24] : [0.14]) { const t = mesh(s, new THREE.TorusGeometry(0.47, basket ? 0.04 : 0.1, 7, 26, Math.PI * 1.6), smoothMat(basket ? wood : '#c4b199'), 0, y, 0); t.rotation.set(-Math.PI / 2, 0, -Math.PI * 0.7); } }
     s.rotation.x = 0.28; s.position.y = 0.03;
+  } else if (kind === 'toy') { const s = group(g, 0, TOYS[k].y * 1.25 + (k === 'frisbee' ? 0.1 : 0), 0); s.scale.setScalar(1.25); s.add(makeToy(k)); s.rotation.set(k === 'frisbee' ? 1.1 : 0, ['papera', 'riccio'].includes(k) ? -0.7 : 0.15, 0);
   } else { // l'accessorio su un manichino di legno
     const worn = dress(dog, { collar: 'azzurro', [kind]: k }), it = worn[kind === 'head' ? 1 : 0], { H } = dog;
     cyl(g, 0.06, 0.07, 0.018, 14, wood, 0, 0.009, 0); cyl(g, 0.012, 0.012, 0.1, 8, wood, 0, 0.06, 0);
