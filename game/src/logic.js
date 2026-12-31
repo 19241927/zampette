@@ -78,9 +78,9 @@ const clamp = (v) => Math.max(0, Math.min(100, v));
 
 export class Care {
   constructor(data) {
-    Object.assign(this, { breed: 'corgi', name: 'Fido', stage: 0, growth: 0, needs: {}, skills: {}, bladder: 20, toilet: 0, outing: 0, puddle: null, stairs: false, nerve: 0, leash: 0, moves: [], star: null, groove: 0, manners: null, outfit: { collar: 'rosso' }, pension: [], home: null, xp: null, born: 0, last: 0 }, data);
+    Object.assign(this, { breed: 'corgi', name: 'Fido', stage: 0, growth: 0, needs: {}, skills: {}, bladder: 20, toilet: 0, outing: 0, puddle: null, stairs: false, nerve: 0, leash: 0, moves: [], star: null, groove: 0, flap: 0, manners: null, outfit: { collar: 'rosso' }, pension: [], home: null, xp: null, born: 0, last: 0 }, data);
     // La casa è tua, non del cane: ti segue quando li scambi
-    const h = this.home || {}; this.home = { ready: {}, tasty: {}, day: null, shop: null, broken: {}, toys: {}, finds: {}, walks: 0, wins: 0, dry: 0, bed: 'sabbia', shape: 'ciambella', bowl: 'corallo', water: 100, towel: 'azzurro', sponge: 'classica', photos: {}, plates: {}, ...h, food: { ...(h.food || START) } };
+    const h = this.home || {}; this.home = { ready: {}, tasty: {}, day: null, shop: null, broken: {}, toys: {}, finds: {}, walks: 0, wins: 0, dry: 0, look: {}, decor: {}, bed: 'sabbia', shape: 'ciambella', bowl: 'corallo', water: 100, towel: 'azzurro', sponge: 'classica', photos: {}, plates: {}, ...h, food: { ...(h.food || START) } };
     if (!Number.isFinite(this.home.water)) this.home.water = 100; this.home.water = clamp(this.home.water);
     const old = this.needs; this.needs = {};
     for (const k in NEEDS) this.needs[k] = Number.isFinite(old[k]) ? clamp(old[k]) : 55;
@@ -92,7 +92,7 @@ export class Care {
     // Educazione: i cani già cresciuti sanno più o meno come ci si comporta
     this.manners = Number.isFinite(this.manners) ? clamp(this.manners) : [0, 40, 100][this.stage];
     // Da cucciolo le scale sono troppo alte: si imparano da adolescente, in tre lezioni
-    if (!this.stage) this.stairs = false; this.nerve = Math.max(0, Math.min(2, this.nerve | 0));
+    if (!this.stage) this.stairs = false; this.flap = Math.max(0, Math.min(3, this.flap | 0)); this.nerve = Math.max(0, Math.min(2, this.nerve | 0));
     // Chi giocava prima dei livelli parte da quello che ha già fatto
     if (!Number.isFinite(this.xp)) this.xp = this.growth + STAGES.slice(0, this.stage).reduce((s, q) => s + q.grow, 0);
     // Chi giocava prima del negozietto tiene quello che aveva già sbloccato
@@ -123,7 +123,7 @@ export class Care {
     const h = this.home, s = h.shop, food = FOODS[id], price = (food || GOODS[id]).price;
     if (h.coins < price || !s) return false;
     if (food) { if (!(s.left[id] > 0) || (h.food[id] || 0) >= FOOD_MAX) return false; s.left[id]--; h.food[id] = (h.food[id] || 0) + 1; }
-    else { if (!s.goods.includes(id) || this.owns(id)) return false; h.owned.push(id); }
+    else { if (!s.goods.includes(id) || this.owns(id)) return false; h.owned.push(id); const [kind, k] = id.split(':'); if (kind === 'decor') h.decor[k] = 'sotto'; }
     h.coins -= price; return true;
   }
 
@@ -173,20 +173,26 @@ export class Care {
   /** Tempo passato con il gioco chiuso. Le ore di sonno non contano. */
   away(now) {
     const step = 900e3, from = Math.max(this.last, now - 4 * 864e5);
-    let awake = 0;
+    let awake = 0; const fed = this.needs.fame;
     for (let t = from; t < now; t += step) if (!isNight(new Date(t).getHours(), this.stage)) awake += Math.min(step, now - t) / 1000;
     for (const k in NEEDS) this.needs[k] = Math.min(this.needs[k], Math.max(FLOOR, this.needs[k] - CLOSED * awake * this.rate(k)));
-    this.home.water = Math.max(Math.min(this.home.water, 10), this.home.water - awake / 3600 * 6); // qualche sorso anche quando non ci sei
+    this.home.water = Math.max(Math.min(this.home.water, 10), this.home.water - awake / 3600 * 6 * this.thrift); // qualche sorso anche quando non ci sei
+    if (this.owns('up:dispenser')) this.needs.fame = Math.max(this.needs.fame, Math.min(fed, 50)); // ci pensa il distributore
     this.news = this.alone((now - this.last) / 36e5);
     this.bladder = Math.min(this.bladder, 50); // mentre non ci sei si arrangia
     this.last = now;
   }
 
   // ——— acqua ———
+  /** Con la ciotola grande l'acqua dura più del doppio. */
+  get thrift() { return this.owns('up:ciotolona') ? 0.42 : 1; }
+  /** Sa uscire da solo dalla porticina? Si impara da adulto, in tre lezioni. */
+  get free() { return this.stage === 2 && this.flap >= 3 && this.owns('up:porticina'); }
+  get canLearnFlap() { return this.stage === 2 && this.flap < 3 && this.owns('up:porticina'); }
   /** La ciotola dell'acqua è quasi vuota? */
   get dry() { return this.home.water <= 25; }
   /** Un sorso: l'acqua cala. Ritorna quanta ne ha bevuta davvero. */
-  sip(n) { const got = Math.min(n, this.home.water); this.home.water -= got; this.bladder = Math.max(this.bladder, Math.min(60, this.bladder + got * 0.4)); return got; }
+  sip(n) { const got = Math.min(n, this.home.water); this.home.water -= got * this.thrift; this.bladder = Math.max(this.bladder, Math.min(60, this.bladder + got * 0.4)); return got; }
 
   /** Soddisfa un bisogno. Fa crescere solo la cura che serviva davvero. */
   give(need, amount) {
@@ -283,7 +289,7 @@ export class Care {
 export function trial(care, now) {
   const c = new Care(JSON.parse(JSON.stringify(care)));
   Object.assign(c, { stage: 2, growth: 0, xp: xpFor(TOP_LEVEL), last: now }); for (const k in SKILLS) c.skills[k] = 100;
-  c.moves = Object.keys(SPECIALS); Object.assign(c.home, { prova: true, coins: 5000, owned: Object.keys(GOODS), food: Object.fromEntries(Object.keys(FOODS).map((k) => [k, FOOD_MAX])), ready: { ...c.home.ready, umido: 2, poltiglia: 1 }, tasty: { ...c.home.tasty, umido: 3 } });
+  c.moves = Object.keys(SPECIALS); Object.assign(c.home, { prova: true, decor: Object.keys(c.home.decor).length ? c.home.decor : { pianta: 'sotto', lucine: 'sotto', mensola: 'sotto' }, coins: 5000, owned: Object.keys(GOODS), food: Object.fromEntries(Object.keys(FOODS).map((k) => [k, FOOD_MAX])), ready: { ...c.home.ready, umido: 2, poltiglia: 1 }, tasty: { ...c.home.tasty, umido: 3 } });
   return c;
 }
 

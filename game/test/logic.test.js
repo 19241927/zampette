@@ -252,3 +252,12 @@ test('asciugamani e spugne: ognuno ha il suo articolo in negozio, tranne quello 
     assert.equal(Care.adopt('golden', 'A', 0).home[kind], own);
   }
 });
+
+test('la casa: mobili, ciotola grande, distributore e porticina', () => {
+  const c = Care.adopt('golden', 'A', 0); c.home.coins = 1000; c.home.shop = { day: 1, food: [], left: {}, goods: ['decor:pianta', 'up:ciotolona', 'up:dispenser'] };
+  c.home.water = 50; c.sip(10); assert.equal(c.home.water, 40); assert.ok(c.buy('decor:pianta') && c.buy('up:ciotolona') && c.buy('up:dispenser')); assert.deepEqual(c.home.decor, { pianta: 'sotto' }); c.sip(10); assert.ok(c.home.water > 35);
+  c.needs.fame = 80; c.away(1e9); assert.equal(c.needs.fame, 50); c.needs.fame = 20; c.away(2e9); assert.ok(c.needs.fame <= 20);
+  c.home.owned.push('up:porticina'); assert.ok(!c.free && !c.canLearnFlap); c.stage = 2; assert.ok(c.canLearnFlap); c.flap = 3; assert.ok(c.free && !c.canLearnFlap);
+  const old = new Care({ xp: 9000, home: { food: {} } }); assert.ok(!old.owns('decor:pianta') && !old.owns('up:porticina')); assert.deepEqual([old.flap, old.home.look, old.home.decor], [0, {}, {}]);
+  for (let d = 0; d < 60; d++) assert.ok(stockFor(d, 3, []).goods.some((k) => /^(floor|decor|up):/.test(k)));
+});

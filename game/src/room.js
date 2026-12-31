@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { box, cyl, ball, mesh, group, mat, melt } from './shapes.js';
 import { FOODS, RECIPES, dishOf } from './kitchen.js';
 import { makeServe } from './serve.js';
+import { makeFeeder, makeFlap } from './decor.js';
 import { carve, bitOf, bitsFor, makePlating, SEG } from './chef.js';
 
 // Misure della stanza: mezza larghezza, parete di fondo, altezza, e la portafinestra sulla parete destra.
@@ -13,7 +14,7 @@ export const AREA = { x0: -1.55, x1: 1.05, z0: -0.7, z1: 2.7 };
 export const YARD = { x0: WX + 0.9, x1: WX + 3.6, z0: DZ - 1.5, z1: DZ + 1.4 };
 export const SPOTS = { bowl: [-0.4, 0.02], bed: [0.32, 2.25], crate: [-2.09, 2.05], door: [WX, DZ], garden: [WX + 1.9, DZ + 0.2], front: [-0.4, 1.7] };
 /** Cose da aggirare: [x, z, raggio]. */
-export const SOLID = [[...SPOTS.crate, 0.4], [0.62, -0.5, 0.42], [1.2, -0.5, 0.42], [0.66, 0, 0.17], [1.24, 0, 0.17], [-0.4, 0.02, 0.15], [0.04, 0.02, 0.15], [WX + 3.3, DZ + 0.95, 0.4]];
+export const SOLID = [[...SPOTS.crate, 0.4], [0.62, -0.5, 0.42], [1.2, -0.5, 0.42], [0.66, 0, 0.17], [1.24, 0, 0.17], [-0.4, 0.02, 0.15], [0.04, 0.02, 0.15], [-0.4, -0.31, 0.1], [WX + 3.3, DZ + 0.95, 0.4]];
 /** Le stanze: dove si cammina, che cosa si aggira, da dove si entra. */
 export const PLACES = {
   sotto: { name: 'Soggiorno', where: 'in soggiorno', area: AREA, solid: SOLID, way: [-1.95, -0.3] },
@@ -96,16 +97,30 @@ export function paw(p, color, x, y, z, s = 1) {
 
 /** I due colori di un piatto pronto. */
 const looks = (dish) => { const r = RECIPES[dish]; return r ? r.sets[0].map((k) => FOODS[k].color) : ['#6d6a3f', '#8f8a58']; };
+/** I materiali delle pareti di una stanza, che si possono ridipingere. */
+export function paintable(base) {
+  const WM = new THREE.MeshStandardMaterial({ color: base, flatShading: true, roughness: 0.9 }), WL = new THREE.MeshStandardMaterial({ color: base, emissive: base, emissiveIntensity: 0.12, flatShading: true, roughness: 0.9 });
+  return { WM, WL, paint(c) { WM.color.set(c || base); WL.color.set(c || base); WL.emissive.set(c || base); } };
+}
+export const FLOORS = { noce: ['#9a6b46', '#a0714b', '#926441', '#9d6e48'], grigio: ['#c3bcb0', '#cac3b7', '#bcb5a9', '#c7c0b4'], ciliegio: ['#b5714f', '#bc7855', '#ad6a49', '#b97552'] };
+/** Un pavimento di assi che si può cambiare: ogni volta si rifà e si fonde in un pezzo solo. Solo la faccia sopra: i fianchi bucavano i tappeti. */
+export function flooring(scene, areas, base) {
+  let g = null, now;
+  const set = (k) => { if (g && now === k) return; now = k; if (g) { g.traverse((o) => o.geometry && o.geometry.dispose()); g.removeFromParent(); } g = group(scene); for (const a of areas) planks(g, ...a, FLOORS[k] || base); for (const o of g.children) o.geometry.setIndex([...o.geometry.index.array.slice(12, 18)]); melt(g); };
+  set(null); return set;
+}
+
 export function makeRoom(style = STYLE) {
   const scene = new THREE.Scene(), l = lights(scene), parts = {};
   scene.background = new THREE.Color('#9ddcf0');
   const flatOn = (p, ...a) => { const m = box(p, ...a); m.castShadow = false; return m; }, flat = (...a) => flatOn(scene, ...a);
-  const Z1 = 5.6, wall = (z0, z1, y0, y1) => flat(0.12, y1 - y0, z1 - z0, style.walls, WX + 0.06, (y0 + y1) / 2, (z0 + z1) / 2);
+  const { paint, WM, WL } = paintable(style.walls), seats = new THREE.MeshStandardMaterial({ color: style.stools.seat, flatShading: true, roughness: 0.9 });
+  const Z1 = 5.6, wall = (z0, z1, y0, y1) => flat(0.12, y1 - y0, z1 - z0, WM, WX + 0.06, (y0 + y1) / 2, (z0 + z1) / 2);
 
   // Pavimento, pareti e soffitto
   const RW = WX - XL, MX = (WX + XL) / 2; flat(RW, 0.02, Z1 - B, '#8a5c36', MX, -0.05, (Z1 + B) / 2);
-  planks(scene, XL, WX - 0.01, B, Z1, RW / 15, style.floor);
-  flat(0.1, TOP, Z1 - B, mat(style.walls, { emissive: style.walls, emissiveIntensity: 0.12 }), XL - 0.05, TOP / 2, (Z1 + B) / 2); flat(WX + 1.56, TOP, 0.12, style.walls, (WX - 1.56) / 2, TOP / 2, B - 0.06);
+  const setFloor = flooring(scene, [[XL, WX - 0.01, B, Z1, RW / 15]], style.floor);
+  flat(0.1, TOP, Z1 - B, WL, XL - 0.05, TOP / 2, (Z1 + B) / 2); flat(WX + 1.56, TOP, 0.12, WM, (WX - 1.56) / 2, TOP / 2, B - 0.06);
   // Il soffitto è aperto sopra le scale: guardando su si vede il piano di sopra
   const cm = new THREE.MeshStandardMaterial({ color: '#fbf6ea', emissive: '#fbf1de' }), HX = -1.53, HZ = -0.75, ceil = flat(WX + 0.15 - HX, 0.1, Z1 - B, cm, (WX + 0.15 + HX) / 2, TOP + 0.05, (Z1 + B) / 2); flat(HX - XL + 0.12, 0.1, Z1 - HZ, cm, (HX + XL - 0.08) / 2, TOP + 0.05, (Z1 + HZ) / 2);
   { const U = 2.6, UT = 4.9, ZB = -4.5, XR = 0.4, w = mat('#efe4cc', { emissive: '#efe4cc', emissiveIntensity: 0.2 }), cx = (XL + XR) / 2; flat(0.1, UT - TOP, HZ - ZB, w, XL - 0.05, (UT + TOP) / 2, (HZ + ZB) / 2); flat(XR - XL, UT - U, 0.1, w, cx, (UT + U) / 2, ZB - 0.05); flat(0.1, UT - TOP - 0.08, HZ - ZB, w, XR + 0.05, (UT + TOP + 0.08) / 2, (HZ + ZB) / 2); flat(XR - XL + 0.2, 0.1, HZ - ZB + 0.2, cm, cx, UT + 0.05, (HZ + ZB) / 2);
@@ -118,7 +133,7 @@ export function makeRoom(style = STYLE) {
   flat(WX + 1.56, 0.12, 0.03, style.trim, (WX - 1.56) / 2, 0.06, B + 0.015); flat(0.03, 0.12, Z1 + 0.6, style.trim, XL + 0.015, 0.06, (Z1 - 0.6) / 2);
   // Scale verso il piano di sopra: attraversano la parete di fondo
   const SX = (XL - 1.56) / 2, SW2 = -1.56 - XL; for (let i = 0; i < 13; i++) { const z = -0.72 - i * 0.2, y = 0.2 * (i + 1); const f = box(scene, SW2 - 0.02, y, 0.2, '#fbf3e2', SX, y / 2, z - 0.1); f.castShadow = i < 9; box(scene, SW2, 0.035, 0.235, '#c99a66', SX, y, z - 0.09); flat(SW2 * 0.56, 0.012, 0.2, '#b8604a', SX, y + 0.02, z - 0.085); flat(SW2 * 0.56, 0.17, 0.012, '#a5523d', SX, y - 0.1, z + 0.004); }
-  flat(0.06, 2.55, 1.6, style.walls, -1.53, 1.275, B - 0.8); flat(0.06, 2.75, 1.6, style.walls, XL - 0.03, 1.375, B - 0.8);
+  flat(0.06, 2.55, 1.6, WM, -1.53, 1.275, B - 0.8); flat(0.06, 2.75, 1.6, WM, XL - 0.03, 1.375, B - 0.8);
   for (let i = 0; i < 10; i++) { const z = -0.82 - i * 0.2, y = 0.2 * (i + 1); cyl(scene, 0.016, 0.016, 0.62, 8, '#fffaf0', -1.6, y + 0.31, z); } { const rail = box(scene, 0.055, 0.05, 2.8, '#c99a66', -1.6, 1.79, -1.82); rail.rotation.x = Math.PI / 4; box(scene, 0.085, 0.95, 0.085, '#c99a66', -1.6, 0.475, -0.66); ball(scene, 0.06, '#c99a66', -1.6, 0.99, -0.66, 2); }
   for (const [a, b] of [[B, DOOR.z0], [DOOR.z1, Z1]]) flat(0.03, 0.12, b - a, style.trim, WX - 0.015, 0.06, (a + b) / 2);
 
@@ -152,7 +167,7 @@ export function makeRoom(style = STYLE) {
   cyl(cn, 0.15, 0.09, 0.08, 16, '#fffaf0', -0.42, 0.97, 0); ball(cn, 0.06, '#e2705a', -0.46, 1.03, 0.02); ball(cn, 0.06, '#f0b64a', -0.37, 1.03, -0.02); ball(cn, 0.055, '#8bb95e', -0.42, 1.04, 0.07);
   // Sgabelli
   parts.stools = [-0.32, 0.26].map((x) => {
-    const st = group(scene, cx + x, 0, cz + 0.52); cyl(st, 0.16, 0.15, 0.06, 20, style.stools.seat, 0, 0.62, 0);
+    const st = group(scene, cx + x, 0, cz + 0.52); cyl(st, 0.16, 0.15, 0.06, 20, seats, 0, 0.62, 0);
     for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + i * Math.PI / 2, k = cyl(st, 0.016, 0.018, 0.61, 8, style.stools.leg, Math.cos(a) * 0.12, 0.3, Math.sin(a) * 0.12); k.rotation.set(Math.sin(a) * -0.09, 0, Math.cos(a) * 0.09); }
     mesh(st, new THREE.TorusGeometry(0.135, 0.009, 6, 24), style.stools.leg, 0, 0.22, 0).rotation.x = Math.PI / 2; return st;
   });
@@ -381,13 +396,24 @@ export function makeRoom(style = STYLE) {
   const col = (a, b, u) => new THREE.Color(a).lerp(new THREE.Color(b), u);
   // Quello che non si muove mai diventa un pezzo unico
   melt(scene); melt(door); melt(g, true); for (const o of [...leaves, cn, fr, ...parts.stools]) melt(o, true); melt(crate);
+  // Miglioramenti: ciotola grande, distributore, porticina nell'anta di sinistra
+  let feeder = null, flap = null, swing = 0;
+  function upgrade(own, tall) {
+    WB.scale.setScalar(own('up:ciotolona') ? 1.24 : 1); if (own('up:dispenser') && !feeder) { feeder = makeFeeder(); feeder.position.set(0, 0, -0.13); bowl.add(feeder); }
+    if (own('up:porticina') && (!flap || flap.tall !== tall)) { if (flap) flap.g.removeFromParent(); const q = makeFlap(tall); q.position.set(-DW / 4 + 0.01 - (-(DW / 2 - 0.04)), 0, 0.004); leaves[0].add(q); flap = { g: q, f: q.userData.f, tall }; }
+  }
   let open = 0;
   return {
+    /** Colori scelti da te: `wall` e `tint` sono colori o null, `floor` il nome di un pavimento. */
+    look(wall, floor, tint) { paint(wall); setFloor(floor); seats.color.set(tint || style.stools.seat); }, upgrade,
+    /** Quanto è spinta la porticina: 1 verso fuori, -1 verso dentro. */
+    push(v) { swing = v; }, flapZ: DZ - DW / 4 + 0.01,
     scene, toy, parts, serve, bowl: fillBowl, water: fillWater, bag: holdBag, setBed, setBowl, cooking, prep, potAt, puddle, doorOpen: false,
     /** Porta e luce, secondo l'ora vera; `yard` porta le ombre in giardino. */
     light(hour, dt, yard) {
       open += ((this.doorOpen ? 1 : 0) - open) * Math.min(1, dt * 5);
       leaves[0].rotation.y = open * 1.75; leaves[1].rotation.y = -open * 1.75;
+      if (flap) { const f = flap.f; f.v = ((f.v || 0) + (swing * 1.35 - f.rotation.x) * dt * 90) * Math.exp(-dt * 6); f.rotation.x += f.v * Math.min(dt, 0.04); }
       l.sun.target.position.set(yard ? WX + 2 : 0, 0, yard ? DZ : 0); l.sun.position.copy(SUN).add(l.sun.target.position);
       const day = Math.max(0, Math.min(1, Math.min((hour - 6) / 2, (20.5 - hour) / 2.5)));
       const dusk = Math.max(0, 1 - Math.abs(hour - 19) / 1.6);
