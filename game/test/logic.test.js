@@ -275,3 +275,9 @@ test('la casa: mobili, ciotola grande, distributore e porticina', () => {
   const old = new Care({ xp: 9000, home: { food: {} } }); assert.ok(!old.owns('decor:pianta') && !old.owns('up:porticina')); assert.deepEqual([old.flap, old.home.look, old.home.decor], [0, {}, {}]);
   for (let d = 0; d < 60; d++) assert.ok(stockFor(d, 3, []).goods.some((k) => /^(floor|decor|up|yard):/.test(k)));
 });
+
+test('chi comincia ha solo il collare; chi giocava già tiene i suoi accessori', () => {
+  const worn = (c) => c.home.owned.filter((k) => /^(neck|head):/.test(k)), c = Care.adopt('golden', 'A', 0);
+  assert.deepEqual(worn(c), []); assert.deepEqual(worn(new Care(JSON.parse(JSON.stringify(c)))), []); assert.ok(worn(new Care({ xp: 9000, home: { food: {} } })).length > 3);
+  const mine = new Care({ xp: 9000, home: { food: {}, owned: ['neck:bandana', 'head:corona'] } }); assert.deepEqual(worn(mine), ['neck:bandana', 'head:corona']); assert.deepEqual(worn(swap(mine, Care.adopt('corgi', 'B', 0), 5)), ['neck:bandana', 'head:corona']);
+});

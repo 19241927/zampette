@@ -107,7 +107,7 @@ export class Care {
     const H = this.home, lv = this.level;
     if (H.prova && !H.owned) Object.assign(H, { owned: Object.keys(GOODS), coins: 5000, food: Object.fromEntries(Object.keys(FOODS).map((k) => [k, FOOD_MAX])) });
     if (H.prova) H.owned = [...new Set([...H.owned, ...Object.keys(GOODS)])]; // la prova ha sempre tutto, anche le novità
-    if (!H.owned) H.owned = Object.keys(GOODS).filter((k) => GOODS[k].level <= lv && !GOODS[k].late);
+    if (!H.owned) H.owned = Object.keys(GOODS).filter((k) => GOODS[k].level <= lv && !GOODS[k].late && (h.food || !/^(neck|head):/.test(k))); // chi comincia adesso ha solo il collare
     if (!H.known) H.known = [...(lv > 1 ? ['umido'] : []), ...(lv > 2 ? ['verdure'] : [])];
     if (!Number.isFinite(H.coins)) H.coins = 60 + 20 * (lv - 1);
   }
