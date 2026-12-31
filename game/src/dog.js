@@ -75,6 +75,7 @@ const POSES = {
   bow: { r: 1.08, f: 0.42, rz: 0, fz: 0.85, head: 0.35, arch: -0.6 },
   eat: { r: 1.07, f: 0.72, rz: 0, fz: 0.3, head: -0.8, neck: 1.0 },
   paw: { r: 0.34, f: 1.14, rz: 0.6, fz: -0.04, head: 0.12, paw: 1, arch: 1 },
+  zampa: { r: 1.1, f: 1.12, rz: 0, fz: 0.05, head: -0.05, paw: 0.62 }, // in piedi, con una zampa che spinge avanti
   pee: { arch: 0.8, r: 0.55, f: 1.08, rz: 0.12, fz: 0, head: 0.1 },
   su: { r: 0.95, f: 1, rz: 0.3, fz: 0.45, head: 0.1, neck: 0.15, up: 1, arch: 0.25 },
   duck: { r: 0.94, f: 0.8, rz: 0, fz: 0.05, head: -0.1, neck: 0.85, tuck: 1 }, // testa e coda basse, per passare dalla porticina
@@ -126,7 +127,7 @@ export class Dog {
     this.pose = 'stand';
     this.k = { arch: 0, up: 0, r: 1, f: 1, rz: 0, fz: 0, head: 0, neck: 0, paw: 0, roll: 0, tuck: 0 };
     this.look = null; this.joy = 0.4; this.shut = 0; this.gait = 0; this.speed = 0;
-    this.pant = 0; this.jaw = 0; this.tilt = 0; this.t = Math.random() * 9; this.blink = 2; this.yap = 0; this.flip = 0; this.hop = 0; this.bend = 0; this.worm = null; this.wormK = 0; this.land = null; this.lean = 0; this.wagP = Math.random() * 6; this.wagA = 0.2; this.puff = 0; this.arms = null; this.armK = 0; this.armAt = [[0, 0, 0], [0, 0, 0]]; this.dirtU = { value: 0 }; this.gapeU = { value: 0 }; this.outfit = {};
+    this.pant = 0; this.jaw = 0; this.tilt = 0; this.t = Math.random() * 9; this.blink = 2; this.yap = 0; this.flip = 0; this.hop = 0; this.bend = 0; this.worm = null; this.wormK = 0; this.land = null; this.lean = 0; this.wagP = Math.random() * 6; this.wagA = 0.2; this.puff = 0; this.arms = null; this.armK = 0; this.armAt = [[0, 0, 0], [0, 0, 0]]; this.dirtU = { value: 0 }; this.gapeU = { value: 0 }; this.cross = 0; this.crossK = 0; this.moodU = { value: new THREE.Vector2() }; this.outfit = {};
     this.build(breed, stage, coat);
   }
 
@@ -212,7 +213,7 @@ export class Dog {
     const M = H * (0.78 + muz * (0.75 - 0.19 * Math.max(0, Math.min(1, (b.muz - 0.42) / 0.3))));
     const skullS = skullOf(F, H, M), front = (x, y) => seek(skullS, [x * H, y * H, H * 3], [0, 0, -1]), bald = F.fur ? skullOf({ ...F, fur: 0 }, H, M) : skullS, side = (s, y, z) => seek(bald, [s * H * 3, y * H, z * H], [-s, 0, 0]), tint = b.mask ? b.dark : b.main;
     this.mug = mesh(head, carved(`testa ${breed}${stage}`, () => { const g = sculpt(skullS, H * (F.fur || F.flew || F.ruff ? 0.06 : 0.07), H * 0.1); g.deleteAttribute('skinIndex'); g.deleteAttribute('skinWeight'); return g; }),
-      faceCoat({ barry: F.barry || 0, base: tint, light: b.snout || b.light, dark: b.dark, spots: b.spots || 0, H, cheek: b.cheek || (b.mask ? 0.3 : b.blaze ? 0.68 : 0.78), blaze: b.blaze ? F.bw : 0, tipZ: M / H, noseY: front(0, F.my + F.m1 * 0.62)[0][1] / H - 0.03, smile: Math.min(0.15, (F.jx + F.jo) * 0.36), soft: F.soft, slope: F.slope, ring: F.ring, eyeX: F.ex, eyeY: F.ey }, this.dirtU, this.gapeU)); this.mug.userData.part = 'head';
+      faceCoat({ tuft: b.curly ? 1 : 0, barry: F.barry || 0, base: tint, light: b.snout || b.light, dark: b.dark, spots: b.spots || 0, H, cheek: b.cheek || (b.mask ? 0.3 : b.blaze ? 0.68 : 0.78), blaze: b.blaze ? F.bw : 0, tipZ: M / H, noseY: front(0, F.my + F.m1 * 0.62)[0][1] / H - 0.03, smile: Math.min(0.15, (F.jx + F.jo) * 0.36), soft: F.soft, slope: F.slope, ring: F.ring, eyeX: F.ex, eyeY: F.ey }, this.dirtU, this.gapeU, this.moodU)); this.mug.userData.part = 'head';
     // Naso: poggia sulla punta del muso, tutto fuori
     const tipN = front(0, F.my + F.m1 * 0.62)[0], nose = ball(head, H * 0.155 * F.no, mat('#2b2024', { roughness: 0.3, flatShading: false }), 0, tipN[1], tipN[2] - H * 0.035);
     nose.scale.set(1.2, 0.86, 0.6); nose.userData.part = 'head';
@@ -240,7 +241,7 @@ put(er, eyeball(er, F.ir, icy), 0, 0.62);
       arc.castShadow = false;
       const brow = ball(e, er * 0.4, b.brow || (b.mask || b.saddle || breed === 'bassotto' ? b.light : b.dark), -s * er * 0.1, er * 1.45, -er * 0.1);
       brow.scale.set(1.3, 0.55, 0.5); brow.rotation.z = -s * F.sad * 0.8; brow.castShadow = false;
-      return { at: e, open, arc, brow, y: er * 1.5 };
+      return { at: e, open, arc, brow, y: er * 1.5, s, tilt: brow.rotation.z, bz: brow.position.z };
     });
 
     // Orecchie
@@ -452,7 +453,7 @@ put(er, eyeball(er, F.ir, icy), 0, 0.62);
       e.open.visible = !shut; e.arc.visible = shut;
       e.arc.rotation.z = sleepy ? Math.PI : 0;
       e.open.scale.y = this.blink < 0 ? 0.12 : 1;
-      e.brow.position.y = e.y * (1 + this.joy * 0.1);
+      { const q = this.crossK = damp(this.crossK, this.cross, 5, dt); e.brow.position.y = e.y * (1 + this.joy * 0.1 - q * 0.22); e.brow.rotation.z = e.tilt + e.s * q * 0.75; e.brow.position.z = e.bz + q * e.y * 0.22; }
     }
     const open = Math.max(this.jaw, this.yap > 0 ? 0.9 : 0, this.pant * (0.55 + 0.2 * Math.sin(t * 9)));
     this.gapeU.value = damp(this.gapeU.value, open, 18, dt);

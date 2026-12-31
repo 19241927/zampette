@@ -70,14 +70,14 @@ export function sculpt(sticks, cell, soft) {
 }
 
 /** Il pelo è disegnato punto per punto dalla scheda grafica: macchie nitide e simmetriche a ogni distanza. */
-function coat(uniforms, body, dirt, gape = { value: 0 }) {
+function coat(uniforms, body, dirt, gape = { value: 0 }, mood = { value: new THREE.Vector2() }) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.85 });
-  const u = { ...Object.fromEntries(Object.entries(uniforms).map(([k, v]) => [k, { value: typeof v === 'string' ? new THREE.Color(v) : v }])), dirt, gape };
+  const u = { ...Object.fromEntries(Object.entries(uniforms).map(([k, v]) => [k, { value: typeof v === 'string' ? new THREE.Color(v) : v }])), dirt, gape, mood, mug: { value: uniforms.H || 1 } };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest; attribute float wiped; varying float vWiped;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = position; vWiped = wiped;');
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest; attribute float wiped; varying float vWiped; uniform vec2 mood; uniform float mug;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = position; vWiped = wiped; if (mood.y > 0.001) { float s = sign(position.x); vec3 e = (position / mug - vec3(s * 0.56, -0.34, 0.42)) / 0.62; transformed += normalize(vec3(s, -0.06, 0.5)) * mug * 0.46 * mood.y * exp(-dot(e, e) * 1.7) * smoothstep(0.04, 0.32, abs(position.x) / mug); }');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vRest; varying float vWiped; uniform float dirt; uniform float gape;
+      varying vec3 vRest; varying float vWiped; uniform float dirt; uniform float gape; uniform vec2 mood;
       ${Object.entries(uniforms).map(([k, v]) => `uniform ${typeof v === 'string' ? 'vec3' : 'float'} ${k};`).join('\n')}
       float edge(float f, float e) { return smoothstep(-e, e, f); }
       float mudMask = 0.0;
@@ -142,7 +142,8 @@ export const bodyCoat = (u, dirt) => coat(u, `
   c *= 1.0 - 0.42 * smoothstep(0.045, 0.012, abs(fx - 0.23 * foot) / foot) * smoothstep(0.62, 0.82, hz / foot) * smoothstep(0.62, 0.4, fy / foot);
   return mud(c, p / R, clamp(0.12 - p.y / (up + lo), 0.0, 1.0));`, dirt);
 
-export const faceCoat = (u, dirt, gape) => coat(u, `
+/** `mood`: quanto è viola (x) e quanto ha le guance gonfie (y). */
+export const faceCoat = (u, dirt, gape, mood) => coat(u, `
   vec3 q = p / H; float u = abs(q.x);
   float pale = edge(q.z - q.y * slope - u * 0.3 - cheek - 0.03 * (haze(q * 9.0) - 0.5), soft);
   float w = blaze * (0.05 + 0.2 * smoothstep(-0.1, 0.85, q.z)) * smoothstep(-0.3, 0.1, q.z);
@@ -169,4 +170,9 @@ export const faceCoat = (u, dirt, gape) => coat(u, `
     vec2 k = vec2(u - smile, q.y - mouthY); if (k.y < 0.02) d = min(d, abs(length(k * vec2(1.0, 1.35)) - smile));
     c = mix(c, vec3(0.05, 0.025, 0.025), 1.0 - smoothstep(0.011, 0.02, d));
   }
-  return c;`, dirt, gape);
+  if (mood.x > 0.0) { // come nei manga: un alone viola che sfuma dalla fronte e tre lineette dritte da un lato
+    float down = smoothstep(0.02, 0.85, q.y + tuft * 0.34 + 0.08 * (1.0 - u)) * smoothstep(-0.5, 0.2, q.z); c = mix(c, vec3(0.2, 0.09, 0.42), down * 0.7 * mood.x);
+    float g = (q.x + (tuft > 0.5 ? 0.0 : 0.36) + (tuft > 0.5 ? 0.0 : 0.09) * (q.y - 0.6)) / 0.13, n = clamp(floor(g + 0.5), -1.0, 1.0), low = 0.4 - 0.18 * tuft + 0.05 * abs(n);
+    c = mix(c, vec3(0.012, 0.006, 0.02), smoothstep(0.02, 0.012, abs(g - n) * 0.13) * smoothstep(low, low + 0.02, q.y) * smoothstep(0.86, 0.84, q.y) * step(0.0, q.z) * smoothstep(0.35, 0.6, mood.x));
+  }
+  return c;`, dirt, gape, mood);

@@ -1,4 +1,4 @@
-import { FOODS, combine } from './kitchen.js';
+import { FOODS, RECIPES, combine } from './kitchen.js';
 import { GOODS, stockFor } from './shop.js';
 import { TOYS } from './toys.js';
 import { FINDS } from './treasures.js';
@@ -49,24 +49,24 @@ export const starsOf = (xp) => Math.floor(xp / 10);
 // `BREED_LEVEL`: quando una razza arriva al canile.
 export const BREED_LEVEL = { golden: 1, bassotto: 1, husky: 1, labrador: 2, shiba: 3, beagle: 4, dalmata: 5, carlino: 6, corgi: 7, border: 8, barboncino: 9, pastore: 10, chihuahua: 11, bulldog: 12, samoiedo: 13, sanbernardo: 14 };
 export const TOP_LEVEL = 14;
-/** Il carattere di ogni razza. `rate`: quanto calano i bisogni; `give`: quanto rende una cura; `learn` e `toilet`: quanto impara; `speed`: quanto corre; `habit`: che cosa fa spesso da solo; `yard` e `out`: che cosa fa in giardino; `loves`: il suo piatto preferito. */
+/** Il carattere di ogni razza. `rate`: quanto calano i bisogni; `give`: quanto rende una cura; `learn` e `toilet`: quanto impara; `speed`: quanto corre; `habit`: che cosa fa spesso da solo; `yard` e `out`: che cosa fa in giardino; `hates`: quello che detesta; `loves`: il suo piatto preferito. */
 export const TRAITS = {
-  golden: { breed: 'Golden retriever', name: 'Coccolone', does: 'Le coccole valgono di più, e viene spesso a chiedertele.', give: { coccole: 1.4 }, habit: 'beg', yard: 'rotola', out: 'si rotola nell\'erba a pancia in su', loves: 'polloverdure' },
-  bassotto: { breed: 'Bassotto', name: 'Dormiglione', does: 'Appena può schiaccia un pisolino, e si stanca poco di stare in casa.', rate: { gioco: 0.7 }, habit: 'nap', yard: 'scava', out: 'scava buche come un matto', loves: 'polpettone' },
-  husky: { breed: 'Husky', name: 'Chiacchierone', does: 'Ulula quando gli va. Ha tanta energia: vuole giocare spesso.', rate: { gioco: 1.3 }, habit: 'howl', yard: 'ulula', out: 'ulula verso il cielo', loves: 'salmoneriso' },
-  labrador: { breed: 'Labrador', name: 'Golosone', does: 'Ha fame prima degli altri e controlla di continuo la ciotola.', rate: { fame: 1.3 }, give: { fame: 1.15 }, habit: 'food', yard: 'mela', out: 'fa la posta alle mele dell\'albero', loves: 'spezzatino' },
-  shiba: { breed: 'Shiba inu', name: 'Indipendente', does: 'Sta bene anche da solo: vuole poche coccole e si sporca poco.', rate: { coccole: 0.6, pulito: 0.75 }, habit: 'pose', yard: 'posa', out: 'si mette in posa e controlla tutto', loves: 'salmonepatate' },
-  beagle: { breed: 'Beagle', name: 'Fiuto da record', does: 'Annusa ogni angolo e impara in fretta a fare la pipì fuori.', toilet: 1.4, habit: 'sniff', yard: 'scova', out: 'segue le tracce fino all\'albero, e a volte scova lo scoiattolo', loves: 'umido' },
-  dalmata: { breed: 'Dalmata', name: 'Velocissimo', does: 'Corre più di tutti e ogni tanto parte a razzo per casa.', speed: 1.3, rate: { gioco: 1.2 }, habit: 'zoom', yard: 'corri', out: 'corre in tondo a tutta velocità', loves: 'pollo' },
-  carlino: { breed: 'Carlino', name: 'Russatore', does: 'Fa tanti pisolini e russa forte. Non si allontana mai molto da te.', rate: { gioco: 0.7 }, habit: 'snore', yard: 'sole', out: 'si schiaccia un pisolino al sole', loves: 'dolcetto' },
-  corgi: { breed: 'Corgi', name: 'Sederino ballerino', does: 'Balla da solo in mezzo alla stanza. Giocare lo rende felicissimo.', give: { gioco: 1.35 }, habit: 'dance', yard: 'balla', out: 'fa il suo balletto sull\'erba', loves: 'risocarne' },
-  border: { breed: 'Border collie', name: 'Genio', does: 'Impara i comandi molto più in fretta degli altri.', learn: 1.6, rate: { gioco: 1.2 }, habit: 'play', yard: 'corri', out: 'corre in tondo, come se avesse un gregge', loves: 'frittata' },
-  barboncino: { breed: 'Barboncino', name: 'Elegantone', does: 'Resta pulito a lungo e si mette in posa per farsi ammirare.', rate: { pulito: 0.45 }, habit: 'pose', yard: 'posa', out: 'si mette in posa tra i fiori', loves: 'vellutata' },
-  pastore: { breed: 'Pastore tedesco', name: 'Ubbidiente', does: 'Impara bene comandi e pipì fuori, e fa la guardia alla porta.', learn: 1.3, toilet: 1.3, habit: 'guard', yard: 'guardia', out: 'fa la guardia allo steccato', loves: 'spezzatino' },
-  chihuahua: { breed: 'Chihuahua', name: 'Vocione', does: 'Abbaia a tutto, anche alla porta chiusa. Mangia pochissimo.', rate: { fame: 0.7 }, habit: 'bark', yard: 'guardia', out: 'abbaia a tutto quello che passa oltre lo steccato', loves: 'verdure' },
-  bulldog: { breed: 'Bulldog francese', name: 'Pigrone', does: 'Vuole giocare poco e dormire molto. Le coccole gli bastano.', speed: 0.85, rate: { gioco: 0.55 }, habit: 'nap', yard: 'sole', out: 'si schiaccia un pisolino al sole', loves: 'polpettone' },
-  samoiedo: { breed: 'Samoiedo', name: 'Nuvola di pelo', does: 'Perde ciuffi ovunque, ma spazzolarlo rende tantissimo.', rate: { pulito: 1.2 }, give: { pulito: 1.5 }, habit: 'shed', yard: 'rotola', out: 'si rotola nell\'erba e lascia ciuffi', loves: 'salmonepatate' },
-  sanbernardo: { breed: 'San Bernardo', name: 'Gigante buono', does: 'Si sdraia vicino a te e resta lì. Mangia parecchio.', speed: 0.85, rate: { fame: 1.2 }, give: { coccole: 1.25 }, habit: 'lean', yard: 'sole', out: 'si sdraia al fresco e non si muove più', loves: 'risocarne' },
+  golden: { breed: 'Golden retriever', name: 'Coccolone', does: 'Le coccole valgono di più, e viene spesso a chiedertele.', give: { coccole: 1.4 }, habit: 'beg', yard: 'rotola', out: 'si rotola nell\'erba a pancia in su', loves: 'polloverdure', hates: 'salmonepatate' },
+  bassotto: { breed: 'Bassotto', name: 'Dormiglione', does: 'Appena può schiaccia un pisolino, e si stanca poco di stare in casa.', rate: { gioco: 0.7 }, habit: 'nap', yard: 'scava', out: 'scava buche come un matto', loves: 'polpettone', hates: 'vellutata' },
+  husky: { breed: 'Husky', name: 'Chiacchierone', does: 'Ulula quando gli va. Ha tanta energia: vuole giocare spesso.', rate: { gioco: 1.3 }, habit: 'howl', yard: 'ulula', out: 'ulula verso il cielo', loves: 'salmoneriso', hates: 'polpettone' },
+  labrador: { breed: 'Labrador', name: 'Golosone', does: 'Ha fame prima degli altri e controlla di continuo la ciotola.', rate: { fame: 1.3 }, give: { fame: 1.15 }, habit: 'food', yard: 'mela', out: 'fa la posta alle mele dell\'albero', loves: 'spezzatino', hates: 'verdure' },
+  shiba: { breed: 'Shiba inu', name: 'Indipendente', does: 'Sta bene anche da solo: vuole poche coccole e si sporca poco.', rate: { coccole: 0.6, pulito: 0.75 }, habit: 'pose', yard: 'posa', out: 'si mette in posa e controlla tutto', loves: 'salmonepatate', hates: 'risocarne' },
+  beagle: { breed: 'Beagle', name: 'Fiuto da record', does: 'Annusa ogni angolo e impara in fretta a fare la pipì fuori.', toilet: 1.4, habit: 'sniff', yard: 'scova', out: 'segue le tracce fino all\'albero, e a volte scova lo scoiattolo', loves: 'umido', hates: 'frittata' },
+  dalmata: { breed: 'Dalmata', name: 'Velocissimo', does: 'Corre più di tutti e ogni tanto parte a razzo per casa.', speed: 1.3, rate: { gioco: 1.2 }, habit: 'zoom', yard: 'corri', out: 'corre in tondo a tutta velocità', loves: 'pollo', hates: 'polpettone' },
+  carlino: { breed: 'Carlino', name: 'Russatore', does: 'Fa tanti pisolini e russa forte. Non si allontana mai molto da te.', rate: { gioco: 0.7 }, habit: 'snore', yard: 'sole', out: 'si schiaccia un pisolino al sole', loves: 'dolcetto', hates: 'salmoneriso' },
+  corgi: { breed: 'Corgi', name: 'Sederino ballerino', does: 'Balla da solo in mezzo alla stanza. Giocare lo rende felicissimo.', give: { gioco: 1.35 }, habit: 'dance', yard: 'balla', out: 'fa il suo balletto sull\'erba', loves: 'risocarne', hates: 'frittata' },
+  border: { breed: 'Border collie', name: 'Genio', does: 'Impara i comandi molto più in fretta degli altri.', learn: 1.6, rate: { gioco: 1.2 }, habit: 'play', yard: 'corri', out: 'corre in tondo, come se avesse un gregge', loves: 'frittata', hates: 'pollo' },
+  barboncino: { breed: 'Barboncino', name: 'Elegantone', does: 'Resta pulito a lungo e si mette in posa per farsi ammirare.', rate: { pulito: 0.45 }, habit: 'pose', yard: 'posa', out: 'si mette in posa tra i fiori', loves: 'vellutata', hates: 'polpettone' },
+  pastore: { breed: 'Pastore tedesco', name: 'Ubbidiente', does: 'Impara bene comandi e pipì fuori, e fa la guardia alla porta.', learn: 1.3, toilet: 1.3, habit: 'guard', yard: 'guardia', out: 'fa la guardia allo steccato', loves: 'spezzatino', hates: 'salmoneriso' },
+  chihuahua: { breed: 'Chihuahua', name: 'Vocione', does: 'Abbaia a tutto, anche alla porta chiusa. Mangia pochissimo.', rate: { fame: 0.7 }, habit: 'bark', yard: 'guardia', out: 'abbaia a tutto quello che passa oltre lo steccato', loves: 'verdure', hates: 'risocarne' },
+  bulldog: { breed: 'Bulldog francese', name: 'Pigrone', does: 'Vuole giocare poco e dormire molto. Le coccole gli bastano.', speed: 0.85, rate: { gioco: 0.55 }, habit: 'nap', yard: 'sole', out: 'si schiaccia un pisolino al sole', loves: 'polpettone', hates: 'verdure' },
+  samoiedo: { breed: 'Samoiedo', name: 'Nuvola di pelo', does: 'Perde ciuffi ovunque, ma spazzolarlo rende tantissimo.', rate: { pulito: 1.2 }, give: { pulito: 1.5 }, habit: 'shed', yard: 'rotola', out: 'si rotola nell\'erba e lascia ciuffi', loves: 'salmonepatate', hates: 'umido' },
+  sanbernardo: { breed: 'San Bernardo', name: 'Gigante buono', does: 'Si sdraia vicino a te e resta lì. Mangia parecchio.', speed: 0.85, rate: { fame: 1.2 }, give: { coccole: 1.25 }, habit: 'lean', yard: 'sole', out: 'si sdraia al fresco e non si muove più', loves: 'risocarne', hates: 'salmoneriso' },
 };
 const oldXpFor = (level) => 50 * (level - 1) * (level + 2);
 /** I primi livelli volano, poi si allungano: il 14 arriva in due o tre settimane. */
@@ -85,7 +85,7 @@ const clamp = (v) => Math.max(0, Math.min(100, v));
 
 export class Care {
   constructor(data) {
-    Object.assign(this, { breed: 'corgi', coat: null, name: 'Fido', stage: 0, growth: 0, needs: {}, skills: {}, bladder: 20, toilet: 0, outing: 0, puddle: null, stairs: false, nerve: 0, leash: 0, moves: [], star: null, groove: 0, flap: 0, manners: null, outfit: { collar: 'rosso' }, pension: [], home: null, xp: null, born: 0, last: 0 }, data);
+    Object.assign(this, { breed: 'corgi', coat: null, name: 'Fido', stage: 0, growth: 0, needs: {}, skills: {}, bladder: 20, toilet: 0, outing: 0, puddle: null, stairs: false, nerve: 0, leash: 0, tried: {}, loathed: false, clue: null, moves: [], star: null, groove: 0, flap: 0, manners: null, outfit: { collar: 'rosso' }, pension: [], home: null, xp: null, born: 0, last: 0 }, data);
     // La casa è tua, non del cane: ti segue quando li scambi
     const h = this.home || {}; this.home = { ready: {}, tasty: {}, day: null, shop: null, broken: {}, toys: {}, finds: {}, walks: 0, wins: 0, dry: 0, look: {}, decor: {}, bed: 'sabbia', shape: 'ciambella', bowl: 'corallo', water: 100, towel: 'azzurro', sponge: 'classica', photos: {}, plates: {}, ...h, food: { ...(h.food || START) } };
     if (!Number.isFinite(this.home.water)) this.home.water = 100; this.home.water = clamp(this.home.water);
@@ -144,9 +144,20 @@ export class Care {
   cook(keys, stars = 1) {
     if (!this.has(keys)) return null; const h = this.home, dish = combine(keys), good = dish !== 'poltiglia', fresh = good && !h.known.includes(dish);
     if (!h.prova) for (const k of keys) h.food[k]--;
-    h.ready[dish] = (h.ready[dish] || 0) + (good ? 3 : 1); h.tasty[dish] = stars; if (fresh) h.known.push(dish);
+    h.ready[dish] = (h.ready[dish] || 0) + (good ? 3 : 1); h.tasty[dish] = stars; (h.made ||= {})[dish] = [...keys]; if (fresh) h.known.push(dish);
     this.earn(good ? 4 + stars * 4 : 4); if (fresh) this.gain(40);
     return { dish, fresh };
+  }
+  /** Quanto gli piace: 'ama', 'odia', 'si' (c'è un ingrediente del preferito), 'no' (ce n'è uno del detestato), oppure 'ok'. */
+  taste(dish) {
+    const t = this.trait; if (!RECIPES[dish]) return 'ok'; if (dish === t.loves) return 'ama'; if (dish === t.hates) return 'odia';
+    return this.shared(dish, t.loves).length ? 'si' : this.shared(dish, t.hates).length ? 'no' : 'ok';
+  }
+  shared(dish, other) { const used = (this.home.made || {})[dish] || RECIPES[dish].sets[0]; return used.filter((q) => RECIPES[other].sets[0].includes(q)); }
+  /** Un indizio da un piatto normale, finché il preferito o il detestato sono da scoprire. Gli ingredienti capiti restano in `clue`. */
+  hint(dish) {
+    const k = this.taste(dish), t = this.trait; if (!(k === 'si' && !this.loved) && !(k === 'no' && !this.loathed)) return null; const C = (this.clue ||= { si: [], no: [] });
+    for (const q of this.shared(dish, k === 'si' ? t.loves : t.hates)) if (!C[k].includes(q)) C[k].push(q); return k;
   }
   /** Una porzione finisce nella ciotola; le crocchette non finiscono mai. */
   serve(dish) { if (dish !== 'crocchette') this.home.ready[dish] = Math.max(0, (this.home.ready[dish] || 0) - 1); }
