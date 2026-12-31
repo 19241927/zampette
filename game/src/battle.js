@@ -1,7 +1,7 @@
 // Le regole della battaglia di ballo, senza grafica. Lui fa quattro mosse, noi rispondiamo a tempo: chi balla bene toglie energia all'altro.
 import { SPECIALS } from './moves.js';
 
-export const BEAT = 60 / 95, INTRO = 4, PAUSE = 4, ROUNDS = 6;
+export const BEAT = 60 / 95, INTRO = 4, PAUSE = 4, ROUNDS = 3;
 export const MOVES = { su: 'In piedi', giro: 'Giro', salto: 'Salto', giu: 'Inchino' };
 export const RIVALS = ['DJ Polpetta', 'Mambo', 'Lady Croccantina', 'Il Professore', 'Sir Abbaialot', 'Zampa Elettrica', 'Nonna Pina', 'Tango', 'Capitan Bava', 'Conte Crocchetta'];
 
@@ -9,10 +9,10 @@ export class Battle {
   constructor(wins = 0, rnd = Math.random) { Object.assign(this, { wins, rnd, mine: 100, his: 100, rounds: [], times: [], tricks: [], done: {}, over: false, supers: 0, combo: 0, segs: [{ turn: 'via', r: 0, from: 0, len: INTRO }] }); this.bag = Object.keys(SPECIALS); this.open(0); }
   get end() { const s = this.segs[this.segs.length - 1]; return s.from + s.len; }
   /** Quanto fanno male le nostre mosse e i nostri errori: a ogni vittoria i rivali sono più tosti. */
-  hurt(how) { return { perfetto: 6, bene: 4, super: 14 }[how] / (1 + 0.06 * Math.min(8, this.wins)); }
-  get miss() { return 5 + Math.min(5, this.wins * 0.6); }
+  hurt(how) { return { perfetto: 7.8, bene: 5.2, super: 18 }[how] / (1 + 0.06 * Math.min(8, this.wins)); }
+  get miss() { return 6.5 + Math.min(6.5, this.wins * 0.8); }
   open(r) {
-    const keys = Object.keys(MOVES), rnd = this.rnd, pool = this.wins < 1 && r < 3 ? [keys[rnd() * 4 | 0]] : [...keys]; while (pool.length < 2) { const k = keys[rnd() * 4 | 0]; if (!pool.includes(k)) pool.push(k); }
+    const keys = Object.keys(MOVES), rnd = this.rnd, pool = this.wins < 1 && r < 2 ? [keys[rnd() * 4 | 0]] : [...keys]; while (pool.length < 2) { const k = keys[rnd() * 4 | 0]; if (!pool.includes(k)) pool.push(k); }
     const when = this.times[r] = this.rhythm(r), out = []; while (out.length < when.length) {
       const i = out.length, twin = when[i] % 1 && this.wins < 3, k = twin ? out[i - 1] : pool[rnd() * pool.length | 0]; if (twin || i < 2 || out[i - 1] !== k || out[i - 2] !== k) out.push(k); // le mosse doppie all'inizio sono due volte la stessa
     }
@@ -20,14 +20,14 @@ export class Battle {
   }
   /** Su quali battiti cadono le mosse: quattro dritte, poi con qualche mossa doppia a metà battito. */
   rhythm(r) {
-    const n = this.wins >= 4 ? Math.min(2, r) : this.wins >= 1 ? Math.min(1, r) : r >= 3 ? 1 : 0;
+    const n = this.wins >= 4 ? Math.min(2, r) : this.wins >= 1 ? Math.min(1, r) : r >= 2 ? 1 : 0;
     const all = [[[0, 1, 2, 3]], [[0, 1, 2, 2.5, 3], [0, 1, 1.5, 2, 3], [0, 0.5, 1, 2, 3]], [[0, 0.5, 1, 2, 2.5, 3], [0, 1, 1.5, 2, 2.5, 3]]][n]; return all[this.rnd() * all.length | 0];
   }
   // Tra un turno e l'altro c'è una battuta di stacco (`cambio`), così si capisce a chi tocca
-  /** Dopo due vittorie, un giro ogni tre va tenuto a mente. */
-  hidden(r) { return this.wins >= 2 && r % 3 === 2; }
-  /** Dal secondo giro lui chiude con una super mossa, ogni volta diversa. Non quando c'è da ricordare la fila. */
-  shows(r) { return r > 0 && !this.hidden(r) && this.bag.length > 0; }
+  /** Dopo due vittorie, il secondo giro va tenuto a mente. */
+  hidden(r) { return this.wins >= 2 && r === 1; }
+  /** Nell'ultimo giro lui chiude con una super mossa. */
+  shows(r) { return r === ROUNDS - 1 && this.bag.length > 0; }
   at(t) {
     const b = t / BEAT; for (const s of this.segs) if (b < s.from + s.len) return { turn: s.turn, r: s.r, i: s.turn === 'lui' ? Math.max(0, this.times[s.r].filter((t) => t <= b - s.from).length - 1) : Math.max(0, Math.floor(b - s.from)), u: (b - s.from) / s.len, to: s.to || s.turn, q: s.turn === 'noi' ? b - s.from : s.to === 'noi' ? b - s.from - s.len : null };
     return { turn: 'fine', r: this.rounds.length - 1, i: 4, u: 1, to: 'fine', q: null };

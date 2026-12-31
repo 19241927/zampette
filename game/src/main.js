@@ -15,7 +15,7 @@ import { TOYS, TOP4, POSE, makeToy } from './toys.js';
 import { FLOORS, makeRoom, makeKennel, PLACES, PEN, AREA, SPOTS, DOOR, EYE, THINGS, ZOOM, COLORS, SHAPES } from './room.js';
 import { makeMarket } from './market.js';
 import { Walk } from './walk.js';
-import { MOVES } from './battle.js';
+import { MOVES, BEAT } from './battle.js';
 import { ALL, SPECIALS, perform, strike } from './moves.js';
 import { FINDS, makeFind } from './finds.js';
 import { Brain } from './brain.js';
@@ -279,7 +279,7 @@ function openFinds(care) {
   const c = modal(`<h2>I tesori</h2><p>Li trova annusando durante la passeggiata.</p><div class="finds">${list.map((k) => `<div class="${n[k] ? '' : 'shut'}">${n[k] ? `<img alt="" src="${shot(k)}">` : `<span>${ICON.boh}</span>`}${n[k] ? FINDS[k].name + (n[k] > 1 ? ` (${n[k]})` : '') : '???'}</div>`).join('')}</div><button class="main">Chiudi</button>`); c.querySelector('.main').onclick = closeModal;
 }
 function openWalk(care) {
-  let leaving = false, sayT = 0, slots = '', learnt = '', view0 = 0; const el = $('walk'), pitch = (stage, breed) => [1.8, 1.25, 0.88][stage] * VOICE[breed], save = () => { care.last = Date.now(); store.save(care); };
+  let leaving = false, sayT = 0, learnt = '', view0 = 0; const el = $('walk'), pitch = (stage, breed) => [1.8, 1.25, 0.88][stage] * VOICE[breed], save = () => { care.last = Date.now(); store.save(care); };
   const tell = (t) => { const e = $('wsay'); e.textContent = t; e.classList.add('on'); clearTimeout(sayT); sayT = setTimeout(() => e.classList.remove('on'), 4400); };
   const above = (p, dy) => { const [x, y] = onScreen(p); return [x, y + dy]; };
   const io = {
@@ -294,19 +294,16 @@ function openWalk(care) {
       play('coin'); const c = modal(`<h2>${FINDS[id].name}</h2><img class="find" alt="" src="${shot(id)}"><p>${FINDS[id].text}</p><p><b>${fresh ? 'Nuovo tesoro! ' : ''}+${FINDS[id].coins} monete</b></p><button class="main">Grazie!</button>`); c.querySelector('.main').onclick = () => { closeModal(); walk.answer = 'ok'; };
     },
     meet(name, breed) {
-      const c = modal(`<h2></h2><p></p><button class="main">Accetta la sfida!</button><button class="pill">Annusatevi e basta</button>`); c.querySelector('h2').textContent = name; c.querySelector('p').textContent = any([`${breed}. Batte la zampa a terra: è una sfida di ballo.`, `${breed}. Fissa ${care.name} mentre il suo padrone accende una radio.`, `${breed}. Dice che questo marciapiede è suo. Si decide ballando.`]);
+      const c = modal(`<h2></h2><p></p><button class="main">Accetta la sfida!</button><button class="pill">Annusatevi e basta</button>`); c.querySelector('h2').textContent = name; c.querySelector('p').textContent = any([`${breed}. Batte la zampa a terra: è una sfida di ballo.`, `${breed}. Fissa ${care.name} e accende una radio con la zampa.`, `${breed}. Dice che questo marciapiede è suo. Si decide ballando.`]);
       const go = (a) => () => { closeModal(); walk.answer = a; }; c.querySelector('.main').onclick = go('ballo'); c.querySelector('.pill').onclick = go('ciao');
     },
     versus(name, breed) { loadDeck(); const e = $('versus'), [a, z] = e.querySelectorAll('div'); a.querySelector('img').src = PORTRAITS[care.breed]; z.querySelector('img').src = PORTRAITS[breed]; a.querySelector('b').textContent = care.name; z.querySelector('b').textContent = name; e.hidden = false; el.dataset.turn = ''; play('versus'); setTimeout(() => { e.hidden = true; }, 2250); },
-    battle(b, name) { el.classList.add('dancing'); $('dance').hidden = false; const [a, z] = el.querySelectorAll('.vs b'); a.textContent = care.name; z.textContent = name; slots = learnt = ''; },
+    battle(b, name) { el.classList.add('dancing'); $('dance').hidden = false; const [a, z] = el.querySelectorAll('.vs b'); a.textContent = care.name; z.textContent = name; learnt = ''; },
     stage(b, w, s) {
       [$('dmine'), $('dhis')].forEach((e, i) => { e.style.setProperty('--v', Math.round(s.hp[i])); e.classList.toggle('low', s.hp[i] < 30); }); const his = w.turn === 'lui', ours = w.turn === 'noi', whose = w.to === 'noi' || w.to === 'super' ? 'ours' : w.to === 'lui' ? 'his' : ''; if (el.dataset.turn !== whose) el.dataset.turn = whose;
       const combo = b.combo > 3 && !s.end ? `Combo ${b.combo}` : ''; if ($('dcombo').textContent !== combo) { $('dcombo').textContent = combo; $('dcombo').classList.remove('pop'); void $('dcombo').offsetWidth; $('dcombo').classList.add('pop'); }
-      const text = w.turn === 'via' ? ['Uno', 'Due', 'Tre', 'Via!'][w.i] : w.turn === 'sua' ? '' : w.to === 'lui' ? `Guarda ${s.name}` : w.turn === 'cambio' && w.to === 'noi' ? ['Tocca a te!', '3', '2', '1'][w.i] : w.to === 'noi' ? 'Vai!' : w.turn === 'super' ? '' : !s.end ? '' : b.won ? learnt || 'Avete vinto!' : `Ha vinto ${s.name}!`, title = $('dturn'); if (title.textContent !== text) { title.textContent = text; title.classList.remove('pop'); void title.offsetWidth; title.classList.add('pop'); }
-      $('dslots').style.visibility = w.turn === 'super' || w.turn === 'sua' || w.turn === 'fine' ? 'hidden' : ''; const now = ours ? b.rounds[w.r].findIndex((_, i) => !b.done[`${w.r}.${i}`]) : his ? w.i : -1;
-      const marks = b.rounds[w.r].map((k, i) => { const how = b.done[`${w.r}.${i}`], seen = w.to === 'noi' ? !b.hidden(w.r) || how : his && i <= w.i; return `<span class="${i === now ? 'on' : ''} ${how || ''}${b.times[w.r][i] % 1 ? ' half' : ''}">${seen ? ICON[k] : w.to === 'noi' ? '?' : ''}</span>`; }).join(''); if (marks !== slots) $('dslots').innerHTML = slots = marks;
-      // Il cerchio che si stringe dice quando toccare
-      if (w.q !== null) [...$('dslots').children].forEach((e, i) => { const d = b.times[w.r][i] - w.q; e.style.setProperty('--r', d > -0.12 && d < 1 && !b.done[`${w.r}.${i}`] ? Math.max(0, d).toFixed(3) : 9); });
+      const text = !s.end ? (w.r || w.u > 0.6 || w.turn === 'via' ? '' : w.turn === 'lui' ? `Guarda ${s.name}` : w.turn === 'cambio' ? 'Tocca a te!' : '') : b.won ? learnt || 'Avete vinto!' : `Ha vinto ${s.name}!`, title = $('dturn'); if (title.textContent !== text) { title.textContent = text; title.classList.remove('pop'); void title.offsetWidth; title.classList.add('pop'); }
+      $('dlane').style.visibility = w.turn === 'super' || w.turn === 'sua' || w.turn === 'fine' ? 'hidden' : ''; lane(b, s);
     },
     learned(id) { learnt = `Nuova mossa: ${SPECIALS[id].name}!`; },
     super(id) { const e = $('burst'); e.querySelector('b').textContent = `${ALL[id].name}!`; e.hidden = false; setTimeout(() => { e.hidden = true; }, 2300); },
@@ -316,13 +313,24 @@ function openWalk(care) {
       c.querySelector('.main').onclick = () => { closeModal(); el.classList.remove('dancing'); $('dance').hidden = true; walk.endDance(); save(); };
     },
   };
+  /** Le frecce che scorrono verso il quadrato: spuntano sfumate da destra e vanno premute quando ci arrivano sopra. Prima quelle di lui, poi le nostre. */
+  const notes = {}, lane = (b, s) => {
+    const box = $('dlane'), now = s.t / BEAT, W = box.clientWidth, x0 = 46, step = Math.min(98, (W - x0) / 3.1), seen = new Set(), pulse = 1 - (((now % 1) + 1) % 1); box.firstElementChild.style.scale = 1 + pulse * pulse * 0.1;
+    for (const g of b.segs) if (g.turn === 'lui' || g.turn === 'noi') b.times[g.r].forEach((q, i) => {
+      const id = `${g.turn}${g.r}.${i}`, d = g.from + q - now, how = g.turn === 'noi' ? b.done[`${g.r}.${i}`] : d <= 0 ? 'fatta' : ''; let n = notes[id]; if (d > 3.6 || d < -1.6) return; seen.add(id);
+      if (!n) { const e = document.createElement('span'); e.className = 'nota'; box.append(e); n = notes[id] = { e, how: '', at: 0, x: 0, face: '' }; } const k = b.rounds[g.r][i], face = g.turn === 'noi' && b.hidden(g.r) && !how ? '?' : k; if (n.face !== face) { n.face = face; n.e.innerHTML = face === '?' ? '<b>?</b>' : ICON.su; n.e.dataset.m = face; }
+      if (how && !n.how) { n.how = how; n.at = now; n.e.classList.add(how); if (how !== 'perso' && how !== 'sbagliato') { const c = box.firstElementChild; c.className = ''; void c.offsetWidth; c.className = how; } } const good = how && how !== 'perso' && how !== 'sbagliato', t = n.how ? (now - n.at) / 0.55 : 0; if (!good) n.x = d * step; else n.x *= 0.6;
+      n.e.style.transform = `translate(${x0 + n.x}px, ${how === 'sbagliato' ? t * t * 46 : 0}px) scale(${good ? 1 + t * 0.7 : q % 1 ? 0.84 : 1})`; n.e.style.opacity = how ? Math.max(0, 1 - t) : Math.max(0, Math.min(1, (3.25 - d) / 0.9)) * (d < 0 ? Math.max(0, 1 + d * 1.2) : 1); n.e.style.zIndex = 20 - Math.round(d * 4);
+    });
+    for (const id in notes) if (!seen.has(id)) { notes[id].e.remove(); delete notes[id]; }
+  };
   let starsSeen = starsOf(care.xp); $('wfar').innerHTML = `${ICON.stella}<b></b>`;
   const walk = new Walk(care, io, hourNow()); care.outing = 0; el.hidden = false; $('home').hidden = $('kennel').hidden = $('shop').hidden = true; $('wsay').classList.remove('on'); el.classList.remove('dancing'); $('dance').hidden = true; io.ring(null);
   $('wbravo').onpointerdown = (e) => { e.preventDefault(); e.stopPropagation(); unlock(); praise(); }; $('versus').hidden = $('burst').hidden = true;
   // Il guinzaglio: si trascina da qualunque punto dello schermo, e se lo lasci torna a riposo
   let pull = null, roll = 0, gx = 0, gy = 0, hx = innerWidth * 0.7, hy = innerHeight * 0.8; const ray = new THREE.Raycaster(), taps = {}, spot = new THREE.Vector3();
   const praise = () => { const ok = walk.good, [x, y] = above(walk.dog.headAt(), -70); if (walk.show || walk.lock) return; walk.bravo(); if (ok || walk.cheer) walk.dog.smile = 1.3; if (walk.cheer) float('good', Math.max(20, Math.min(innerWidth - 110, x - 40)), y, 'Bravo!'); else if (ok) float('good', x - 40, y, 'Bravo!'); };
-  $('dpads').innerHTML = Object.keys(MOVES).map((k) => `<button data-m="${k}"><span>${ICON[k]}</span>${MOVES[k]}</button>`).join('');
+  $('dpads').innerHTML = ['giro', 'giu', 'su', 'salto'].map((k) => `<button data-m="${k}" aria-label="${MOVES[k]}"><span>${ICON.su}</span></button>`).join('');
   for (const b of $('dpads').children) b.onpointerdown = (e) => { e.preventDefault(); unlock(); walk.move(b.dataset.m); b.classList.add('press'); setTimeout(() => b.classList.remove('press'), 120); };
   function home() {
     if (leaving || walk.show || walk.lock) return; play('tap'); const m = Math.round(walk.dist);
