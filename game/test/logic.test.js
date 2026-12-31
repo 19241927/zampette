@@ -238,3 +238,12 @@ test('la ciotola dell\'acqua cala piano e si riempie', () => {
   const day = new Date(2026, 5, 1, 9).getTime(), a = new Care({ last: day, stage: 2 }); a.away(day + 4 * 36e5); assert.ok(a.home.water < 90 && a.home.water > 60); a.away(day + 90 * 36e5); assert.equal(a.home.water, 10);
   assert.equal(new Care({ home: { water: 'x' } }).home.water, 100); assert.equal(new Care({ home: { coins: 5 } }).home.water, 100);
 });
+
+test('asciugamani e spugne: ognuno ha il suo articolo in negozio, tranne quello di casa', async () => {
+  const src = (await import('node:fs')).readFileSync(new URL('../src/linen.js', import.meta.url), 'utf8');
+  for (const [name, kind, own] of [['TOWELS', 'towel', 'azzurro'], ['SPONGES', 'sponge', 'classica']]) {
+    const keys = [...src.match(new RegExp(`${name} = \\{(.*)\\}`))[1].matchAll(/(\w+): \[/g)].map((m) => m[1]);
+    assert.deepEqual(keys.sort(), [own, ...Object.keys(GOODS).filter((k) => k.startsWith(`${kind}:`)).map((k) => k.split(':')[1])].sort());
+    assert.equal(Care.adopt('golden', 'A', 0).home[kind], own);
+  }
+});

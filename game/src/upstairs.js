@@ -1,4 +1,5 @@
 // Il piano di sopra (camera e bagno) e i tappeti di tutta la casa.
+import { hungTowel } from './linen.js';
 import * as THREE from 'three';
 import { mat, mesh, group, box, cyl, ball } from './shapes.js';
 import { lights, paw, planks, SUN, PLACES, RUGS_AT } from './room.js';
@@ -109,7 +110,7 @@ export function makeBedroom() {
   return { scene, light, rugs: [makeRug(scene, 'scendiletto')] };
 }
 
-export function makeBath() {
+export function makeBath(towel = 'azzurro') {
   const { scene, flat, pane, lamp, light, B, W } = shell({ wall: '#f4ead8', floor: ['#f7f4ea', '#a9cfc9'], tiles: true });
   flat(W + 0.75, 1.1, 0.03, '#bfe0da', (W - 0.75) / 2, 0.55, B + 0.012); for (let i = 1; i < 11; i++) flat(0.008, 1.1, 0.004, '#fffaf0', -0.75 + i * 0.214, 0.55, B + 0.03); for (let i = 1; i < 5; i++) flat(W + 0.75, 0.008, 0.004, '#fffaf0', (W - 0.75) / 2, i * 0.22, B + 0.03); flat(W + 0.75, 0.04, 0.05, '#fffaf0', (W - 0.75) / 2, 1.12, B + 0.02); lamp.position.set(-0.3, 2.2, -0.6);
   // Vasca con i piedini
@@ -121,10 +122,14 @@ export function makeBath() {
   const s = group(scene, -W + 0.2, 0, 0.4); cyl(s, 0.06, 0.09, 0.72, 12, '#fffdf8', 0, 0.36, 0); const bowl = cyl(s, 0.24, 0.15, 0.16, 20, '#fffdf8', 0.02, 0.8, 0); bowl.scale.z = 1.15; cyl(s, 0.19, 0.19, 0.01, 20, '#a9dcec', 0.02, 0.882, 0); cyl(s, 0.014, 0.014, 0.14, 8, '#c9d2d2', -0.15, 0.93, 0); const mi = cyl(scene, 0.3, 0.3, 0.03, 28, '#c99a66', -W + 0.02, 1.55, 0.4); mi.rotation.z = Math.PI / 2; const gl = cyl(scene, 0.255, 0.255, 0.034, 28, mat('#d6eef2', { roughness: 0.1 }), -W + 0.022, 1.55, 0.4); gl.rotation.z = Math.PI / 2;
   const w = group(scene, W - 0.3, 0, 0.6); cyl(w, 0.12, 0.15, 0.36, 16, '#fffdf8', 0, 0.18, 0); const seat = cyl(w, 0.21, 0.17, 0.09, 24, '#fffdf8', -0.05, 0.4, 0); seat.scale.x = 1.2; const lid = cyl(w, 0.2, 0.2, 0.025, 24, '#e98f86', -0.05, 0.457, 0); lid.scale.x = 1.2; box(w, 0.17, 0.46, 0.42, '#fffdf8', 0.21, 0.62, 0); box(w, 0.2, 0.36, 0.2, '#fffdf8', 0.18, 0.22, 0); ball(w, 0.025, '#c9d2d2', 0.2, 0.83, 0, 1);
 
+  // L'asciugamano che hai scelto, appeso alla barra
+  const rail = group(scene, -0.52, 1.52, B + 0.09), bar = cyl(rail, 0.011, 0.011, 0.44, 10, '#c9d2d2', 0, 0.03, 0.012); bar.rotation.z = Math.PI / 2; for (const s of [-1, 1]) { const q = cyl(rail, 0.01, 0.01, 0.09, 8, '#c9d2d2', s * 0.21, 0.03, -0.035); q.rotation.x = Math.PI / 2; } let hung = null;
+  const setTowel = (k) => { if (hung) hung.removeFromParent(); rail.add(hung = hungTowel(k)); }; setTowel(towel);
+
   // Schiuma del bagnetto
   const foam = group(scene), ballGeo = new THREE.IcosahedronGeometry(1, 1), white = new THREE.MeshStandardMaterial({ color: '#ffffff', flatShading: false, roughness: 0.6, emissive: '#cfe6ee', emissiveIntensity: 0.25 });
   return {
-    scene, light, rugs: [makeRug(scene, 'tappetino')], foam,
+    scene, light, rugs: [makeRug(scene, 'tappetino')], foam, setTowel,
     /** Aggiunge schiuma in un punto, se non ce n'è già. */
     lather(p, size) { if (foam.children.some((o) => o.position.distanceTo(p) < size * 0.9)) return false; const o = new THREE.Mesh(ballGeo, white); o.position.copy(p); o.scale.setScalar(size * (0.75 + Math.random() * 0.5)); foam.add(o); return true; },
     /** Sciacqua vicino al raggio; dice quante bolle restano. */

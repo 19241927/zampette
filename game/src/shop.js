@@ -9,6 +9,8 @@ export const GOODS = {
   'color:corallo': g('Color corallo', 1), 'color:sabbia': g('Color sabbia', 1), 'color:menta': g('Color menta', 1, { late: true }), 'color:mare': g('Color mare', 2), 'color:rosa': g('Color rosa', 2, { late: true }), 'color:sole': g('Color sole', 3), 'color:notte': g('Color notte', 4, { late: true }), 'color:bosco': g('Color bosco', 5), 'color:lavanda': g('Color lavanda', 6),
   'toy:corda': g('Corda da tirare', 1, { late: true }), 'toy:papera': g('Paperella che fischia', 1, { late: true }), 'toy:frisbee': g('Frisbee', 2, { late: true }), 'toy:orsetto': g('Orsetto', 3, { late: true }), 'toy:riccio': g('Riccio che fischia', 4, { late: true }),
   'shape:ciambella': g('Cuccia a ciambella', 1), 'shape:cuscino': g('Cuccia a cuscino', 3), 'shape:cesta': g('Cuccia a cesta', 5),
+  'towel:righe': g('Asciugamano a righe', 1, { late: true }), 'towel:zampine': g('Asciugamano a zampine', 2, { late: true }), 'towel:nuvola': g('Asciugamano nuvola', 3, { late: true }), 'towel:orsetto': g('Asciugamano orsetto', 4, { late: true }),
+  'sponge:cuore': g('Spugna a cuore', 1, { late: true }), 'sponge:nuvola': g('Spugna a nuvola', 2, { late: true }), 'sponge:zampa': g('Spugna a zampetta', 3, { late: true }),
 };
 export const PIECES_A_DAY = 3;
 

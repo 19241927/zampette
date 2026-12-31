@@ -80,7 +80,7 @@ export class Care {
   constructor(data) {
     Object.assign(this, { breed: 'corgi', name: 'Fido', stage: 0, growth: 0, needs: {}, skills: {}, bladder: 20, toilet: 0, outing: 0, puddle: null, stairs: false, leash: 0, moves: [], groove: 0, manners: null, outfit: { collar: 'rosso' }, pension: [], home: null, xp: null, born: 0, last: 0 }, data);
     // La casa è tua, non del cane: ti segue quando li scambi
-    const h = this.home || {}; this.home = { ready: {}, tasty: {}, day: null, shop: null, broken: {}, toys: {}, finds: {}, walks: 0, wins: 0, dry: 0, bed: 'sabbia', shape: 'ciambella', bowl: 'corallo', water: 100, ...h, food: { ...(h.food || START) } };
+    const h = this.home || {}; this.home = { ready: {}, tasty: {}, day: null, shop: null, broken: {}, toys: {}, finds: {}, walks: 0, wins: 0, dry: 0, bed: 'sabbia', shape: 'ciambella', bowl: 'corallo', water: 100, towel: 'azzurro', sponge: 'classica', ...h, food: { ...(h.food || START) } };
     if (!Number.isFinite(this.home.water)) this.home.water = 100; this.home.water = clamp(this.home.water);
     const old = this.needs; this.needs = {};
     for (const k in NEEDS) this.needs[k] = Number.isFinite(old[k]) ? clamp(old[k]) : 55;
@@ -96,6 +96,7 @@ export class Care {
     // Chi giocava prima del negozietto tiene quello che aveva già sbloccato
     const H = this.home, lv = this.level;
     if (H.prova && !H.owned) Object.assign(H, { owned: Object.keys(GOODS), coins: 5000, food: Object.fromEntries(Object.keys(FOODS).map((k) => [k, FOOD_MAX])) });
+    if (H.prova) H.owned = [...new Set([...H.owned, ...Object.keys(GOODS)])]; // la prova ha sempre tutto, anche le novità
     if (!H.owned) H.owned = Object.keys(GOODS).filter((k) => GOODS[k].level <= lv && !GOODS[k].late);
     if (!H.known) H.known = [...(lv > 1 ? ['umido'] : []), ...(lv > 2 ? ['verdure'] : [])];
     if (!Number.isFinite(H.coins)) H.coins = 60 + 20 * (lv - 1);

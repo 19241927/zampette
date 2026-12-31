@@ -4,6 +4,7 @@ import { Dog, BREEDS, angle } from './dog.js';
 import { TRAITS } from './logic.js';
 import { COLLARS } from './wardrobe.js';
 import { box, cyl, ball, mesh, group, mat, melt } from './shapes.js';
+import { makeRope, makeHandle, solids } from './rope.js';
 import { makeStreet } from './street.js';
 import { perform, strike, relax } from './moves.js';
 import { makeOwner } from './people.js';
@@ -12,7 +13,7 @@ import { pickFind } from './treasures.js';
 import { Battle, BEAT, RIVALS, chemistry } from './battle.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a), any = (l) => l[Math.random() * l.length | 0], V = (x, y, z) => new THREE.Vector3(x, y, z);
-const AHEAD = Math.PI, BACK = 0, SEG = 14, M4 = new THREE.Matrix4(), S3 = V(1, 1, 1);
+const AHEAD = Math.PI, BACK = 0, M4 = new THREE.Matrix4(), S3 = V(1, 1, 1);
 const STAR = (() => { const s = new THREE.Shape(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 0.022 : 0.052, a = i * Math.PI / 5 + Math.PI / 2; s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } return new THREE.ShapeGeometry(s); })();
 
 /** Un ballerino: resta sul posto, segue il tempo e ogni tanto fa una mossa. */
@@ -33,19 +34,6 @@ export function groove(D, t, dt) {
   d.flip = flip; d.pose = pose; d.tilt = tilt; d.joy = 1; d.pant = 1; d.look = null; d.root.position.set(D.x + x, y, D.z); d.root.rotation.y = rot; d.update(dt);
 }
 
-/** Una corda fatta di segmenti, con la pancia se è più lunga del necessario. */
-function rope(scene, color) {
-  const g = new THREE.CylinderGeometry(0.011, 0.011, 1, 6), m = new THREE.InstancedMesh(g, mat(color), SEG), at = new THREE.Matrix4(), turn = new THREE.Quaternion(), size = V(1, 1, 1), up = V(0, 1, 0), mid = V(0, 0, 0), dir = V(0, 0, 0), p = V(0, 0, 0), q = V(0, 0, 0); m.castShadow = true; m.frustumCulled = false; scene.add(m);
-  return {
-    set(a, b, long, shake, on) {
-      m.visible = on; if (!on) return; const sag = Math.sqrt(Math.max(0, long * long - a.distanceToSquared(b))) * 0.38; p.copy(a);
-      for (let i = 0; i < SEG; i++) { const u = (i + 1) / SEG; q.copy(a).lerp(b, u); q.y = Math.max(0.02, q.y - Math.sin(u * Math.PI) * sag); if (shake) q.y += Math.sin(shake + u * 9) * 0.006; size.y = p.distanceTo(q) * 1.04; m.setMatrixAt(i, at.compose(mid.copy(p).lerp(q, 0.5), turn.setFromUnitVectors(up, dir.copy(q).sub(p).normalize()), size)); p.copy(q); }
-      m.instanceMatrix.needsUpdate = true;
-    },
-    drop() { scene.remove(m); g.dispose(); m.dispose(); },
-  };
-}
-
 export class Walk {
   /** `io`: say, hearts(quanti), sound(nome), ring(punto, quanto), versus(nome, razza), meet(nome, razza), found(id), battle(regole, nome), result(regole), changed() */
   constructor(care, io, hour) {
@@ -53,7 +41,7 @@ export class Walk {
     const d = this.dog = new Dog(care.breed, care.stage); d.wear(care.outfit); d.dirtU.value = Math.max(0, (68 - care.needs.pulito) / 68); this.scene.add(d.root); d.root.position.set(-0.1, 0, -1.3); d.root.rotation.y = AHEAD; d.joy = 0.8;
     // La prima volta succede tutto una volta sola, in ordine: così si impara
     this.plan = care.home.walks ? [] : ['guarda', 'tira', 'fermo'];
-    this.hand = V(0.2, 0.9, 0.5); this.rope = rope(this.scene, COLLARS[care.outfit.collar] || COLLARS.rosso);
+    const tint = COLLARS[care.outfit.collar] || COLLARS.rosso; this.hand = V(0.2, 0.9, 0.5); this.rope = makeRope(this.scene, tint); this.handle = makeHandle(this.scene, tint); this.tense = 0; this.lately = 0; this.coolT = 0;
     this.floor = this.makeFloor(); this.script = this.stroll(); street.update(0, hour); this.lead(); d.update(0.01);
   }
   get pos() { return this.dog.root.position; }
@@ -66,13 +54,19 @@ export class Walk {
   /** C'è spazio per andare avanti, o il cane ti sta davanti fermo? */
   get room() { return this.me.z - this.pos.z > 0.95; }
 
+  /** Una strattonatina all'indietro. Se si è impuntato ne serve più di una: bisogna insistere. */
+  yank() {
+    if (this.lock || this.show || this.coolT > 0) return; this.coolT = 0.35; this.tense = 1; const { dog, io } = this; this.pulls = this.name === 'fermo' ? (this.pulls || 0) + 1 : 9; io.sound('tap');
+    if (this.name === 'litiga') { this.down = 1; return; } if (this.name === 'fermo' && this.pulls < 2 + (this.skill < 0.5)) { this.cheer = 0.12; dog.tilt = this.pulls % 2 ? 0.35 : -0.35; io.sound('whine'); if (this.pulls === 1) io.say('Insisti! Un\'altra strattonatina.'); return; }
+    if (['annusa', 'fermo', 'tira', 'via', 'guarda'].includes(this.name) && !this.held) { const was = this.name; this.pulls = 0; this.act('qui', this.come(was)); }
+  }
   bravo() {
     const { io, care } = this, g = this.good, name = care.name; if (this.show || this.lock) return;
     if (g) {
       this.good = null; const [n, text] = { calma: [9, `${name} ha capito: se tira ci si ferma, se si calma si riparte.`], guarda: [6, `Ti ha guardato e tu l'hai premiato. Starà più attento a te.`], qui: [this.called > 12 ? 7 : 2, `Bravo ${name}, è venuto subito da te!`], pace: [8, `Ha lasciato perdere ed è venuto da te. ${name}, che signore!`] }[g.kind];
       this.cheer = 1; io.hearts(2); io.sound('yip'); care.give('coccole', 5); this.learn(n, text);
     } else if (this.name === 'tira') { this.learn(-3, 'Se glielo dici mentre tira, pensa che tirare vada bene!'); io.huh(); }
-    else if (this.name === 'via' && this.walking && this.near <= 0) { this.near = 7; this.cheer = 0.5; io.hearts(1); this.learn(2); }
+    else if (this.name === 'via' && this.lately > 0 && this.near <= 0) { this.near = 7; this.cheer = 0.5; io.hearts(1); this.learn(2); }
     else { this.dog.joy = 1; io.sound('tap'); }
   }
   learn(n, text) { const was = this.care.leash; this.care.train(n); if (n > 0 && was < 100 && this.care.leash >= 100) this.io.say(`${this.care.name} ha imparato ad andare al guinzaglio!`); else if (text) this.io.say(text); this.io.changed(); }
@@ -82,7 +76,7 @@ export class Walk {
 
   // ——— ogni fotogramma ———
   update(dt) {
-    const { dog, me, grip } = this; this.dt = dt; this.run = 0; this.called += dt; this.cheer = Math.max(0, this.cheer - dt); this.notice = Math.max(0, this.notice - dt); if (this.good && (this.good.t -= dt) <= 0) this.good = null;
+    const { dog, me, grip } = this; this.dt = dt; this.run = 0; this.called += dt; this.lately = this.walking ? 1.2 : this.lately - dt; this.coolT -= dt; if (this.name !== 'fermo') this.pulls = 0; this.cheer = Math.max(0, this.cheer - dt); this.notice = Math.max(0, this.notice - dt); if (this.good && (this.good.t -= dt) <= 0) this.good = null;
     if (this.show) this.party(dt);
     else {
       const want = this.lock ? 0 : this.onward ? (this.room ? (0.4 + 0.75 * grip.y) * (this.name === 'tira' ? 1.4 : 1) : 0) : grip.y < -0.15 && me.z < this.far + 1.6 ? 0.55 * grip.y : 0; this.v += (want - this.v) * Math.min(1, dt * 7);
@@ -99,9 +93,9 @@ export class Walk {
   }
   /** I guinzagli: molli quando il cane è vicino, tesi quando tira. `hand` è la tua mano, sullo schermo. */
   lead() {
-    this.tug = ['tira', 'litiga'].includes(this.name) && !this.show ? 1 : 0; const b = this.dog.neck.getWorldPosition(V());
-    this.rope.set(this.hand, b, 2.75, this.tug ? this.step * 9 : 0, !this.show);
-    const q = this.rival; if (q) q.rope.set(q.owner.hand.getWorldPosition(V()), q.dog.neck.getWorldPosition(V()), 1.75, 0, true);
+    this.tug = ['tira', 'litiga'].includes(this.name) && !this.show ? 1 : 0; const mine = this.mine = solids(this.dog, this.mine), q = this.rival, avoid = [...mine]; mine[1].neck = true;
+    if (q) { const his = q.solid = solids(q.dog, q.solid); his[1].neck = true; for (const c of his) c.over = !!q.spin; if (!this.show) avoid.push(...his); q.rope.update(this.dt, q.dog, q.owner.hand.getWorldPosition(V()), 1.9, 0, his, true); }
+    this.tense += (this.tug - this.tense) * Math.min(1, this.dt * 6); this.handle.visible = !this.show; this.rope.update(this.dt, this.dog, this.hand, 3.4, this.tense, avoid, !this.show);
   }
 
   // ——— mattoncini ———
@@ -143,15 +137,15 @@ export class Walk {
   }
   /** Mentre cammina si volta a guardarti. */
   *glance() {
-    const { dog } = this; if (!this.care.home.walks) this.io.say(`${this.care.name} ti guarda: è il momento di dirgli «Bravo!».`); this.open('guarda', 2.4); dog.pant = 1;
+    const { dog } = this; if (!this.care.home.walks) this.io.say(`${this.care.name} ti guarda: toccalo per dirgli «Bravo!».`); this.open('guarda', 2.4); dog.pant = 1;
     for (let t = 0; t < 2.6; t += this.dt) { this.follow(1.15); dog.look = this.eye(); dog.root.rotation.y += (AHEAD - 0.75 - dog.root.rotation.y) * Math.min(1, this.dt * 6) * (this.good ? 1 : 0); yield; } dog.look = null; dog.pant = 0;
   }
   *pull() {
-    const { dog, io, care } = this, name = care.name; let pushed = 0, still = 0; const need = rnd(0.9, 1.6) * (1.3 - this.skill * 0.6); io.sound('wuf'); io.say(`${name} tira! Riporta il guinzaglio al centro e aspetta che si calmi.`); dog.pant = 1;
+    const { dog, io, care } = this, name = care.name; let pushed = 0, still = 0; const need = rnd(0.9, 1.6) * (1.3 - this.skill * 0.6); io.sound('wuf'); io.say(`${name} tira! Fermati e aspetta che si calmi.`); dog.pant = 1;
     while (true) {
       this.follow(2.05, 2.5); if (!this.onward) { dog.gait += this.dt * 7; this.run = 0.5; this.face(AHEAD); if ((still += this.dt) > need) break; } else if ((pushed += this.dt) > 6) { this.learn(-3, 'Tirando è arrivato dove voleva lui. La prossima volta prova a fermarti.'); dog.pant = 0; return; } yield;
     }
-    yield* this.calm('calma', 'Si è girato verso di te. Digli «Bravo!»');
+    yield* this.calm('calma', 'Si è girato verso di te. Toccalo per dirgli «Bravo!»');
   }
   /** Si gira, ti guarda e aspetta un «Bravo!»; poi ti sta vicino finché non riparti. */
   *calm(kind, text) {
@@ -159,13 +153,13 @@ export class Walk {
     while (this.good) yield; dog.tilt = 0; if (this.cheer) { yield* this.go(-0.1, this.me.z - 1.05, 1.1, 0.12); yield* this.turn(this.back()); } dog.pose = 'sit'; dog.look = this.eye(); while (!this.onward) yield; dog.look = null; dog.pose = 'stand';
   }
   *stuck() {
-    const { dog, io, care } = this; io.say(any([`${care.name} si è impuntato. Tira giù il guinzaglio per richiamarlo.`, `${care.name} ha deciso che la passeggiata finisce qui. Tira giù il guinzaglio!`])); dog.pose = any(['lie', 'sit', 'belly']); yield* this.wait(0.5); io.sound('whine');
+    const { dog, io, care } = this; io.say(any([`${care.name} si è impuntato. Dai qualche strattonatina indietro!`, `${care.name} ha deciso che la passeggiata finisce qui. Dai una strattonatina, e insisti!`])); dog.pose = any(['lie', 'sit', 'belly']); yield* this.wait(0.5); io.sound('whine');
     for (let t = 0; t < 14; t += this.dt) { if (dog.pose !== 'belly') dog.look = V(this.pos.x + 2, 0.6, this.pos.z - 2); yield; } dog.look = null; io.say('Va bene, ha cambiato idea da solo.');
   }
   *come(was) { if (this.pos.z < this.me.z - 1.1) yield* this.go(-0.05, this.me.z - 1.0, 1.5, 0.1); const fresh = this.called; yield* this.calm(was === 'tira' ? 'calma' : 'qui', was === 'annusa' ? '' : null); this.called = was === 'annusa' || fresh < 12 ? 0 : this.called; }
   /** Vede una cosa interessante, ci va e annusa. Sta a te fermarti: se tiri dritto, la lascia perdere. */
   *sniff(s) {
-    const { dog, io, care } = this, first = !care.home.walks && !this.sniffs, top = V(s.x, 0.5, s.z); s.used = true; this.notice = 1.7; io.sound('alert'); dog.look = V(s.x, 0.2, s.z); if (first) io.say('Ha visto qualcosa! Fermati quando ci arriva: riporta il guinzaglio al centro.');
+    const { dog, io, care } = this, first = !care.home.walks && !this.sniffs, top = V(s.x, 0.5, s.z); s.used = true; this.notice = 1.7; io.sound('alert'); dog.look = V(s.x, 0.2, s.z); if (first) io.say('Ha visto qualcosa! Quando ci arriva, fermati.');
     const reach = (dog.L * 0.5 + dog.H * 1.1) * dog.size, side = Math.sign(s.x) || 1, x = s.x - side * (reach * 0.75 + 0.14), z = s.z + reach * 0.5; let push = 0, t = 0, n = 0; const bored = () => { push = this.onward && !this.room ? push + this.dt : Math.max(0, push - this.dt); return push > 0.75; };
     for (let g = 0; g < 12; g += this.dt) {
       const dx = x - this.pos.x, dz = z - this.pos.z, d = Math.hypot(dx, dz); if (d < 0.07) break; if (g > 0.35 && this.me.z - this.pos.z < 2.3) { const m = Math.min(d, 1.15 * this.dt * Math.min(1, 0.3 + d * 2)); this.face(Math.atan2(dx, dz), 5); this.pos.x += dx / d * m; this.pos.z += dz / d * m; this.pace(m); } if (bored()) break; yield;
@@ -195,7 +189,7 @@ export class Walk {
   }
   *meet() {
     const { dog, io, care } = this, { breed, dog: r, mood } = this.guests.shift() || this.guest(), name = any(RIVALS), foe = mood === 'litiga' && Math.random() < 0.5, duel = !care.home.walks || Math.random() < 0.5, collar = any(Object.keys(COLLARS)), owner = makeOwner(); r.wear({ collar, head: duel ? any(['occhiali', 'cilindro', 'corona', 'berretto']) : undefined, neck: any(['papillon', 'sciarpa', 'bandana', undefined]) });
-    this.scene.add(r.root, owner.g); r.root.visible = true; r.pose = 'stand'; const z0 = this.pos.z - 10; r.root.position.set(0.34, 0, z0); owner.g.position.set(0.82, 0, z0 - 0.75); r.joy = 0.9; const q = this.rival = { dog: r, owner, name, breed, mood, collar, rope: rope(this.scene, COLLARS[collar]), go: 0.75, pass: 0, gap: 0.75, beat: null };
+    this.scene.add(r.root, owner.g); r.root.visible = true; r.pose = 'stand'; const z0 = this.pos.z - 10; r.root.position.set(0.34, 0, z0); owner.g.position.set(0.82, 0, z0 - 0.75); r.joy = 0.9; const q = this.rival = { dog: r, owner, name, breed, mood, collar, rope: makeRope(this.scene, COLLARS[collar]), go: 0.75, pass: 0, gap: 0.75, beat: null };
     const close = 1.7 * this.size + 0.35, away = () => this.pos.z - r.root.position.z; let met = false;
     while (away() > close) { this.follow(1.35); if (away() < 5) { if (!met) { met = true; this.notice = 1.6; io.sound('alert'); io.sound(foe ? 'growl' : 'bark'); } dog.look = r.headAt(); r.look = dog.headAt(); } yield; }
     q.go = 0; yield* this.turn(Math.atan2(r.root.position.x - this.pos.x, r.root.position.z - this.pos.z));
@@ -206,7 +200,7 @@ export class Walk {
     else { // vuole solo salutare: se ti fermi si annusano, se tiri dritto passa oltre
       io.say(`${name} vuole salutare ${care.name}. Fermati un attimo!`); let still = 0, push = 0; for (let t = 0; t < 5 && still < 0.5 && push < 0.8; t += this.dt) { if (!this.onward) still += this.dt; else if (!this.room) push += this.dt; yield; } if (still >= 0.5) { this.lock = true; yield* this.greet(); this.lock = false; }
     }
-    dog.look = null; r.look = null; r.pose = 'stand'; r.tilt = dog.tilt = 0; Object.assign(q, { go: 0.95, pass: 1, beat: null }); this.nextMeet = this.dist + rnd(30, 48); if (q.calm) yield* this.calm('pace', 'Ti ha ascoltato! Digli «Bravo!»'); else yield* this.wait(1.5); yield* this.turn(AHEAD); this.name = 'via'; while (this.rival) { this.follow(1.35); yield; }
+    dog.look = null; r.look = null; r.pose = 'stand'; r.tilt = dog.tilt = 0; Object.assign(q, { go: 0.95, pass: 1, beat: null }); this.nextMeet = this.dist + rnd(30, 48); if (q.calm) yield* this.calm('pace', 'Ti ha ascoltato! Toccalo per dirgli «Bravo!»'); else yield* this.wait(1.5); yield* this.turn(AHEAD); this.name = 'via'; while (this.rival) { this.follow(1.35); yield; }
   }
   *greet() {
     const { dog, io, care } = this, q = this.rival, r = q.dog, z = (this.pos.z + r.root.position.z) / 2, R = 0.5 * this.size; q.spin = 1;
@@ -235,7 +229,7 @@ export class Walk {
   *clash() {
     const { dog, io, care } = this, q = this.rival, r = q.dog, name = care.name; this.lock = false;
     if (q.mood === 'offeso') { io.say(`Non si piacciono. ${name} e ${q.name} si voltano le spalle, offesissimi.`); io.sound('sneeze'); for (let t = 0; t < 3.6; t += this.dt) { this.pair(-1); if (t > 0.7) { dog.pose = r.pose = 'sit'; dog.look = this.pos.clone().add(V(Math.sin(dog.root.rotation.y), 1.6, Math.cos(dog.root.rotation.y))); r.look = r.root.position.clone().add(V(Math.sin(r.root.rotation.y), 1.6, Math.cos(r.root.rotation.y))); } dog.joy = r.joy = 0; yield; } dog.pose = 'stand'; dog.look = null; return; }
-    this.name = 'litiga'; this.down = 0; io.say(`${name} e ${q.name} non si sopportano! Tira giù il guinzaglio per richiamarlo.`); io.sound('growl'); io.grr(dog);
+    this.name = 'litiga'; this.down = 0; io.say(`${name} e ${q.name} non si sopportano! Strattona indietro per richiamarlo.`); io.sound('growl'); io.grr(dog);
     let push = 0, next = 0.8, turn = 0, a = 0, b = 0;
     for (let t = 0; t < 7 && this.down < 0.4 && push < 1; t += this.dt) {
       this.pair(1, a, b); dog.look = r.headAt(); r.look = dog.headAt(); dog.joy = r.joy = 0; dog.pose = r.pose = 'stand'; if (this.onward && !this.room) push += this.dt; a = Math.max(0, a - this.dt * 3.5); b = Math.max(0, b - this.dt * 3.5);
