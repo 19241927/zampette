@@ -45,7 +45,7 @@ function shell({ wall, floor, trim = '#fffaf0', tiles, hall }) {
   for (const s of [-1, 1]) flat(0.06, dh, 0.16, trim, dx + s * dw / 2, dh / 2, B - 0.02); flat(dw + 0.06, 0.06, 0.16, trim, dx, dh, B - 0.02);
   flat(1.4, 0.02, 1.2, '#c99a6a', dx, -0.02, B - 0.6); flat(1.6, TOP, 0.06, '#f0dcb4', dx, TOP / 2, B - 1.2); const leaf = group(scene, dx - dw / 2 + 0.03, 0, B - 0.1); leaf.rotation.y = 1.25; box(leaf, dw - 0.05, dh - 0.03, 0.045, '#c98a5e', dw / 2, dh / 2, 0); ball(leaf, 0.032, '#f0c04f', dw - 0.12, 0.98, 0.05); flat(W - dx - dw / 2, 0.1, 0.03, trim, (dx + dw / 2 + W) / 2, 0.05, B + 0.015); }
   flat(0.03, 0.1, Z1 - B, trim, -W + 0.015, 0.05, 1); if (!hall) flat(0.03, 0.1, Z1 - B, trim, W - 0.015, 0.05, 1);
-  const lamp = new THREE.PointLight('#ffc476', 0, 7, 1.4); scene.add(lamp);
+  const lamp = new THREE.PointLight('#ffc476', 0, 7, 1.4); scene.add(lamp); scene.userData.lamp = lamp;
   /** Finestra sulla parete di fondo, con il cielo di quest'ora. */
   const sky = new THREE.MeshBasicMaterial({ color: '#9ddcf0' }), orb = new THREE.MeshBasicMaterial({ color: '#fff3b8' });
   const sash = new THREE.MeshStandardMaterial({ color: trim, roughness: 0.9, flatShading: true });

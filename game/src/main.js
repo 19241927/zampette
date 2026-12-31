@@ -39,8 +39,17 @@ const keep = {
 
 const canvas = $('scene');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.shadowMap.enabled = true;
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+// Una lampada spenta non si calcola nemmeno
+{
+  const draw = renderer.render.bind(renderer), ready = new WeakSet(); let was = null;
+  renderer.render = (s, c) => {
+    const lamp = s.userData.lamp; was = s; if (lamp) lamp.visible = lamp.intensity > 0.004;
+    draw(s, c);
+    // Prepara con calma l'altra versione dei colori, così accendere o spegnere la luce non fa scatti
+    if (lamp && !ready.has(s)) { ready.add(s); setTimeout(() => { if (was !== s) { ready.delete(s); return; } const on = lamp.visible; lamp.visible = !on; renderer.compile(s, c); lamp.visible = on; }, 2500); }
+  };
+}
 const camera = new THREE.PerspectiveCamera(50, 1, 0.05, 40);
 const eyeAt = new THREE.Vector3(0, 1.4, 3.3), lookAt = new THREE.Vector3(0, 0.55, 0);
 let fov = 44, view = null, now = 0;
@@ -165,7 +174,8 @@ function openKennel(care, xp = 0) {
           if (end) { d.lap = 0; d.root.position.set(i * PEN, 0, 0.1); d.pose = 'bow'; }
         } else if (d.mine) d.root.rotation.y += Math.atan2(Math.sin(0.15 - d.root.rotation.y), Math.cos(0.15 - d.root.rotation.y)) * Math.min(1, dt * 5);
         if (d.hop > 0) { d.hop -= dt; d.pose = 'stand'; d.next = 1; d.root.position.y = Math.abs(Math.sin(d.hop * 7.85)) * 0.09; } else d.root.position.y = 0;
-        d.update(dt);
+        d.blob.position.y = 0.008 - d.root.position.y / d.size;
+        if ((d.root.visible = Math.abs(i * PEN - camera.position.x) < 1.9)) d.update(dt); // chi è fuori dallo schermo non si disegna
       });
       renderer.render(scene, camera);
     },

@@ -45,7 +45,9 @@ export function dress(dog, { collar = 'rosso', neck, head }) {
   }
 
   if (head) {
-    const h = group(dog.head); out.push(h);
+    const h = group(dog.head), F = dog.F; out.push(h);
+    // I cappelli seguono la forma del cranio, gli occhiali la posizione degli occhi
+    if (head === 'occhiali') { const e = dog.eyes[1].at.position; h.scale.x = F.w / 1.0; h.position.set(0, e.y - H * 0.15, e.z - H * 0.8 + H * 0.1); } else { h.scale.set(F.w, F.h * 1.04, F.d * 1.04); h.position.y = H * 0.0; }
     if (head === 'fiocco') { const b = group(h, H * 0.42, H * 0.92, H * 0.12); b.rotation.set(-0.35, 0.2, -0.45); bow(b, H * 0.2, '#ef8fa8'); }
     else if (head === 'fiore') { const b = group(h, H * 0.52, H * 0.84, H * 0.24); b.rotation.set(-0.5, 0.5, 0); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; pearl(b, H * 0.1, '#fffaf0', Math.cos(a) * H * 0.13, Math.sin(a) * H * 0.13, 0).scale.z = 0.5; } pearl(b, H * 0.085, '#f2b632', 0, 0, H * 0.04); }
     else if (head === 'cappellino') { const b = group(h, 0, H * 1.0, 0); b.rotation.x = -0.12; mesh(b, new THREE.ConeGeometry(H * 0.36, H * 0.85, 28), soft('#4a90c4'), 0, H * 0.36, 0); for (const [y, r] of [[0.1, 0.32], [0.42, 0.185]]) mesh(b, new THREE.TorusGeometry(H * r, H * 0.028, 8, 28), soft('#f2b632'), 0, H * y, 0).rotation.x = Math.PI / 2; pearl(b, H * 0.12, '#ef8fa8', 0, H * 0.8, 0); }

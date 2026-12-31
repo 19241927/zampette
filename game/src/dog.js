@@ -1,59 +1,60 @@
 // Il cane: modello low poly costruito da pochi numeri, pose e zampe che restano a terra.
 import * as THREE from 'three';
-import { fur as skin, mesh, group, pearl as ball, mat } from './shapes.js';
+import { smooth, fur as skin, mesh, group, pearl as ball, mat } from './shapes.js';
 import { sculpt, field, bodyCoat, faceCoat } from './sculpt.js';
 import { dress } from './wardrobe.js';
+import { faceOf, head as skullOf, seek } from './face.js';
 
 // `size` taglia, `es` orecchie, `mane` collo peloso, `spots` macchie, `snout` muso scuro, `curly` pompon.
 // L lunghezza, R torace, leg zampe, H testa, muz muso; `spot` è il punto preferito per le carezze.
 export const BREEDS = {
-  corgi: { size: 0.72, L: 0.62, R: 0.165, leg: 0.2, H: 0.165, muz: 0.62, ear: 'up', tail: 'stub', spot: 'body', name: 'Biscotto', fav: 'pollo',
+  corgi: { wool: 0.35, earF: { l: 1.12, w: 0.98, tip: 0.13, out: 0.3 }, size: 0.72, L: 0.62, R: 0.165, leg: 0.2, H: 0.165, muz: 0.62, ear: 'up', tail: 'stub', spot: 'body', name: 'Biscotto', fav: 'pollo',
     main: '#e0893f', light: '#fff4e3', dark: '#c26f2c', eye: '#2a1c18', blaze: true, socks: true,
     text: 'Zampe corte e gran sedere. Allegro con tutti, impazzisce per i grattini sulla schiena.' },
-  beagle: { size: 0.72, L: 0.56, R: 0.15, leg: 0.33, H: 0.155, muz: 0.75, ear: 'drop', tail: 'up', spot: 'ear', name: 'Macchia', fav: 'umido',
+  beagle: { earF: { l: 1.2, w: 1.02, fwd: 0.08, y: 0.5, free: 0.06, z: -0.16 }, size: 0.72, L: 0.56, R: 0.15, leg: 0.33, H: 0.155, muz: 0.75, ear: 'drop', tail: 'up', spot: 'ear', name: 'Macchia', fav: 'umido',
     main: '#b9682f', light: '#fff6ea', dark: '#3a2a28', eye: '#2a1c18', blaze: true, socks: true, saddle: true,
     text: 'Segue il naso ovunque. Se gli tocchi le orecchie si scioglie.' },
-  golden: { size: 0.86, L: 0.62, R: 0.175, leg: 0.36, H: 0.17, muz: 0.75, ear: 'drop', tail: 'plume', spot: 'head', name: 'Miele', fav: 'crocchette',
+  golden: { wool: 0.8, earC: '#d79c48', earF: { l: 1.02, w: 1.0, fwd: 0.06, y: 0.62, z: -0.14, wool: 1 }, size: 0.86, L: 0.62, R: 0.175, leg: 0.36, H: 0.17, muz: 0.75, ear: 'drop', tail: 'plume', spot: 'head', name: 'Miele', fav: 'crocchette',
     main: '#e6b566', light: '#f7dca4', dark: '#cf9747', eye: '#2a1c18',
     text: 'Il più affettuoso del canile. Ti porge la testa prima ancora che allunghi la mano.' },
-  husky: { size: 0.86, L: 0.6, R: 0.175, leg: 0.36, H: 0.165, muz: 0.7, ear: 'up', tail: 'curl', spot: 'head', name: 'Neve', fav: 'pollo',
+  husky: { wool: 0.6, earF: { l: 0.95, w: 0.9, tip: 0.07, out: 0.12, jag: 1.1 }, size: 0.86, L: 0.6, R: 0.175, leg: 0.36, H: 0.165, muz: 0.7, ear: 'up', tail: 'curl', spot: 'head', name: 'Neve', fav: 'pollo',
     main: '#6d7787', light: '#f8fafc', dark: '#4b5463', eye: '#4aa3df', blaze: true, socks: true, mask: true,
     text: 'Occhi di ghiaccio e testa dura, ma si fida di chi gli gratta la fronte.' },
-  bassotto: { size: 0.66, L: 0.74, R: 0.135, leg: 0.17, H: 0.145, muz: 0.95, ear: 'drop', tail: 'thin', spot: 'body', name: 'Wurstel', fav: 'verdure',
+  bassotto: { earF: { l: 1.18, w: 1.0, y: 0.4, fwd: 0.06 }, size: 0.66, L: 0.74, R: 0.135, leg: 0.17, H: 0.145, muz: 0.95, ear: 'drop', tail: 'thin', spot: 'body', name: 'Wurstel', fav: 'verdure',
     main: '#7a4127', light: '#c9824a', dark: '#54291a', eye: '#20130f',
     text: 'Lungo lungo e coraggiosissimo. Una carezza sul dorso e si addormenta.' },
-  labrador: { size: 0.87, L: 0.6, R: 0.18, leg: 0.36, H: 0.17, muz: 0.78, ear: 'drop', tail: 'up', spot: 'body', name: 'Cacao',
+  labrador: { earF: { l: 1.0, w: 1.0, fwd: 0.12, y: 0.6, point: 0.35, free: 0.06, z: -0.16 }, size: 0.87, L: 0.6, R: 0.18, leg: 0.36, H: 0.17, muz: 0.78, ear: 'drop', tail: 'up', spot: 'body', name: 'Cacao',
     main: '#6b4230', light: '#8a5a42', dark: '#513022', eye: '#2a1c12',
     text: 'Pensa alla pappa anche mentre dorme. Se gli vuoi bene, cucina.' },
-  shiba: { size: 0.76, L: 0.54, R: 0.155, leg: 0.32, H: 0.165, muz: 0.6, ear: 'up', es: 0.82, tail: 'curl', spot: 'head', name: 'Miso',
+  shiba: { wool: 0.4, earF: { l: 0.86, w: 0.98, tip: 0.1, out: 0.24 }, size: 0.76, L: 0.54, R: 0.155, leg: 0.32, H: 0.165, muz: 0.6, ear: 'up', es: 0.82, tail: 'curl', spot: 'head', name: 'Miso',
     main: '#d9874a', light: '#fff3e2', dark: '#bd6d35', eye: '#20130f', socks: true, cheek: 0.52, brow: '#fff3e2',
     text: 'Fiero e pulito come un gatto. Decide lui quando è ora delle coccole.' },
-  dalmata: { size: 0.85, L: 0.62, R: 0.16, leg: 0.42, H: 0.155, muz: 0.8, ear: 'drop', tail: 'thin', spot: 'body', name: 'Domino',
+  dalmata: { earF: { l: 1.0, w: 0.95, fwd: 0.1, y: 0.52, point: 0.4 }, size: 0.85, L: 0.62, R: 0.16, leg: 0.42, H: 0.155, muz: 0.8, ear: 'drop', tail: 'thin', spot: 'body', name: 'Domino',
     main: '#fbfaf6', light: '#ffffff', dark: '#2b2a2e', eye: '#2a1c18', spots: 1, brow: '#e4e1da',
     text: 'Non ha due macchie uguali e non sta fermo due minuti.' },
-  carlino: { size: 0.68, L: 0.46, R: 0.17, leg: 0.22, H: 0.17, muz: 0.24, ear: 'drop', es: 0.74, tail: 'curl', thin: 0.72, spot: 'ear', name: 'Tappo',
+  carlino: { earF: { l: 1.0, w: 1.15, fwd: 0.34, y: 0.62, z: 0.02, point: 0.8, lift: 0.1 }, size: 0.68, L: 0.46, R: 0.17, leg: 0.22, H: 0.17, muz: 0.24, ear: 'button', es: 0.74, tail: 'curl', thin: 0.72, spot: 'ear', name: 'Tappo',
     main: '#dfbd8b', light: '#f0d9b3', dark: '#3d302c', eye: '#1b1210', snout: '#4e3d37', cheek: 0.72, brow: '#c79f6c', earOut: 0.1,
     text: 'Faccia corrucciata, cuore di burro. Russa anche da sveglio.' },
-  border: { size: 0.81, L: 0.62, R: 0.165, leg: 0.36, H: 0.155, muz: 0.76, ear: 'drop', tail: 'plume', spot: 'head', name: 'Lampo',
+  border: { wool: 0.85, earF: { l: 1.0, w: 1.0, fwd: 0.12, y: 0.62, z: -0.1, wool: 1, bulge: 0.12 }, size: 0.81, L: 0.62, R: 0.165, leg: 0.36, H: 0.155, muz: 0.76, ear: 'drop', tail: 'plume', spot: 'head', name: 'Lampo',
     main: '#2f2e35', light: '#fbfaf6', dark: '#222127', eye: '#4a2c17', blaze: true, socks: true, mane: 1.12, brow: '#45434c',
     text: 'Capisce prima che tu finisca il gesto. Gli serve sempre qualcosa da imparare.' },
   barboncino: { size: 0.72, L: 0.5, R: 0.145, leg: 0.36, H: 0.15, muz: 0.78, ear: 'puff', tail: 'stub', spot: 'head', name: 'Zucchero',
     main: '#f1ddca', light: '#fbeee0', dark: '#e2c6ae', eye: '#20130f', curly: true, brow: '#dfc3ab',
     text: 'Esce dal parrucchiere anche quando non ci è mai andato.' },
-  pastore: { size: 0.9, L: 0.66, R: 0.18, leg: 0.39, H: 0.165, muz: 0.86, ear: 'up', es: 1.12, tail: 'plume', spot: 'head', name: 'Argo',
+  pastore: { wool: 0.45, earF: { l: 1.12, w: 0.86, tip: 0.07, out: 0.14 }, size: 0.9, L: 0.66, R: 0.18, leg: 0.39, H: 0.165, muz: 0.86, ear: 'up', es: 1.12, tail: 'plume', spot: 'head', name: 'Argo',
     main: '#c48a4e', light: '#e3bd86', dark: '#312824', eye: '#2a1c12', saddle: true, snout: '#51403a', cheek: 0.86, earC: '#4a3a32', brow: '#e3bd86',
     text: 'Ti guarda e aspetta. Se glielo chiedi, lo ha già fatto.' },
-  chihuahua: { L: 0.46, R: 0.135, leg: 0.3, H: 0.175, muz: 0.42, size: 0.58, ear: 'up', es: 1.28, tail: 'up', spot: 'ear', name: 'Peperoncino',
+  chihuahua: { earF: { l: 1.02, w: 1.02, tip: 0.13, out: 0.62 }, L: 0.46, R: 0.135, leg: 0.3, H: 0.175, muz: 0.42, size: 0.58, ear: 'up', es: 1.28, tail: 'up', spot: 'ear', name: 'Peperoncino',
     main: '#e2b27a', light: '#fff1dc', dark: '#c18e55', eye: '#1b1210', cheek: 0.62,
     text: 'Il più piccolo di tutti, ma nessuno ha il coraggio di dirglielo.' },
-  bulldog: { size: 0.7, L: 0.48, R: 0.185, leg: 0.22, H: 0.18, muz: 0.24, ear: 'bat', tail: 'stub', spot: 'body', name: 'Polpetta',
+  bulldog: { earF: { l: 1.0, w: 0.86, tip: 0.2, out: 0.3 }, size: 0.7, L: 0.48, R: 0.185, leg: 0.22, H: 0.18, muz: 0.24, ear: 'bat', tail: 'stub', spot: 'body', name: 'Polpetta',
     main: '#6f7480', light: '#e9e7e4', dark: '#565a65', eye: '#1b1210', blaze: true, cheek: 0.76, brow: '#8b909b',
     text: 'Orecchie da pipistrello e nessuna fretta. Il suo sport è il divano.' },
-  samoiedo: { size: 0.84, L: 0.6, R: 0.21, leg: 0.34, H: 0.175, muz: 0.62, ear: 'up', es: 0.8, tail: 'curl', thick: 1.35, spot: 'body', name: 'Nuvola',
+  samoiedo: { wool: 1, earF: { l: 0.86, w: 0.95, tip: 0.13, out: 0.2 }, size: 0.84, L: 0.6, R: 0.21, leg: 0.34, H: 0.175, muz: 0.62, ear: 'up', es: 0.8, tail: 'curl', thick: 1.6, spot: 'body', name: 'Nuvola',
     main: '#fdfbf5', light: '#ffffff', dark: '#efe8da', eye: '#20130f', mane: 1.16, brow: '#efe8da',
     text: 'Una nuvola che sorride. Lascia pelo dappertutto e non si scusa.' },
-  sanbernardo: { L: 0.7, R: 0.215, leg: 0.4, H: 0.19, muz: 0.72, size: 1.02, ear: 'drop', tail: 'plume', spot: 'head', name: 'Barile',
-    main: '#a95a32', light: '#fff8ec', dark: '#5d3626', eye: '#2a1c18', blaze: true, socks: true, mane: 1.05, brow: '#c98a5c',
+  sanbernardo: { wool: 0.75, earF: { l: 1.2, w: 1.08, fwd: 0.1, y: 0.74, z: -0.08, wool: 1, bulge: 0.15, full: 1 }, L: 0.7, R: 0.225, leg: 0.4, H: 0.19, muz: 0.6, size: 1.02, ear: 'drop', tail: 'plume', spot: 'head', name: 'Barile',
+    main: '#b56a38', light: '#fff8ec', dark: '#4a2b20', eye: '#2a1c18', blaze: true, socks: true, mane: 1.05, brow: '#c98a5c',
     text: 'Enorme e gentilissimo. Prova a sedersi in braccio, e non si accorge di quanto pesa.' },
 };
 
@@ -80,19 +81,30 @@ const KEYS = ['arch', 'up', 'r', 'f', 'rz', 'fz', 'head', 'neck', 'paw', 'roll']
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 export const angle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
-/** Batuffolo di pelo riccio. */
+/** Batuffolo di pelo riccio: tanti riccioli tondi uno accanto all'altro. */
+const CURLS = Array.from({ length: 46 }, (_, i) => { const y = 1 - (i + 0.5) / 23, r = Math.sqrt(1 - y * y), a = i * 2.39996; return [Math.cos(a) * r, y, Math.sin(a) * r]; });
 function puff(parent, r, color, x, y, z) {
-  const g = new THREE.IcosahedronGeometry(r, 5), p = g.attributes.position, v = new THREE.Vector3(), n = new THREE.Vector3(), bump = (q) => 1 + 0.045 * (Math.sin(q.x * 9 + 1) * Math.sin(q.y * 9) + Math.sin(q.y * 8 + 2) * Math.sin(q.z * 9) + Math.sin(q.z * 8 + q.x * 5));
-  const nor = []; for (let i = 0; i < p.count; i++) {
-    n.fromBufferAttribute(p, i).normalize(); const b0 = bump(n), e = 0.02, gx = (bump(v.copy(n).setX(n.x + e)) - b0) / e, gy = (bump(v.copy(n).setY(n.y + e)) - b0) / e, gz = (bump(v.copy(n).setZ(n.z + e)) - b0) / e;
-    v.set(n.x - gx * 1.2, n.y - gy * 1.2, n.z - gz * 1.2).normalize(); nor.push(v.x, v.y, v.z); p.setXYZ(i, n.x * r * b0, n.y * r * b0, n.z * r * b0);
+  const g = new THREE.IcosahedronGeometry(r, r > 0.07 ? 9 : 6), p = g.attributes.position, n = new THREE.Vector3(), nor = [], c = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    n.fromBufferAttribute(p, i).normalize(); let m = -1, near = null; for (const q of CURLS) { const d = q[0] * n.x + q[1] * n.y + q[2] * n.z; if (d > m) { m = d; near = q; } }
+    const R1 = 0.34, base = 0.8, dot = m * base, t = dot + Math.sqrt(Math.max(0, dot * dot - base * base + R1 * R1)); // fin dove arriva il ricciolo in quella direzione
+    c.set(n.x * t - near[0] * base, n.y * t - near[1] * base, n.z * t - near[2] * base).normalize().lerp(n, 0.35).normalize(); nor.push(c.x, c.y, c.z); p.setXYZ(i, n.x * r * t, n.y * r * t, n.z * r * t);
   }
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); return mesh(parent, g, mat(color, { flatShading: false, roughness: 0.95 }), x, y, z);
 }
 
+/** Una macchia morbida per terra al posto dell'ombra vera: non pesa niente e il cane non sembra sospeso. */
+const shade = (() => {
+  const n = 64, px = new Uint8Array(n * n * 4); for (let i = 0; i < n * n; i++) { const r = Math.hypot((i % n + 0.5) / n * 2 - 1, (Math.floor(i / n) + 0.5) / n * 2 - 1); px.set([255, 255, 255, 255 * (1 - smooth(0.15, 1, r))], i * 4); }
+  const map = new THREE.DataTexture(px, n, n); map.magFilter = map.minFilter = THREE.LinearFilter; map.needsUpdate = true;
+  return new THREE.MeshBasicMaterial({ map, color: '#4a2c1a', transparent: true, opacity: 0.42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+})();
+const furry = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
 /** Scolpire un cane è lento: le ultime forme restano in memoria. */
 const carvings = new Map();
-function carved(key, make) { const g = carvings.get(key) || make(); carvings.delete(key); carvings.set(key, g); if (carvings.size > 8) carvings.delete(carvings.keys().next().value); return g; }
+/** La stessa forma vista allo specchio: il secondo orecchio non va ricalcolato. */
+function mirror(g) { const m = g.clone(); for (const k of ['position', 'normal']) { const a = m.attributes[k]; for (let i = 0; i < a.count; i++) a.setX(i, -a.getX(i)); } const x = m.index.array; for (let i = 0; i < x.length; i += 3) { const t = x[i]; x[i] = x[i + 1]; x[i + 1] = t; } return m; }
+function carved(key, make) { const g = carvings.get(key) || make(); carvings.delete(key); carvings.set(key, g); if (carvings.size > 24) carvings.delete(carvings.keys().next().value); return g; }
 
 export class Dog {
   constructor(breed, stage) {
@@ -105,13 +117,15 @@ export class Dog {
   }
 
   build(breed, stage) {
-    const b = BREEDS[breed], a = AGES[stage];
+    const b = BREEDS[breed], a = AGES[stage], F = this.F = faceOf(breed);
     if (this.tiltG) { this.root.remove(this.tiltG);
       this.tiltG.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.skeleton) o.skeleton.dispose(); if (o.material && o.material.userData.own) { o.material.dispose(); } });
     }
     this.root.scale.setScalar(this.size = a.s * (b.size || 1));
     const L = b.L * a.L, R = b.R * a.R, H = b.H * a.H, leg = Math.max(b.leg * a.leg, R * 1.32), muz = b.muz * a.muz;
     Object.assign(this, { L, R, H, leg, spot: b.spot, fav: b.fav, earsUp: b.ear === 'up' || b.ear === 'bat' });
+    if (!this.blob) { this.blob = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), shade); this.blob.rotation.x = -Math.PI / 2; this.blob.raycast = () => {}; this.root.add(this.blob); }
+    this.blob.scale.set(R * 1.75, L * 0.5 + R * 1.5, 1); this.blob.position.set(0, 0.008, L * 0.06);
     const top = this.tiltG = group(this.root), body = this.body = group(top);
 
     // Collo, testa, coda e zampe: qui solo le ossa, la pelle viene dopo tutta insieme
@@ -138,8 +152,8 @@ export class Dog {
     const S = [0, 1, 2].map((i) => { const a = i / 3, c = (i + 1) / 3, at = (u) => [0, line(u), ends[0] + (ends[1] - ends[0]) * u]; return Object.assign([at(a), at(c), wide(a), wide(c), [3, 0, 4][i], R * 0.03], { bone: i > 0 }); });
     S[0].shape = (x, y, z) => { const u = Math.max(0, Math.min(1, (z - ends[0]) / (ends[1] - ends[0]))), dy = y - line(u), dz = z - ends[0] - (ends[1] - ends[0]) * u; return Math.sqrt(x * x + dy * dy + dz * dz) - wide(u); };
     S.push([[0, R * 0.26, L * 0.35], [0, R * 0.32 + Math.sin(1) * nl, L * 0.38 + Math.cos(1) * nl], R * 0.74 * (b.mane || 1), H * 0.6 * (b.mane || 1), 1, K]);
-    const skull = [0, R * 0.32 + head.position.y, L * 0.38 + head.position.z];
-    S.push([[0, skull[1], skull[2] - H * 0.22], [0, skull[1] + H * 0.02, skull[2] - H * 0.13], H * 0.88, H * 0.88, 2, H * 0.7, 1.05]); // dietro la faccia: raccorda la nuca
+    const nape = H * 0.8 * Math.min(1, F.w, F.h * 1.08, F.d * 1.08), skull = [0, R * 0.32 + head.position.y, L * 0.38 + head.position.z];
+    S.push([[0, skull[1], skull[2] - H * 0.22], [0, skull[1] + H * 0.02, skull[2] - H * 0.13], nape, nape, 2, H * 0.7, 1.05]); // dietro la faccia: raccorda la nuca
     const bones = [body, neck, head, hips, chest], rest = [[0, 0, 0], [0, R * 0.32, L * 0.38], skull, [0, 0, -PV], [0, 0, PV]];
     for (const l of this.legs) {
       const n = bones.length, z = (l.hind ? -1 : 1) * L * 0.4, { x, r } = l;
@@ -153,75 +167,119 @@ export class Dog {
       S.push([[0, i ? ty : ty * 0.8, i ? tz - i * tl : -L * 0.42], [0, ty, tz - (i + 1) * tl], tr * plump[i], tr * plump[i + 1], bones.length, i ? tr * 0.03 : R * 0.3]);
       bones.push(this.tail[i]); rest.push([0, ty, tz - i * tl]);
     }
+    // Pelo lungo: ciocche a punta, di lunghezze diverse, sul petto, sotto la pancia, dietro le zampe e lungo la coda
+    const wool = b.wool || 0, lock = (p, q, r, bone, k = 0.14, tip = 0.05) => S.push([p, q, r, R * tip, bone, R * k]);
+    if (wool) {
+      const w = 0.5 + 0.5 * wool, cz = L * 0.36, on = (x, y, out) => [x * R, y * R, cz + Math.sqrt(Math.max(0.04, 0.76 - x * x - y * y)) * R * out];
+      // Petto: tre file che si coprono, la punta scende e resta vicina al corpo
+      const bib = [[0, 0.24, 0.62], [-0.34, 0.16, 0.58], [0.34, 0.16, 0.62], [-0.18, -0.08, 0.66], [0.19, -0.06, 0.6], [-0.5, -0.14, 0.52], [0.5, -0.14, 0.58], [0.01, -0.34, 0.5], [-0.32, -0.36, 0.42], [0.33, -0.34, 0.46]];
+      for (const [x, y, l] of bib) { const a = on(x, y, 0.7), t = on(x, y, 1)[2]; lock(a, [a[0] * 1.02, a[1] - l * w * R, Math.max(a[2], t - R * 0.06) + R * (y < -0.2 ? -0.04 : 0)], R * 0.31, 4, 0.15, 0.055); }
+      // Pancia: un bordo solo, appena frastagliato, che sale verso le zampe dietro
+      if (wool > 0.5) { const teeth = [0.5, 1, 0.55, 0.85, 0.4, 0.9, 0.5, 0.75, 0.35, 0.7, 0.45];
+        S.push([[0, -R * 0.3, L * 0.24], [0, -R * 0.2, -L * 0.24], R * (0.5 + 0.1 * w), R * 0.46, 0, R * 0.3, 1.15]);
+        for (const s of [-1, 1]) teeth.forEach((t, n) => { const u = n / 10, z = L * (0.25 - 0.46 * u), y = -0.88 - 0.1 * w + 0.24 * u; lock([s * R * 0.34, y * R + R * 0.34, z + R * 0.1], [s * R * 0.36, (y - 0.3 * t * w) * R, z - R * 0.24], R * 0.24, 0, 0.12, 0.05); });
+      }
+      for (const l of this.legs) { const z = (l.hind ? -1 : 1) * L * 0.4, n = bones.indexOf(l.upper), q = l.r;
+        if (l.hind) for (const [a, c, d, e] of [[-0.1, 0.24, 1.16, 0.6], [0.1, 0.44, 1.2, 0.56], [0.3, 0.64, 1.1, 0.5], [0.5, 0.84, 0.92, 0.44], [0.68, 1.0, 0.74, 0.38]]) lock([l.x, -up * a, z - q * 0.4], [l.x * 1.03, -up * c, z - q * (0.55 + (d - 0.3) * w)], q * e, n, 0.18);
+        else if (wool > 0.5) for (const [a, c, d] of [[0.3, 0.62, 1.12], [0.48, 0.8, 1.0], [0.64, 0.95, 0.9], [0.8, 1.1, 0.76]]) lock([l.x, -up * a, z - q * 0.15], [l.x, -up * c, z - q * (0.55 + (d - 0.1) * w)], q * 0.46, n, 0.14); }
+      if (b.tail === 'plume') { // frangia: le ciocche si coprono una con l'altra, come una piuma
+        for (let i = 1; i < TN; i++) for (const h of [0, 0.5]) lock([0, ty - tr * 0.35, tz - (i + h - 0.2) * tl], [0, ty - tr * (0.85 + (h ? 0.5 : 0.7) * w) * plump[i], tz - (i + h + 0.85) * tl], tr * plump[i] * 0.86, bones.indexOf(this.tail[i]), 0.2, 0.05);
+      }
+    }
     const look = { base: b.main, light: b.light, dark: b.dark }, sock0 = -Math.max(R * 0.95, up * 0.85), skinM = bodyCoat({
-      ...look, R, L, up, lo, saddle: +!!b.saddle, mask: +!!b.mask, socks: +!!b.socks, sock0, sock1: sock0 - lo * 0.4, tailStep: tl, tailN: TN, tip: +!!b.socks, spots: b.spots || 0, foot: this.legs[0].r }, this.dirtU);
+      ...look, R, L, up, lo, saddle: +!!b.saddle, mask: +!!b.mask, socks: +!!b.socks, sock0, sock1: sock0 - lo * 0.4, tailStep: tl, tailN: TN, tip: +!!b.socks, spots: b.spots || 0, foot: this.legs[0].r, under: wool > 0.5 ? 1.12 : 0.66, scarf: F.scarf || 0 }, this.dirtU);
     const hide = this.hide = new THREE.SkinnedMesh(carved(`${breed}${stage}`, () => sculpt(S, R * 0.1, R * 0.24)), skinM);
     hide.bind(new THREE.Skeleton(bones, rest.map(([x, y, z]) => new THREE.Matrix4().makeTranslation(-x, -y, -z))), new THREE.Matrix4());
-    hide.castShadow = hide.receiveShadow = true; hide.frustumCulled = false; top.add(hide);
-    this.shape = field(S.slice(0, 5)); this.neckRest = rest[1]; this.nl = nl;
+    hide.castShadow = hide.receiveShadow = true; hide.boundingSphere = new THREE.Sphere(new THREE.Vector3(), (L + leg + H * 4) * 1.5); top.add(hide);
+    this.shape = field([...S.slice(0, 5)]); this.neckRest = rest[1]; this.nl = nl;
     // Sagoma invisibile per sentire le carezze sul corpo
     const touch = mesh(body, new THREE.CapsuleGeometry(R * 0.98, L * 0.75, 4, 10), '#ffffff'); touch.rotation.x = Math.PI / 2; touch.visible = false; touch.userData.part = 'body';
 
-    const M = H * (0.78 + muz * 0.75);
-    this.mug = skin(head, [[-H * 0.7, H * 0.4, H * 0.4, 0], [-H * 0.5, H * 0.76, H * 0.72, H * 0.02], [-H * 0.12, H * 1.04, H * 0.98, H * 0.04],
-      [H * 0.36, H * 0.96, H * 0.88, 0], [H * 0.66, H * 0.7, H * 0.68, -H * 0.1], [H * 0.84, H * 0.49, H * 0.44, -H * 0.2],
-      [H * 0.84 + (M - H * 0.84) * 0.55, H * 0.4, H * 0.33, -H * 0.24], [M * 0.97, H * 0.32, H * 0.25, -H * 0.24]], 12,
-    faceCoat({ base: b.mask ? b.dark : b.main, light: b.snout || b.light, dark: b.dark, spots: b.spots || 0, H, cheek: b.cheek || (b.mask ? 0.3 : b.blaze ? 0.68 : 0.78), blaze: +!!b.blaze, tipZ: M / H }, this.dirtU, this.gapeU)); this.mug.userData.part = 'head';
+    const M = H * (0.78 + muz * (0.75 - 0.19 * Math.max(0, Math.min(1, (b.muz - 0.42) / 0.3))));
+    const skullS = skullOf(F, H, M), front = (x, y) => seek(skullS, [x * H, y * H, H * 3], [0, 0, -1]), bald = F.fur ? skullOf({ ...F, fur: 0 }, H, M) : skullS, side = (s, y, z) => seek(bald, [s * H * 3, y * H, z * H], [-s, 0, 0]), tint = b.mask ? b.dark : b.main;
+    this.mug = mesh(head, carved(`testa ${breed}${stage}`, () => { const g = sculpt(skullS, H * (F.fur || F.flew || F.ruff ? 0.06 : 0.07), H * 0.1); g.deleteAttribute('skinIndex'); g.deleteAttribute('skinWeight'); return g; }),
+      faceCoat({ barry: F.barry || 0, base: tint, light: b.snout || b.light, dark: b.dark, spots: b.spots || 0, H, cheek: b.cheek || (b.mask ? 0.3 : b.blaze ? 0.68 : 0.78), blaze: b.blaze ? F.bw : 0, tipZ: M / H, noseY: front(0, F.my + F.m1 * 0.62)[0][1] / H - 0.03, smile: Math.min(0.15, (F.jx + F.jo) * 0.36), soft: F.soft, slope: F.slope, ring: F.ring, eyeX: F.ex, eyeY: F.ey }, this.dirtU, this.gapeU)); this.mug.userData.part = 'head';
     // Naso: poggia sulla punta del muso, tutto fuori
-    const nose = ball(head, H * 0.165, mat('#2b2024', { roughness: 0.3, flatShading: false }), 0, -H * 0.02, M + H * 0.075);
-    nose.scale.set(1.25, 0.85, 0.75); nose.userData.part = 'head';
+    const tipN = front(0, F.my + F.m1 * 0.62)[0], nose = ball(head, H * 0.155 * F.no, mat('#2b2024', { roughness: 0.3, flatShading: false }), 0, tipN[1], tipN[2] - H * 0.035);
+    nose.scale.set(1.2, 0.86, 0.6); nose.userData.part = 'head';
     // Lingua: esce dal sorriso (che è disegnato sul muso) e penzola davanti al mento
-    const jaw = this.jawG = group(head, 0, -H * 0.4, M + H * 0.035); jaw.rotation.x = 0.16;
+    const lipZ = front(0, F.jy - F.jo * 0.55)[0][2], jaw = this.jawG = group(head, 0, (F.jy - 0.11) * H, lipZ + H * 0.05); jaw.rotation.x = 0.16;
     const pink = mat('#f2788a', { flatShading: false, roughness: 0.6 }), tg = this.tongue = group(jaw);
     const lick = mesh(tg, new THREE.SphereGeometry(H * 0.1, 18, 12), pink, 0, -H * 0.075, 0); lick.scale.set(1, 1.15, 0.42); lick.castShadow = false;
     const root = mesh(tg, new THREE.SphereGeometry(H * 0.1, 18, 12), pink, 0, -H * 0.01, -H * 0.02); root.scale.set(0.98, 0.7, 0.4); root.castShadow = false;
     const fold = mesh(tg, new THREE.CapsuleGeometry(H * 0.007, H * 0.09, 3, 6), mat('#cf5a70', { flatShading: false }), 0, -H * 0.055, H * 0.041); fold.castShadow = false;
-    this.mouth = group(head, 0, -H * 0.42, M * 0.92);
+    this.mouth = group(head, 0, -H * 0.42, M * 0.92); const nosy = b.spots ? b.light : tint;
 
     // Occhi
-    const er = H * 0.165 * a.eye, dark = mat(b.eye === '#4aa3df' ? '#1d2a38' : b.eye, { roughness: 0.15, flatShading: false });
+    const er = H * 0.17 * a.eye * F.ez, gloss = (c, r2 = 0.15) => mat(c, { roughness: r2, flatShading: false }), icy = F.ir === '#4aa3df';
     this.eyes = [-1, 1].map((s) => {
-      const e = group(head, s * H * 0.43, H * 0.16, H * 0.72);
-      e.rotation.y = s * 0.42;
-      const open = group(e);
-      const w = mesh(open, new THREE.SphereGeometry(er, 14, 10), dark); w.castShadow = false; w.scale.z = 0.62;
-      if (b.eye === '#4aa3df') {
-        const i = mesh(open, new THREE.SphereGeometry(er * 0.8, 14, 10), mat(b.eye, { roughness: 0.2, flatShading: false }), 0, 0, er * 0.22); i.scale.z = 0.55;
-        mesh(open, new THREE.SphereGeometry(er * 0.45, 10, 8), mat('#10151c', { roughness: 0.1, flatShading: false }), 0, 0, er * 0.42).scale.z = 0.6;
-      }
+      const [p, n] = front(s * F.ex, F.ey), e = group(head, p[0], p[1], p[2] - er * 0.12);
+      e.rotation.set(Math.max(-0.3, -n[1] * 0.4), Math.atan2(n[0], n[2]) * 0.72, 0);
+      const open = group(e), put = (r2, c, z, flat = 0.6) => { const o = mesh(open, new THREE.SphereGeometry(r2, 20, 14), c, 0, 0, z); o.scale.z = flat; o.castShadow = false; return o; };
+      put(er, gloss('#1c1210'), 0, 0.62); put(er * 0.84, gloss(F.ir, 0.25), er * 0.14, 0.6); put(er * (icy ? 0.42 : 0.6), gloss('#120b0a', 0.1), er * (icy ? 0.42 : 0.31), 0.6);
       const shine = new THREE.MeshBasicMaterial({ color: '#ffffff' });
-      mesh(open, new THREE.SphereGeometry(er * 0.27, 8, 6), shine, -er * 0.28, er * 0.34, er * 0.52).castShadow = false;
-      mesh(open, new THREE.SphereGeometry(er * 0.13, 8, 6), shine, er * 0.3, -er * 0.25, er * 0.56).castShadow = false;
+      mesh(open, new THREE.SphereGeometry(er * 0.25, 10, 8), shine, -er * 0.28, er * 0.32, er * 0.56).castShadow = false;
+      mesh(open, new THREE.SphereGeometry(er * 0.12, 8, 6), shine, er * 0.3, -er * 0.28, er * 0.58).castShadow = false;
+      if (F.lid) { const l = mesh(open, new THREE.SphereGeometry(er * 1.09, 22, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat(b.lid || nosy, { flatShading: false, roughness: 0.85 })); l.rotation.set(-1.25 + F.lid * 1.3, 0, 0); const t = group(open); t.add(l); t.rotation.z = -s * F.sad; t.scale.z = 0.7; l.castShadow = false; }
       // Arco dell'occhio chiuso e contento
-      const arc = mesh(e, new THREE.TorusGeometry(er * 0.8, er * 0.17, 5, 9, Math.PI), '#2b2024', 0, -er * 0.35, er * 0.2);
+      const arc = mesh(e, new THREE.TorusGeometry(er * 0.8, er * 0.15, 6, 14, Math.PI), '#2b2024', 0, -er * 0.35, er * 0.28);
       arc.castShadow = false;
-      const brow = ball(e, er * 0.42, b.brow || (b.mask || b.saddle || breed === 'bassotto' ? b.light : b.dark), -s * er * 0.1, er * 1.45, -er * 0.05);
-      brow.scale.set(1.3, 0.6, 0.5); brow.castShadow = false;
-      return { open, arc, brow, y: er * 1.45 };
+      const brow = ball(e, er * 0.4, b.brow || (b.mask || b.saddle || breed === 'bassotto' ? b.light : b.dark), -s * er * 0.1, er * 1.45, -er * 0.1);
+      brow.scale.set(1.3, 0.55, 0.5); brow.rotation.z = -s * F.sad * 0.8; brow.castShadow = false;
+      return { at: e, open, arc, brow, y: er * 1.5 };
     });
 
     // Orecchie
-    const es = H * a.ear * (b.es || 1), upright = this.earsUp, earC = b.earC || (upright ? b.main : b.saddle ? b.main : b.dark);
+    const E = { l: 1, w: 1, tip: 0.1, out: 0.22, y: 0.5, z: -0.12, ...b.earF }, es = H * a.ear * (b.es || 1), upright = this.earsUp, earC = b.earC || (upright ? b.main : b.saddle ? b.main : b.dark), inC = b.earIn || '#eeb09c';
     this.ears = [-1, 1].map((s) => {
-      const e = group(head, s * H * (upright ? 0.56 : 0.82 + (b.earOut || 0)), H * (upright ? 0.6 : 0.48), -H * 0.12);
-      const inner = group(e);
-      if (b.ear === 'bat') { // larghe e tonde in cima
-        inner.rotation.set(-Math.PI / 2 - 0.05, 0, 0);
-        skin(inner, [[-es * 0.2, es * 0.36, es * 0.15], [es * 0.35, es * 0.38, es * 0.12], [es * 0.68, es * 0.3, es * 0.09], [es * 0.9, es * 0.15, es * 0.05]], 8, earC).userData.part = 'ear';
-        skin(inner, [[0, es * 0.22, es * 0.05], [es * 0.35, es * 0.24, es * 0.05], [es * 0.74, es * 0.13, es * 0.03]], 8, '#f3b3a0', 0, -es * 0.1, es * 0.02).userData.part = 'ear';
-        e.userData.rest = s * -0.16;
-      } else if (b.ear === 'puff') {
+      const at = upright ? [s * H * F.w * 0.56, H * F.h * 0.68, -H * 0.12] : side(s, E.y, E.z)[0], e = group(head, at[0] - (upright ? 0 : s * H * (b.ear === 'drop' && !E.wool ? 0.15 : 0.06)), at[1], at[2]), inner = group(e);
+      if (b.ear === 'puff') {
         for (const [y, r] of [[-0.05, 0.3], [-0.45, 0.4], [-0.88, 0.44]]) puff(inner, es * r, b.dark, s * es * 0.08, y * es, 0).userData.part = 'ear';
         e.userData.rest = s * 0.1;
-      } else if (b.ear === 'up') {
-        inner.rotation.set(-Math.PI / 2 - 0.05, 0, 0);
-        skin(inner, [[-es * 0.2, es * 0.42, es * 0.16], [es * 0.35, es * 0.36, es * 0.13], [es * 0.62, es * 0.2, es * 0.08], [es * 0.86, es * 0.05, es * 0.03]], 6, earC).userData.part = 'ear';
-        skin(inner, [[0, es * 0.25, es * 0.05], [es * 0.32, es * 0.23, es * 0.05], [es * 0.68, es * 0.04, es * 0.02]], 6, '#f3b3a0', 0, -es * 0.105, es * 0.02).userData.part = 'ear';
-        e.userData.rest = s * -0.22;
-      } else {
-        inner.rotation.set(Math.PI / 2, 0, 0);
-        skin(inner, [[-es * 0.1, es * 0.07, es * 0.12], [es * 0.06, es * 0.12, es * 0.27], [es * 0.35, es * 0.13, es * 0.41], [es * 0.85, es * 0.12, es * 0.46], [es * 1.25, es * 0.07, es * 0.26]], 7, earC).userData.part = 'ear';
-        e.userData.rest = s * 0.22;
+      } else if (upright) { // dritte: base larga, punta arrotondata, un po' a coppa
+        inner.rotation.set(-Math.PI / 2 - 0.05, 0, 0); const w = E.w, l = E.l, t = E.tip, cup = (o, k) => { const g = o.geometry, q = g.attributes.position; for (let i = 0; i < q.count; i++) q.setY(i, q.getY(i) + k * q.getX(i) ** 2 / es);
+          g.computeVertexNormals(); o.userData.part = 'ear'; };
+        const P = [[-0.2, 0.42 * w, 0.17], [0.2 * l, 0.41 * w, 0.14], [0.52 * l, 0.2 * w + t, 0.105], [0.8 * l, 0.03 * w + t, 0.075], [0.93 * l, t * 0.72, 0.06], [0.985 * l, t * 0.36, 0.045]];
+        if (E.jag) { // il bordo esterno, in basso, è fatto di pelo: due ciocche ricavate nella forma stessa dell'orecchio
+          const mix3 = (z) => { let n = 0; while (n < 4 && z > P[n + 1][0]) n++; const A = P[Math.max(0, n - 1)], B = P[n], C = P[n + 1], D = P[Math.min(5, n + 2)], q = Math.max(0, Math.min(1, (z - B[0]) / (C[0] - B[0]))); return [1, 2].map((k) => B[k] + 0.5 * q * (C[k] - A[k] + q * (2 * A[k] - 5 * B[k] + 4 * C[k] - D[k] + q * (3 * (B[k] - C[k]) + D[k] - A[k])))); };
+          const tooth = (z) => { let o = 0; for (const [a, b, h] of [[-0.3, -0.03, 0.1], [-0.08, 0.17, 0.085]]) { const q = (z - a) / (b - a); if (q > 0 && q < 1.25) o = Math.max(o, h * (q < 1 ? q * q * (1.6 - 0.6 * q) : Math.max(0, 1 - (q - 1) * 4) ** 1.5)); } return o * E.jag; };
+          const rows = [], N = 16; for (let n = 0; n <= N; n++) { const z = -0.2 + (0.985 * l + 0.2) * n / N, [W, T] = mix3(z); rows.push([es * z, es * W, es * T]); }
+          const o = skin(inner, rows, 9, earC), q = o.geometry.attributes.position; for (let i = 0; i < q.count; i++) { const x = q.getX(i), z = q.getZ(i) / es; if (s * x > 0) { const e = Math.min(1, Math.abs(x) / es / Math.max(0.05, mix3(z)[0])); q.setX(i, x + s * es * tooth(z) * e ** 4); q.setY(i, q.getY(i) * (1 - 0.3 * e ** 4)); } }
+          cup(o, -0.35);
+        } else cup(skin(inner, P.map((p) => p.map((v) => v * es)), 10, earC), -0.35);
+        cup(skin(inner, [[0, es * 0.27 * w, es * 0.05], [es * 0.24 * l, es * 0.26 * w, es * 0.05], [es * 0.5 * l, es * (0.1 * w + t * 0.7), es * 0.035], [es * 0.72 * l, es * t * 0.6, es * 0.02]], 10, inC, 0, -es * 0.105, es * 0.02), -0.4);
+        inner.rotation.y = -s * 0.22; e.userData.rest = -s * E.out;
+      } else if (b.ear === 'button') { // piccole, piegate in avanti (il carlino)
+        inner.rotation.set(Math.PI / 2, 0, 0); const w = E.w, l = E.l, f = E.fwd || 0;
+        const o = skin(inner, [[-es * 0.04, es * 0.09, es * 0.2 * w, -es * 0.02], [es * 0.12 * l, es * 0.1, es * 0.31 * w, 0], [es * 0.45 * l, es * 0.085, es * 0.4 * w, es * f * 0.4], [es * 0.85 * l, es * 0.075, es * 0.38 * w * (1 - (E.point || 0) * 0.45), es * f * 0.8], [es * 1.1 * l, es * 0.05, es * 0.2 * w * (1 - (E.point || 0) * 0.5), es * f]], 10, earC), q = o.geometry.attributes.position;
+        // Quanto sporge la guancia a ogni altezza: l'orecchio ci si appoggia sopra, senza affondare
+        const rest = []; let far = 0; for (let k = 0; k <= 12; k++) { let x = 0; for (const c of [-0.25, 0, 0.25]) { const g = side(s, at[1] / H - k / 12 * es * l * 1.15 / H + (E.up || 0), at[2] / H + (c * w + f * k / 12) * es / H)[0]; if (s * g[0] > 0 && s * g[0] < H * 1.6) x = Math.max(x, s * g[0]); } far = Math.max(x, far * 0.985); rest.push(far - Math.abs(at[0]) + H * 0.09); }
+        for (let i = 1; i < 12; i++) rest[i] = (rest[i - 1] + rest[i] * 2 + rest[i + 1]) / 4;
+        for (let i = 0; i < q.count; i++) { const u = Math.max(0, q.getZ(i) / (es * l)), v = q.getY(i) / es, g = Math.min(11.99, u / 1.15 * 12), j = Math.floor(g), out = rest[j] + (rest[j + 1] - rest[j]) * (g - j); q.setX(i, q.getX(i) + s * (Math.max(0, out) * Math.min(1, 0.6 + u * 2) + es * ((E.lift || 0.06) * Math.sin(Math.min(1, u * 1.6) * Math.PI) - 0.16 * v * v))); }
+        o.geometry.computeVertexNormals(); o.userData.part = 'ear'; e.userData.rest = s * (E.out - 0.18); if (E.up) { inner.position.y = es * E.up; }
+      } else if (E.wool) { // pelose: continuano la curva della testa e scendono morbide lungo la guancia
+        const l = E.l, w = E.w, f = E.fwd || 0, Y = [0.06, -0.14, -0.4, -0.68, -0.92].map((v) => v * es * l), thin = E.bulge ? 0.46 : 0.3, Rz = (E.full ? [0.18, 0.28, 0.35, 0.39, 0.34] : [0.2, 0.3, 0.37, 0.35, 0.22]).map((v) => v * es * w), Zc = (y) => f * es * Math.min(1, Math.max(0, -y / (es * l)));
+        let far = 0; const Xs = Y.map((y, n) => { let x = 0; for (const c of [-0.6, 0, 0.6]) { const g = side(s, (at[1] + y) / H, (at[2] + Zc(y) + c * Rz[n]) / H)[0]; if (s * g[0] > 0 && s * g[0] < H * 1.6) x = Math.max(x, s * g[0]); } far = Math.max(x, far * 0.97); return far + es * ([-0.1, -0.03, 0.075, 0.09, 0.09][n] + (E.bulge || 0) * (E.full ? [0.1, 0.55, 0.95, 1.12, 1.05] : [0.1, 0.62, 1, 0.92, 0.35])[n]) - Math.abs(at[0]); });
+        const X = (y, z) => { const v = (z - Zc(y)) / (es * w), dip = es * (E.bulge ? 0.95 : 0.75) * v * v * smooth(-0.62, -0.1, y / (es * l)); if (y > Y[1]) return Xs[1] + (Xs[0] - Xs[1]) * (y - Y[1]) / (Y[0] - Y[1]) - Math.max(0, y - Y[0]) * 1.8 - dip; let n = 1; while (n < 3 && y < Y[n + 1]) n++; const q = Math.max(0, Math.min(1.3, (Y[n] - y) / (Y[n] - Y[n + 1]))); if (E.bulge) { const A = Xs[n - 1], B = Xs[n], C = Xs[n + 1], D = Xs[Math.min(4, n + 2)]; return B + 0.5 * q * (C - A + q * (2 * A - 5 * B + 4 * C - D + q * (3 * (B - C) + D - A))) - dip; } return Xs[n] + (Xs[n + 1] - Xs[n]) * smooth(0, 1, q) - dip; }, flat = [];
+        for (let n = 0; n < 4; n++) flat.push([[0, Y[n], Zc(Y[n])], [0, Y[n + 1], Zc(Y[n + 1])], Rz[n], Rz[n + 1], 0, es * 0.03]);
+        // Ciuffetti sul bordo per chi ha il pelo lungo: davanti, dietro e in punta
+        for (const [y, z, y2, z2, r] of [[-0.22, 0.16, -0.5, 0.44, 0.15], [-0.46, 0.2, -0.78, 0.45, 0.15], [-0.7, 0.14, -1.02, 0.31, 0.15], [-0.14, -0.14, -0.4, -0.43, 0.15], [-0.38, -0.2, -0.68, -0.49, 0.15], [-0.64, -0.16, -0.95, -0.38, 0.15], [-0.8, 0.02, -1.2, 0.08, 0.17], [-0.78, -0.08, -1.12, -0.17, 0.15]])
+          flat.push([[0, y * es * l, Zc(y * es * l) + z * es * w], [0, y2 * es * l, Zc(y2 * es * l) + z2 * es * w], r * es, es * 0.055, 0, es * 0.09]);
+        // Una foglia sola: si disegna piatta e poi si piega sulla testa
+        const leaf = field(flat), xs = [Math.min(...Xs) - es * 0.3, Math.max(...Xs)].map((v) => v * s), y1 = -es * l * 1.25, Q = [Object.assign([[Math.min(...xs), y1, -0.6 * es * w], [Math.max(...xs), Y[0] + es * 0.12, (0.6 * w + Math.max(0, f)) * es], es * 0.12, es * 0.12, 0, es * 0.02], { shape: (x, y, z) => { const e = es * 0.004, t = thin * (0.6 + 0.4 * smooth(0.1, -0.4, y / (es * l))), X0 = (x - s * X(y, z)) / t, d = leaf(X0, y, z), a = Math.min(1, Math.abs(leaf(X0 + e, y, z) - d) / e); return Math.max(d / Math.sqrt(a * a / t / t + 1 - a * a), H * 0.3 - s * (x + at[0])); } })]; // mai oltre la cima della testa
+        const g = carved(`orecchio ${breed}${stage}${s}`, () => { const twin = carvings.get(`orecchio ${breed}${stage}${-s}`); if (twin) return mirror(twin); // in cima è del colore della testa, poi sfuma nel suo
+          const q = sculpt(Q, es * (E.bulge ? 0.048 : 0.055), es * 0.1), pp = q.attributes.position, A = new THREE.Color(nosy), B = new THREE.Color(earC), c = new THREE.Color(), col = []; for (let k = 0; k < pp.count; k++) { c.copy(A).lerp(B, b.spots ? 1 : smooth(-0.02, -0.42, pp.getY(k) / (es * l))); col.push(c.r, c.g, c.b); }
+          q.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); q.deleteAttribute('skinIndex'); q.deleteAttribute('skinWeight'); return q; });
+        mesh(inner, g, furry).userData.part = 'ear'; e.userData.rest = 0;
+      } else { // a penzoloni: escono dalla testa, girano e scendono appoggiate alla guancia
+        inner.rotation.set(Math.PI / 2, 0, 0); const w = E.w, l = E.l, f = E.fwd || 0;
+        // Stretta dove nasce, larga e tonda in basso
+        const pt = 1 - (E.point || 0) * 0.4, o = skin(inner, [[-es * 0.06, es * 0.05, es * 0.14 * w, -es * 0.03], [es * 0.05 * l, es * 0.08, es * 0.24 * w, -es * 0.02], [es * 0.2 * l, es * 0.095, es * 0.31 * w, 0], [es * 0.48 * l, es * 0.095, es * 0.385 * w, es * f * 0.4], [es * 0.78 * l, es * 0.085, es * 0.37 * w * pt, es * f * 0.75], [es * 1.0 * l, es * 0.07, es * 0.26 * w * pt, es * f * 0.95], [es * 1.1 * l, es * 0.05, es * 0.14 * w * pt, es * f]], 10, earC), q = o.geometry.attributes.position;
+        // Quanto sporge la guancia a ogni altezza: l'orecchio ci si appoggia sopra, senza affondare
+        const rest = []; let far = 0; for (let k = 0; k <= 12; k++) { let x = 0; for (const c of [-0.25, 0, 0.25]) { const g = side(s, at[1] / H - k / 12 * es * l * 1.15 / H + (E.up || 0), at[2] / H + (c * w + f * k / 12) * es / H)[0]; if (s * g[0] > 0 && s * g[0] < H * 1.6) x = Math.max(x, s * g[0]); } far = Math.max(x, far * 0.985); rest.push(far - Math.abs(at[0]) + H * (E.gap ?? 0.17)); }
+        for (let i = 1; i < 12; i++) rest[i] = (rest[i - 1] + rest[i] * 2 + rest[i + 1]) / 4;
+        for (let i = 0; i < q.count; i++) { const u = Math.max(0, q.getZ(i) / (es * l)), v = q.getY(i) / es, g = Math.min(11.99, u / 1.15 * 12), j = Math.floor(g), out = rest[j] + (rest[j + 1] - rest[j]) * (g - j); q.setX(i, q.getX(i) + s * (Math.max(0, out) * smooth(-0.12, 0.42, u) + es * ((E.lift || 0.02) * Math.sin(Math.min(1, u * 1.6) * Math.PI) + (E.free || 0) * u * u - 0.09 * v * v))); }
+        o.geometry.computeVertexNormals(); o.userData.part = 'ear'; e.userData.rest = s * (E.out - 0.18); if (E.up) { inner.position.y = es * E.up; }
       }
       e.userData.s = s;
       return e;
@@ -230,7 +288,7 @@ export class Dog {
     // Pompon: ciuffo in testa, caviglie e coda
     this.topknot = null;
     if (b.curly) {
-      this.topknot = puff(head, H * 0.74, b.main, 0, H * 0.98, -H * 0.1); this.topknot.userData.part = 'head';
+      this.topknot = puff(head, H * 0.86, b.main, 0, H * 0.5, -H * 0.3); this.topknot.scale.set(1.1, 0.88, 0.95); this.topknot.userData.part = 'head';
       for (const l of this.legs) puff(l.lower, l.r * 0.95, b.main, 0, -lo * 0.62, 0).userData.part = 'leg';
       puff(this.tail[TN - 1], R * 0.45, b.main, 0, 0, -tl * 1.4).userData.part = 'tail';
     }

@@ -333,7 +333,7 @@ export function makeRoom(style = STYLE) {
   // Lampade sopra il bancone
   const power = { on: null, k: 1, lit: false }, shades = new THREE.MeshStandardMaterial({ color: style.lamp, emissive: style.lamp, emissiveIntensity: 0.3, roughness: 0.9 });
   parts.lamps = [-0.3, 0.3].map((x) => { const p = group(scene, cx + x, 0, cz + 0.05); cyl(p, 0.008, 0.008, 0.75, 6, '#6b5a4c', 0, 2.38, 0).castShadow = false; const sh = cyl(p, 0.05, 0.16, 0.16, 20, shades, 0, 1.95, 0); sh.castShadow = false; return p; });
-  const lamp = new THREE.PointLight('#ffc476', 0, 7, 1.4); lamp.position.set(cx - 0.2, 1.75, cz + 0.7); scene.add(lamp);
+  const lamp = new THREE.PointLight('#ffc476', 0, 7, 1.4); lamp.position.set(cx - 0.2, 1.75, cz + 0.7); scene.add(lamp); scene.userData.lamp = lamp;
 
   // Cuccia
   const [bx, bz] = SPOTS.bed, cu = parts.bed = group(scene, bx, 0, bz);

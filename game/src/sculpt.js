@@ -16,36 +16,39 @@ export const field = (all) => { const sticks = all.filter((s) => !s.bone); retur
 
 /** Superficie liscia attorno alla forma, con i pesi per piegarla sulle ossa. */
 export function sculpt(sticks, cell, soft) {
-  const f = field(sticks), lo = [9, 9, 9], hi = [-9, -9, -9];
+  const f0 = field(sticks), lo = [9, 9, 9], hi = [-9, -9, -9];
   for (const [a, b, ra, rb, , , w = 1] of sticks) for (let i = 0; i < 3; i++) { const r = Math.max(ra, rb) * (i ? 1 : w) + cell * 3; lo[i] = Math.min(lo[i], a[i] - r, b[i] - r); hi[i] = Math.max(hi[i], a[i] + r, b[i] + r); }
   const [nx, ny, nz] = lo.map((l, i) => Math.ceil((hi[i] - l) / cell) + 1), at = (i, j, k) => i + nx * (j + ny * k);
   const v = new Float32Array(nx * ny * nz).fill(1), B = 4, far = cell * B * 0.9 + Math.max(...sticks.map((s) => s[5])) * 0.3;
+  // Per ogni blocco contano solo le forme vicine: le altre si saltano, ed è molto più veloce
+  const solid = sticks.filter((q) => !q.bone), ks = Math.max(...solid.map((q) => q[5])), reach = cell * (B + 2) * 1.8, bx = Math.ceil(nx / B), by = Math.ceil(ny / B), local = [], close = [], sets = new Map(), ds = new Float32Array(solid.length);
   for (let k = 0; k < nz; k += B) for (let j = 0; j < ny; j += B) for (let i = 0; i < nx; i += B) { // salta i blocchi lontani dalla superficie
-    const c = f(lo[0] + (i + 1.5) * cell, lo[1] + (j + 1.5) * cell, lo[2] + (k + 1.5) * cell), skip = Math.abs(c) > far;
+    const X = lo[0] + (i + 1.5) * cell, Y = lo[1] + (j + 1.5) * cell, Z = lo[2] + (k + 1.5) * cell; let m = 9; solid.forEach((q, n) => { ds[n] = q.shape ? q.shape(X, Y, Z) : stick(q, X, Y, Z); m = Math.min(m, ds[n]); });
+    const c = m - far > 0 ? m : f0(X, Y, Z), skip = Math.abs(c) > far; let f = null;
+    if (!skip) { let key = ''; const on = solid.filter((q, n) => ds[n] < m + reach + ks && (key += n + ',')); f = sets.get(key); if (!f) sets.set(key, f = field(on)); const w = i / B + bx * (j / B + by * k / B); local[w] = f; close[w] = sticks.filter((q) => stick(q, X, Y, Z) < Math.max(0, m) + reach + soft * 5); }
     for (let c3 = k; c3 < Math.min(nz, k + B); c3++) for (let c2 = j; c2 < Math.min(ny, j + B); c2++) for (let c1 = i; c1 < Math.min(nx, i + B); c1++)
       v[at(c1, c2, c3)] = skip ? c : f(lo[0] + c1 * cell, lo[1] + c2 * cell, lo[2] + c3 * cell);
   }
   const id = new Int32Array(nx * ny * nz).fill(-1), pos = [], nor = [], idx = [], si = [], sw = [];
-  const bones = Math.max(...sticks.map((s) => s[4])) + 1, near = new Float32Array(bones), pick = [0, 0, 0, 0], wt = [0, 0, 0, 0];
+  const bones = Math.max(...sticks.map((s) => s[4])) + 1, near = new Float32Array(bones), pick = [0, 0, 0, 0], wt = [0, 0, 0, 0], cube = new Float32Array(8);
   for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
-    let mask = 0; for (let q = 0; q < 8; q++) if (v[at(i + (q & 1), j + (q >> 1 & 1), k + (q >> 2))] < 0) mask |= 1 << q;
+    let mask = 0; for (let q = 0; q < 8; q++) if ((cube[q] = v[at(i + (q & 1), j + (q >> 1 & 1), k + (q >> 2))]) < 0) mask |= 1 << q;
     if (!mask || mask === 255) continue;
-    let n = 0, x = 0, y = 0, z = 0;
+    const w = (i / B | 0) + bx * ((j / B | 0) + by * (k / B | 0)), f = local[w] || f0; let n = 0, x = 0, y = 0, z = 0;
     for (let q = 0; q < 8; q++) for (const e of [1, 2, 4]) {
       if (q & e || (mask >> q & 1) === (mask >> (q | e) & 1)) continue;
-      const g = (r) => v[at(i + (r & 1), j + (r >> 1 & 1), k + (r >> 2))], a = g(q), t = a / (a - g(q | e));
+      const a = cube[q], t = a / (a - cube[q | e]);
       x += (q & 1) + (e === 1 ? t : 0); y += (q >> 1 & 1) + (e === 2 ? t : 0); z += (q >> 2) + (e === 4 ? t : 0); n++;
     }
     x = lo[0] + (i + x / n) * cell; y = lo[1] + (j + y / n) * cell; z = lo[2] + (k + z / n) * cell;
     // Appoggia il punto esattamente sulla superficie
-    const h = cell * 0.5; let gx, gy, gz;
-    for (let it = 0; it < 2; it++) {
-      gx = f(x + h, y, z) - f(x - h, y, z); gy = f(x, y + h, z) - f(x, y - h, z); gz = f(x, y, z + h) - f(x, y, z - h);
-      const l = Math.sqrt(gx * gx + gy * gy + gz * gz) || 1; gx /= l; gy /= l; gz /= l;
-      if (!it) { const d = Math.max(-cell, Math.min(cell, f(x, y, z))); x -= gx * d; y -= gy * d; z -= gz * d; }
-    }
+    const h = cell * 0.35, [q0, q1, q2, q3, q4, q5, q6, q7] = cube; // prima la pendenza che la griglia sa già, poi quella precisa
+    let gx = q1 + q3 + q5 + q7 - q0 - q2 - q4 - q6, gy = q2 + q3 + q6 + q7 - q0 - q1 - q4 - q5, gz = q4 + q5 + q6 + q7 - q0 - q1 - q2 - q3, l = Math.sqrt(gx * gx + gy * gy + gz * gz) || 1;
+    const d = Math.max(-cell, Math.min(cell, f(x, y, z))) / l; x -= gx * d; y -= gy * d; z -= gz * d;
+    const a = f(x + h, y - h, z - h), b = f(x - h, y - h, z + h), c = f(x - h, y + h, z - h), e = f(x + h, y + h, z + h); gx = a - b - c + e; gy = c + e - a - b; gz = b + e - a - c;
+    l = Math.sqrt(gx * gx + gy * gy + gz * gz) || 1; gx /= l; gy /= l; gz /= l;
     id[at(i, j, k)] = pos.length / 3; pos.push(x, y, z); nor.push(gx, gy, gz);
-    near.fill(9); for (const s of sticks) near[s[4]] = Math.min(near[s[4]], stick(s, x, y, z));
+    near.fill(9); for (const s of close[w] || sticks) near[s[4]] = Math.min(near[s[4]], stick(s, x, y, z));
     let sum = 0, first = 0;
     for (let q = 0; q < 4; q++) { let m = 0; for (let b = 1; b < bones; b++) if (near[b] < near[m]) m = b; if (!q) first = near[m]; pick[q] = m; sum += wt[q] = near[m] > 8 ? 0 : Math.exp((first - near[m]) / soft); near[m] = 9; }
     for (let q = 0; q < 4; q++) { si.push(pick[q]); sw.push(wt[q] / sum); }
@@ -120,15 +123,16 @@ export const bodyCoat = (u, dirt) => coat(u, `
   vec3 c = mix(base, dark, mask > 0.5 ? smoothstep(0.0, 0.7, h) : 0.4 * smoothstep(0.3, 1.0, h) * (1.0 - saddle));
   c = mix(c, dark, saddle * edge(1.0 - pow((l + 0.1) / 0.38, 2.0) - pow((1.05 - h) / 1.3, 2.0), 0.03));
   float t = (-0.5 * L - p.z) / tailStep;                       // coda
-  c = mix(c, dark, max(saddle, mask) * smoothstep(-0.6, 0.2, t));
+  c = mix(c, dark, max(saddle, mask) * smoothstep(-0.6, 0.2, t) * smoothstep(-0.25, 0.05, h));
   float front = (-0.54 * (p.y - 0.28 * R) + 0.84 * (p.z - 0.36 * L)) / R; // petto e gola
-  float pale = max(edge(front - 0.3 - 0.5 * u * u, 0.05), edge(-h - 0.66 - 0.35 * u, 0.08));
+  float pale = max(edge(front - 0.3 - 0.5 * u * u, 0.05), edge(-h - under - 0.35 * u, 0.08));
+  if (scarf > 0.5) pale = max(pale, edge((0.45 * (p.y - 0.3 * R) + 0.9 * (p.z - 0.36 * L)) / R - 0.02 + 0.12 * (haze(p / R * 3.0) - 0.5), 0.04)); // collo tutto bianco
   float fore = smoothstep(0.08, 0.3, l);
   float leg = socks > 0.5 ? smoothstep(mix(sock0, -0.5 * R, fore), mix(sock1, -1.0 * R, fore), p.y) : smoothstep(-(up + lo * 0.45), -(up + lo * 0.95), p.y);
   // La pancia chiara non scende lungo le zampe
   pale *= 1.0 - smoothstep(0.74, 0.95, -h) * smoothstep(0.2, 0.36, u) * (socks > 0.5 ? 1.0 - smoothstep(-0.2, 0.05, l) : 1.0);
   pale = max(pale * step(-0.5 * L, p.z), leg);
-  pale = max(pale, tip * smoothstep(tailN - 1.5, tailN - 1.25, t));
+  pale = max(pale, tip * smoothstep(tailN - 1.5, tailN - 1.25, t) * step(-0.4, h));
   c = mix(c, light, pale); if (spots > 0.5) c = mix(light, dark, dots(p / R * 2.3));
   // Ciocche appena accennate, più lunghe lungo la schiena; sotto un po' più in ombra
   c *= 0.97 + 0.05 * haze(vec3(p.x, p.y + p.z * 0.25, p.z * 0.22) / R * 13.0);
@@ -140,21 +144,29 @@ export const bodyCoat = (u, dirt) => coat(u, `
 
 export const faceCoat = (u, dirt, gape) => coat(u, `
   vec3 q = p / H; float u = abs(q.x);
-  float pale = edge(q.z - q.y * 0.9 - u * 0.3 - cheek, 0.04);
-  float w = (0.05 + 0.2 * smoothstep(-0.1, 0.85, q.z)) * smoothstep(-0.3, 0.1, q.z);
-  if (blaze > 0.5 && q.y > -0.2 && q.z > -0.3) pale = max(pale, edge(w - u, 0.018) * smoothstep(-0.3, -0.2, q.z));
-  vec3 c = mix(base, light, pale); if (spots > 0.5) c = mix(light, dark, dots(q * 2.4 + 5.0) * smoothstep(0.95, 0.6, q.z));
+  float pale = edge(q.z - q.y * slope - u * 0.3 - cheek - 0.03 * (haze(q * 9.0) - 0.5), soft);
+  float w = blaze * (0.05 + 0.2 * smoothstep(-0.1, 0.85, q.z)) * smoothstep(-0.3, 0.1, q.z);
+  if (blaze > 0.0 && q.y > -0.2 && q.z > -0.3) pale = max(pale, edge(w - u, 0.018) * smoothstep(-0.3, -0.2, q.z));
+  float patchy = 0.0;
+  if (barry > 0.0) { // San Bernardo: bianchi solo la striscia, il muso e la gola; una macchia scura per occhio, che sale verso l'orecchio
+    float n = 0.05 * (haze(q * 5.0) - 0.5), wide = 0.12 + 0.1 * max(0.0, q.y - 0.25) + 0.43 * smoothstep(0.2, -0.36, q.y) + 0.12 * smoothstep(-0.52, -0.82, q.y);
+    pale = max(edge(wide - u + n * smoothstep(0.0, -0.3, q.y), 0.014) * smoothstep(-0.5, -0.4, q.z), edge(-0.62 - 0.5 * smoothstep(0.4, 0.55, u) - q.y + n, 0.03));
+    // parte dalla striscia bianca, passa sopra il sopracciglio e scende di fianco all'occhio
+    vec2 e = vec2(u - 0.335 + 0.22 * (q.y - 0.1), q.y - 0.1) / vec2(0.305, q.y > 0.1 ? 0.4 : 0.32); patchy = barry * edge(1.0 - length(e) + n * 0.8, 0.07) * smoothstep(0.0, 0.2, q.z);
+  }
+  vec3 c = mix(mix(base, dark, patchy), light, pale); if (spots > 0.5) c = mix(light, dark, dots(q * 2.4 + 5.0) * smoothstep(0.95, 0.6, q.z));
+  if (ring > 0.0 && q.z > 0.0) c = mix(c, dark, ring * smoothstep(0.36, 0.2, length(vec2(u - eyeX, (q.y - eyeY) * 1.1))));
   c *= 0.97 + 0.05 * haze(vec3(q.x, q.y, q.z * 0.35) * 12.0);
   c = mud(c, q * 1.1 + 2.0, 0.42 * smoothstep(0.5, -0.8, q.y) + 0.2 * smoothstep(0.7, 1.4, q.z));
   // Bocca: una linea scende dal naso e si apre in un sorriso
   if (q.z > tipZ - 0.35) {
     float mouthY = -0.335;
     // Quando la apre, sotto il sorriso si vede l'interno
-    float lip = mouthY - sqrt(max(0.0, 0.0132 - (u - 0.115) * (u - 0.115))) / 1.35, deep = 0.02 + 0.2 * gape;
-    float in1 = 1.0 - length(vec2(q.x / 0.185, (q.y - mouthY - 0.02) / deep));
+    float lip = mouthY - sqrt(max(0.0, smile * smile - (u - smile) * (u - smile))) / 1.35, deep = 0.02 + 0.2 * gape;
+    float in1 = 1.0 - length(vec2(q.x / (smile * 1.6), (q.y - mouthY - 0.02) / deep));
     c = mix(c, vec3(0.19, 0.035, 0.045), smoothstep(0.05, 0.2, gape) * smoothstep(-0.03, 0.03, in1) * step(q.y, lip));
-    float d = q.y < -0.05 && q.y > mouthY ? abs(q.x) : 9.0;
-    vec2 k = vec2(u - 0.115, q.y - mouthY); if (k.y < 0.02) d = min(d, abs(length(k * vec2(1.0, 1.35)) - 0.115));
+    float d = q.y < noseY && q.y > mouthY ? abs(q.x) : 9.0;
+    vec2 k = vec2(u - smile, q.y - mouthY); if (k.y < 0.02) d = min(d, abs(length(k * vec2(1.0, 1.35)) - smile));
     c = mix(c, vec3(0.05, 0.025, 0.025), 1.0 - smoothstep(0.011, 0.02, d));
   }
   return c;`, dirt, gape);

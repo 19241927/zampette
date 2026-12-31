@@ -87,7 +87,7 @@ export class Walk {
       // Tirarlo verso di te lo richiama, qualunque cosa stia facendo
       this.down = grip.y < -0.35 && !this.lock ? this.down + dt : 0; if (this.down > (this.name === 'fermo' ? 0.8 : 0.45) && ['annusa', 'fermo', 'tira'].includes(this.name)) { const was = this.name; this.act('qui', this.come(was)); }
       if (this.script.next().done) this.act('via', this.stroll());
-      dog.speed += (this.run - dog.speed) * Math.min(1, dt * 9); this.pos.y = this.cheer ? Math.abs(Math.sin(this.cheer * 9.4)) * 0.07 : 0; dog.joy += ((this.cheer ? 1 : 0.65) - dog.joy) * Math.min(1, dt * 2); dog.update(dt);
+      dog.speed += (this.run - dog.speed) * Math.min(1, dt * 9); this.pos.y = this.cheer ? Math.abs(Math.sin(this.cheer * 9.4)) * 0.07 : 0; dog.blob.position.y = 0.008 - this.pos.y / dog.size; dog.joy += ((this.cheer ? 1 : 0.65) - dog.joy) * Math.min(1, dt * 2); dog.update(dt);
       if (this.held) { this.held.position.copy(dog.mouth.getWorldPosition(V())); this.held.rotation.set(0, dog.root.rotation.y, 0); }
       if (this.rival) this.other(dt);
       if ((this.chat -= dt) < 0) { this.chat = rnd(10, 22); if (!this.held && dog.pose === 'stand') this.io.sound(any(['yip', 'wuf'])); }
