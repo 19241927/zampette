@@ -294,7 +294,6 @@ export function trial(care, now) {
 }
 
 // ——— pensione ———
-export const PENSION_MAX = 5;
 /** Il cane di casa va in pensione e al suo posto arriva `next`; livello e suoni restano a te. */
 export function swap(care, next, now) {
   const { pension, xp, mute, home, ...self } = care, rest = pension.filter((c) => c !== next);
@@ -304,10 +303,11 @@ export function swap(care, next, now) {
 const NAMES = { golden: ['Miele', 'Oscar', 'Biondo', 'Sole'], bassotto: ['Wurstel', 'Pepe', 'Otto', 'Cacao'], husky: ['Neve', 'Luna', 'Artico', 'Zara'], beagle: ['Macchia', 'Toby', 'Birba', 'Nocciola'], corgi: ['Biscotto', 'Pagnotta', 'Leo', 'Zenzero'],
   labrador: ['Cacao', 'Moka', 'Bruno', 'Ciocco'], shiba: ['Miso', 'Kira', 'Mochi', 'Akira'], dalmata: ['Domino', 'Pongo', 'Pois', 'Scacco'], carlino: ['Tappo', 'Gnocco', 'Bigné', 'Pancho'], border: ['Lampo', 'Zorro', 'Maya', 'Stella'],
   barboncino: ['Zucchero', 'Fifì', 'Panna', 'Ricciolo'], pastore: ['Argo', 'Rex', 'Kaiser', 'Diana'], chihuahua: ['Peperoncino', 'Lilli', 'Taco', 'Briciola'], bulldog: ['Polpetta', 'Bombo', 'Gigi', 'Olivia'], samoiedo: ['Nuvola', 'Fiocco', 'Bianca', 'Igloo'], sanbernardo: ['Barile', 'Beethoven', 'Orso', 'Heidi'] };
-/** I tre cuccioli di oggi, tra le razze sbloccate: ogni giorno cambiano, ma l'ultima razza sbloccata c'è sempre. */
-export function pupsOf(day, level) {
+/** I cuccioli di oggi, al massimo tre, tra le razze sbloccate che non hai: ogni giorno cambiano, ma l'ultima razza sbloccata c'è sempre. */
+export function pupsOf(day, level, owned = []) {
   let s = (day * 48271 + 11) % 2147483647; const rnd = (n) => (s = s * 16807 % 2147483647) % n;
-  const list = Object.keys(BREED_LEVEL).filter((b) => BREED_LEVEL[b] <= level), out = [], newest = list.reduce((a, b) => (BREED_LEVEL[b] > BREED_LEVEL[a] ? b : a));
+  const list = Object.keys(BREED_LEVEL).filter((b) => BREED_LEVEL[b] <= level && !owned.includes(b)), out = []; if (!list.length) return out;
+  const newest = list.reduce((a, b) => (BREED_LEVEL[b] > BREED_LEVEL[a] ? b : a));
   if (BREED_LEVEL[newest] > 1) { list.splice(list.indexOf(newest), 1); out.push({ breed: newest, name: NAMES[newest][rnd(4)] }); }
   while (out.length < 3 && list.length) { const [breed] = list.splice(rnd(list.length), 1); out.push({ breed, name: NAMES[breed][rnd(4)] }); }
   return out;

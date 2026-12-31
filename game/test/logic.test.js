@@ -138,6 +138,13 @@ test('ogni giorno tre cuccioli diversi tra loro, solo di razze sbloccate', () =>
   assert.notDeepEqual(pupsOf(20000, 7), pupsOf(20001, 7));
 });
 
+test('al canile solo razze che non hai: una per razza', () => {
+  const mine = ['golden', 'husky', 'labrador']; for (let d = 20000; d < 20040; d++) for (const q of pupsOf(d, 7, mine)) assert.ok(!mine.includes(q.breed));
+  assert.deepEqual(pupsOf(20000, 1, ['golden', 'husky']).map((q) => q.breed), ['bassotto']); assert.deepEqual(pupsOf(20000, 14, Object.keys(BREED_LEVEL)), []);
+  let c = Care.adopt('golden', 'A', 0); for (const b of Object.keys(BREED_LEVEL)) if (b !== 'golden') c = swap(c, Care.adopt(b, b, 0), 5);
+  assert.equal(c.pension.length, 15); assert.equal(new Set([c, ...c.pension].map((q) => q.breed)).size, 16);
+});
+
 test('due ingredienti giusti fanno una ricetta, a caso viene poltiglia', () => {
   assert.equal(combine(['carota', 'manzo']), 'umido'); assert.equal(combine(['piselli', 'pollo', 'carota']), 'polloverdure'); assert.equal(combine(['mela', 'salmone']), 'poltiglia'); assert.equal(combine(['salmone', 'riso', 'piselli']), 'salmoneriso'); assert.equal(combine(['salmone', 'mela', 'uovo']), 'poltiglia');
   const seen = new Map(); for (const k in RECIPES) for (const s of RECIPES[k].sets) { assert.equal(combine([...s].reverse()), k); assert.ok(s.every((f) => FOODS[f])); const id = [...s].sort().join(); assert.ok(!seen.has(id), id); seen.set(id, k); }

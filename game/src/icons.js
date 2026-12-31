@@ -40,6 +40,7 @@ export const ICON = {
   salto: s('<path d="M4 26C7 6 25 6 28 24M28 25l-6-3M28 25l3-6"/>'),
   passeggiata: s('<path d="M7 27c8-2-2-8 7-11s0-8 11-11"/><circle cx="25" cy="5" r="2" fill="currentColor"/>'),
   negozio: s('<path d="M5 13h22v14H5zM4 13l3-8h18l3 8M13 27v-8h6v8"/>'),
+  canile: s('<path d="M4 15L16 5l12 10M7 13v14h18V13"/><path d="M11 27v-6a5 5 0 0 1 10 0v6z" fill="currentColor"/>'),
   pensione: s('<path d="M4 16L16 5l12 11M7 14v13h18V14"/><path d="M16 24c-3-2-4-3.500-4-5a2 2 0 0 1 4-.500 2 2 0 0 1 4 .500c0 1.500-1 3-4 5z" fill="currentColor"/>'),
   vesti: s('<path d="M16 11c0-3 4-2.500 4-5.500a3.500 3.500 0 0 0-7 0M16 11L4 21c-1.500 1.500-.500 4 1.500 4h21c2 0 3-2.500 1.500-4z"/>'),
   lucchetto: s('<rect x="7" y="14" width="18" height="13" rx="3" fill="currentColor"/><path d="M11 14v-4a5 5 0 0 1 10 0v4"/>'),

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import './style.css';
-import { Care, NEEDS, SKILLS, STAGES, MENUS, BREED_LEVEL, PENSION_MAX, TRAITS, TOP_LEVEL, BATH_LEVEL, RUGS, starsOf, trial, levelOf, xpFor, pupsOf, swap, isNight } from './logic.js';
+import { Care, NEEDS, SKILLS, STAGES, MENUS, BREED_LEVEL, TRAITS, TOP_LEVEL, BATH_LEVEL, RUGS, starsOf, trial, levelOf, xpFor, pupsOf, swap, isNight } from './logic.js';
 import { Dog, BREEDS } from './dog.js';
 import { SIGNS, HOW, read } from './gestures.js';
 import { PORTRAITS } from './portraits.js';
@@ -118,40 +118,35 @@ const dyes = (now, colors = COLLARS, what = 'Collare', lock = () => 0) => `<div 
 /** Libera la memoria della scena che si lascia. */
 const drop = (scene) => scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
 
-/** Canile la prima volta, poi pensione: i tuoi cani che giocano e i tre cuccioli del giorno. */
+const today = () => { const now = Date.now(); return Math.floor((now - new Date().getTimezoneOffset() * 6e4) / 864e5); };
+/** I cuccioli che oggi si possono adottare: solo razze che non hai ancora. */
+const litter = (care) => pupsOf(today(), care.level, [care, ...care.pension].map((d) => d.breed));
+/** Il canile: una casetta per ogni cucciolo da adottare. */
 function openKennel(care, xp = 0) {
-  const now = Date.now(), own = care ? care.pension : [], day = Math.floor((now - new Date().getTimezoneOffset() * 6e4) / 864e5);
-  const list = [...own.map((c) => ({ ...c, mine: c })), ...pupsOf(day, care ? care.level : levelOf(xp))], scene = makeKennel(list.length, own.length);
-  const pups = list.map((b, i) => { const d = new Dog(b.breed, b.mine ? b.stage : 0); if (b.mine) d.wear(b.outfit); d.root.position.set(i * PEN, 0, 0.1); d.root.rotation.y = 0.15; d.next = i % 3; d.mine = !!b.mine; scene.add(d.root); return d; });
+  const list = care ? litter(care) : pupsOf(today(), levelOf(xp)), scene = makeKennel(list.length);
+  const pups = list.map((b, i) => { const d = new Dog(b.breed, 0); d.root.position.set(i * PEN, 0, 0.1); d.root.rotation.y = 0.15; d.next = i % 3; scene.add(d.root); return d; });
   let at = 0, down = null;
   const look = new THREE.Vector3();
   $('home').hidden = true; $('kennel').hidden = false; closeModal();
-  $('ktitle').textContent = care ? 'Pensione' : 'Zampette'; $('ktitle').classList.toggle('small', !!care);
-  $('klead').textContent = !care ? 'Al canile c\'è qualcuno che ti aspetta.' : own.length ? 'I tuoi cani e i cuccioli di oggi.' : 'Ogni giorno arrivano tre cuccioli.';
+  $('ktitle').textContent = care ? 'Canile' : 'Zampette'; $('ktitle').classList.toggle('small', !!care);
+  $('klead').textContent = !care ? 'Al canile c\'è qualcuno che ti aspetta.' : 'Ogni giorno arrivano cuccioli nuovi.';
   $('khome').hidden = !care; $('khome').onclick = () => { play('tap'); travel('Si torna a casa', care.breed, () => { drop(scene); openHome(care, false, 'Eccovi a casa!'); }); };
   $('dots').innerHTML = list.map(() => '<i></i>').join('');
   const show = (i) => {
     at = (i + list.length) % list.length; const b = list[at];
-    $('kname').textContent = b.name; $('adopt').textContent = b.mine ? 'Riportalo a casa' : care ? 'Adottalo' : 'Portalo a casa';
-    const known = b.mine && Object.values(b.skills).filter((v) => v >= 100).length;
-    $('ktext').textContent = `${TRAITS[b.breed].breed}. ` + (b.mine ? `${STAGES[b.stage].name}, uno dei tuoi. Gioca tutto il giorno${known ? ` e ricorda ${known === 1 ? 'il suo comando' : `i suoi ${known} comandi`}` : ''}.` : `${TRAITS[b.breed].name}: ${TRAITS[b.breed].does[0].toLowerCase()}${TRAITS[b.breed].does.slice(1)}`);
+    $('kname').textContent = b.name; $('adopt').textContent = care ? 'Adottalo' : 'Portalo a casa';
+    $('ktext').textContent = `${TRAITS[b.breed].breed}. ${TRAITS[b.breed].name}: ${TRAITS[b.breed].does[0].toLowerCase()}${TRAITS[b.breed].does.slice(1)}`;
     [...$('dots').children].forEach((d, j) => d.classList.toggle('on', j === at));
-    if (!pups[at].lap) pups[at].hop = 1.2; play('tap');
+    pups[at].hop = 1.2; play('tap');
   };
   $('prev').onclick = () => show(at - 1); $('next').onclick = () => show(at + 1);
   const home = (next, first) => { closeModal(); $('kennel').hidden = true; drop(scene); openHome(care ? swap(care, next, Date.now()) : next, first); };
   $('adopt').onclick = () => {
     const b = list[at], pup = pups[at];
-    if (b.mine) {
-      const c = modal('<h2></h2><p></p><button class="main">Sì, scambiali</button><button class="pill">No</button>'), [ok, no] = c.querySelectorAll('button');
-      c.querySelector('h2').textContent = `Riporti a casa ${b.name}?`; c.querySelector('p').textContent = `${care.name} resta qui a giocare. Puoi riprenderlo quando vuoi.`;
-      ok.onclick = () => home(b.mine, false); no.onclick = closeModal; return;
-    }
-    if (own.length >= PENSION_MAX) { const c = modal('<h2>La pensione è piena</h2><p>Ci stanno cinque cani al massimo.</p><button class="main">Ho capito</button>'); c.querySelector('button').onclick = closeModal; return; }
     play('bark', 1.5); let collar = 'rosso';
     const c = modal('<h2>Come lo chiami?</h2><input id="newname" maxlength="14" autocomplete="off" aria-label="Nome del cane"><p>Scegli il collare</p>' + dyes(collar) + '<p class="stay"></p><button class="main">Andiamo a casa</button><button class="pill">Ci penso ancora</button>', true);
     const input = c.querySelector('input'), ok = c.querySelector('.main'), no = c.querySelector('.pill'); $('kennel').hidden = true;
-    if (care) c.querySelector('.stay').textContent = `${care.name} resta in pensione a giocare: puoi riprenderlo quando vuoi.`; else c.querySelector('.stay').remove();
+    if (care) c.querySelector('.stay').textContent = `${care.name} resta tra i tuoi cani: puoi riportarlo a casa quando vuoi.`; else c.querySelector('.stay').remove();
     for (const q of c.querySelectorAll('[data-c]')) q.onclick = () => { collar = q.dataset.c; pup.wear({ collar }); play('tap'); for (const o of c.querySelectorAll('[data-c]')) o.setAttribute('aria-pressed', o === q); };
     input.value = b.name;
     ok.onclick = () => home(Care.adopt(b.breed, input.value, Date.now(), xp, { collar }), true);
@@ -166,13 +161,6 @@ function openKennel(care, xp = 0) {
       pups.forEach((d, i) => {
         const near = i === at; d.look = near ? look : null; d.joy = near ? 1 : 0.35; d.pant = near ? 1 : 0;
         if ((d.next -= dt) < 0) { d.next = 2 + Math.random() * 3; d.pose = near ? ['stand', 'sit', 'paw', 'bow'][Math.random() * 4 | 0] : ['sit', 'lie', 'sleep', 'stand'][Math.random() * 4 | 0]; d.tilt = (Math.random() - 0.5) * 0.6; }
-        // I tuoi cani ogni tanto fanno un giro di corsa
-        if (d.mine && !d.lap && !(d.hop > 0) && Math.random() < dt * 0.25) d.lap = 0.001;
-        if (d.lap) {
-          d.lap += dt * 3; const a = d.lap, R = 0.34, end = a >= Math.PI * 2;
-          d.pose = 'stand'; d.next = 1; d.speed = end ? 0 : 1; d.gait += dt * 15; d.look = null; d.root.position.set(i * PEN + Math.sin(a) * R, 0, 0.1 + R - Math.cos(a) * R); d.root.rotation.y = Math.PI / 2 - a;
-          if (end) { d.lap = 0; d.root.position.set(i * PEN, 0, 0.1); d.pose = 'bow'; }
-        } else if (d.mine) d.root.rotation.y += Math.atan2(Math.sin(0.15 - d.root.rotation.y), Math.cos(0.15 - d.root.rotation.y)) * Math.min(1, dt * 5);
         if (d.hop > 0) { d.hop -= dt; d.pose = 'stand'; d.next = 1; d.root.position.y = Math.abs(Math.sin(d.hop * 7.85)) * 0.09; } else d.root.position.y = 0;
         d.blob.position.y = 0.008 - d.root.position.y / d.size;
         if ((d.root.visible = Math.abs(i * PEN - camera.position.x) < 1.9)) d.update(dt); // chi è fuori dallo schermo non si disegna
@@ -983,12 +971,29 @@ function openHome(care, first, greet) {
   function leaveHome() {
     if (!free()) { closeModal(); leaveZone(); ui(); return; }
     const place = (i, n, later) => `<button data-to="${i}" aria-disabled="${!!later}"><span>${ICON[i]}</span>${n}${later ? '<small>Presto</small>' : ''}</button>`;
-    const c = modal(`<h2>Dove andiamo?</h2><div class="places">${place('passeggiata', 'Passeggiata')}${place('negozio', 'Negozietto')}${place('pensione', 'Pensione')}</div><button class="pill">Resto a casa</button>`);
+    const c = modal(`<h2>Dove andiamo?</h2><div class="places">${place('passeggiata', 'Passeggiata')}${place('negozio', 'Negozietto')}${place('canile', 'Canile')}${place('pensione', 'I tuoi cani')}</div><button class="pill">Resto a casa</button>`);
     const stay = () => { closeModal(); leaveZone(); ui(); }; c.querySelector('.pill').onclick = stay;
     for (const b of c.querySelectorAll('[data-to]')) b.onclick = () => {
       play('tap'); if (b.dataset.to === 'passeggiata') { closeModal(); save(); brain.putDown(); travel('Guinzaglio e via!', care.breed, () => { dropHome(); openWalk(care); }); return; }
-      const shop = b.dataset.to === 'negozio'; closeModal(); save(); brain.putDown(); travel(shop ? 'Si va al negozietto' : 'Si va in pensione', care.breed, () => { dropHome(); if (shop) openMarket(care); else openKennel(care); });
+const to = b.dataset.to, tell = (h, t) => { const k = modal('<h2></h2><p></p><button class="main">Ho capito</button>'); k.querySelector('h2').textContent = h; k.querySelector('p').textContent = t; k.querySelector('.main').onclick = leaveHome; };
+      if (to === 'canile' && !litter(care).length) { const next = Object.keys(BREED_LEVEL).filter((q) => BREED_LEVEL[q] > care.level).sort((p, q) => BREED_LEVEL[p] - BREED_LEVEL[q])[0]; tell(next ? 'Per ora li hai tutti!' : 'Li hai trovati tutti!', next ? `Al livello ${BREED_LEVEL[next]} arriva una razza nuova.` : 'Hai un cane per ogni razza. Che famiglia!'); return; }
+      if (to === 'pensione') { openDogs(); return; }
+      closeModal(); save(); brain.putDown(); travel(to === 'negozio' ? 'Si va al negozietto' : 'Si va al canile', care.breed, () => { dropHome(); if (to === 'negozio') openMarket(care); else openKennel(care); });
     };
+  }
+
+  /** I tuoi cani: sono salvati qui con tutto quello che sanno, e si costruiscono solo quando tornano a casa. */
+  function openDogs() {
+    const list = [...care.pension].sort((a, b) => BREED_LEVEL[a.breed] - BREED_LEVEL[b.breed]), total = Object.keys(BREED_LEVEL).length;
+    const c = modal(`<h2>I tuoi cani</h2><p>${list.length ? 'Tocca chi vuoi riportare a casa.' : 'Quando adotti un altro cane al canile, lo trovi qui e puoi scambiarli quando vuoi.'}</p><div class="album dogs"><button class="mine" data-i="-1"><img alt="" src="${PORTRAITS[care.breed]}"><b></b><small>A casa con te</small></button>${list.map((d, i) => `<button data-i="${i}"><img alt="" src="${PORTRAITS[d.breed]}"><b></b><small>${STAGES[d.stage].name}</small></button>`).join('')}</div><small>${new Set([care, ...list].map((d) => d.breed)).size} razze su ${total}</small><button class="main">Indietro</button>`);
+    c.querySelector('.main').onclick = leaveHome;
+    for (const q of c.querySelectorAll('[data-i]')) { const d = list[+q.dataset.i]; q.querySelector('b').textContent = (d || care).name; q.onclick = () => { play('tap'); if (d) askSwap(d); }; }
+  }
+  function askSwap(d) {
+    const known = Object.values(d.skills).filter((v) => v >= 100).length, k = modal(`<div class="who-card"><img alt="" src="${PORTRAITS[d.breed]}"><h2></h2><p>${TRAITS[d.breed].breed}, ${STAGES[d.stage].name.toLowerCase()}</p></div><p></p><button class="main">Portalo a casa</button><button class="pill">Indietro</button>`), [ok, no] = k.querySelectorAll('button');
+    k.querySelector('h2').textContent = d.name; k.querySelectorAll('p')[1].textContent = `${known ? `Sa ${known === 1 ? 'un comando' : `${known} comandi`}. ` : ''}${care.name} prende il suo posto qui e lo ritrovi com'è adesso.`;
+    no.onclick = () => { play('tap'); openDogs(); };
+    ok.onclick = () => { play('tap'); closeModal(); save(); brain.putDown(); travel(`Arriva ${d.name}!`, d.breed, () => { dropHome(); openHome(swap(care, d, Date.now()), false); }); };
   }
 
   function menu() {
@@ -1014,7 +1019,7 @@ function openHome(care, first, greet) {
     for (const q of c.querySelectorAll('[data-b]')) q.onclick = () => {
       play('tap'); const b = q.dataset.b; if (!open(b)) { say(`Questa razza si sblocca al livello allenatore ${BREED_LEVEL[b]}. Tu sei al ${care.level}.`); return; }
       const t = TRAITS[b], own = mine(b), k = modal(`<div class="who-card"><img alt="" src="${PORTRAITS[b]}"><h2>${t.breed}</h2></div><div class="trait"><b>${t.name}</b>${t.does}</div><p>${BREEDS[b].text}</p><small></small><button class="main">Indietro</button>`);
-      k.querySelector('small').textContent = own.length ? `È con te: ${own.map((d) => d.name).join(', ')}` : 'Lo trovi in pensione, tra i cuccioli del giorno.'; k.querySelector('.main').onclick = openAlbum;
+      k.querySelector('small').textContent = own.length ? `È con te: ${own.map((d) => d.name).join(', ')}` : 'Lo trovi al canile, tra i cuccioli del giorno.'; k.querySelector('.main').onclick = openAlbum;
     };
   }
   // ——— «Sblocca tutto»: si gioca su una copia, la partita vera resta da parte ———

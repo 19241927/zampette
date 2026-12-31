@@ -64,7 +64,8 @@ header { display: flex; align-items: center; justify-content: space-between; pad
 .food .none { opacity: .45; } .food .none em { background: var(--soft); } .food button { background: #fbe0a0; }
 .recipes { display: grid; gap: 8px; width: 100%; } .recipes button { display: grid; grid-template-columns: 46px 1fr; gap: 0 12px; align-items: center; text-align: left; background: #f4e8d3; border-radius: 18px; padding: 10px 14px; font-weight: 700; line-height: 1.2; } .recipes span { grid-row: 1 / 3; width: 46px; height: 46px; } .card .recipes small { font-size: 14px; }
 .recipes [aria-disabled=true] { opacity: .55; }
-.places { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; }
+.album.dogs b { display: block; line-height: 1.1; } .album.dogs small { display: block; font-size: 13px; font-weight: 500; }
+.places { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; width: 100%; }
 .places button { background: var(--line); border-radius: 18px; padding: 12px 4px; font-size: 14px; font-weight: 700; line-height: 1.15; } .places span { display: block; width: 40px; height: 40px; margin: 0 auto 6px; color: var(--deep); }
 .places [aria-disabled=true] { background: #75605a; color: #fff; } .places [aria-disabled=true] span { color: inherit; } .places button small { display: block; color: inherit; font-size: 13px; font-weight: 500; }
 #adopt { white-space: nowrap; }

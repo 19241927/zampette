@@ -464,7 +464,7 @@ export function makeRoom(style = STYLE) {
 }
 
 export const PEN = 2.1; // distanza tra un box e l'altro
-export function makeKennel(count, own = 0) {
+export function makeKennel(count) {
   const scene = new THREE.Scene(); lights(scene).sun.shadow.camera.right = 3.4;
   scene.background = new THREE.Color('#a9dcea'); scene.fog = new THREE.Fog('#a9dcea', 9, 19);
   const W = count * PEN;
@@ -482,7 +482,6 @@ export function makeKennel(count, own = 0) {
     for (const s of [-1, 1]) { const r = box(g, 0.86, 0.09, 1.06, c, s * 0.35, 1.106, -1.17); r.rotation.z = -s * 0.62; }
     const ridge = box(g, 0.13, 0.13, 1.1, c, 0, 1.335, -1.17); ridge.rotation.z = Math.PI / 4;
     paw(g, c, 0, 0.98, -0.79, 0.75);
-    if (i < own) { ball(g, 0.075, '#f4d03f', -0.62, 0.075, 0.45); }
     // Staccionata ai lati
     for (const s of [-1, 1]) for (let j = 0; j < 5; j++) box(g, 0.05, 0.62, 0.13, '#fffaf0', s * PEN / 2, 0.31, -0.85 + j * 0.4);
     for (const s of [-1, 1]) for (const y of [0.2, 0.46]) box(g, 0.03, 0.06, 1.85, '#fffaf0', s * PEN / 2, y, -0.02);
