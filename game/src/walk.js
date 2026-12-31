@@ -23,14 +23,12 @@ export function groove(D, t, dt) {
     if (D.move === 'su') { pose = 'su'; rot = D.face + Math.sin(u * 12) * 0.3; }
     else if (D.move === 'giro') { const e = u < 0.8 ? u / 0.8 : 1; rot = D.face + e * e * (3 - 2 * e) * Math.PI * 2; }
     else if (D.move === 'salto') { const e = Math.min(1, u / 0.78); y = Math.sin(e * Math.PI) * 0.45; flip = e * e * (3 - 2 * e); rot = D.face + 0.7 * Math.sin(e * Math.PI) * Math.sign(D.x || 1) * -1; }
-    else if (D.move === 'super' && D.trick) { // si carica, fa la sua mossa speciale e chiude con il botto
+    else if (D.move === 'super') { // si carica, fa la sua mossa speciale e chiude con il botto
       const k = u / 4; if (k < 0.12) { pose = 'bow'; x = Math.sin(t * 60) * 0.012; rot = D.face; } else if (k < 0.75) { const p = perform(D.trick, (k - 0.12) / 0.63, 4); d.root.position.set(D.x + (p.x || 0), 0, D.z); strike(d, p, D.face, dt); d.pant = 1; d.update(dt); return; } else { pose = k < 0.85 ? 'bow' : 'su'; rot = D.face; }
-    } else if (D.move === 'super') { // chi non ha ancora una mossa speciale vola girando
-      const k = u / 4; if (k < 0.24) { pose = 'bow'; x = Math.sin(t * 60) * 0.012; rot = D.face; } else if (k < 0.75) { const e = (k - 0.24) / 0.51; pose = 'su'; y = Math.sin(e * Math.PI) * 0.75; rot = D.face + e * Math.PI * 8; } else { pose = k < 0.85 ? 'bow' : 'su'; rot = D.face; }
     } else if (D.move === 'giu') { pose = 'bow'; rot = D.face + Math.sin(u * 13) * 0.25; }
     else { pose = 'sit'; tilt = 0.6; x = Math.sin(u * 30) * 0.02; }
   }
-  relax(d); if (D.ouch) { pose = 'sit'; tilt = Math.sin(D.ouch * 40) * 0.45; x += Math.sign(D.x) * Math.min(0.14, D.ouch * 0.35); }
+  relax(d); if (D.awe && u >= 0.95) { pose = 'sit'; rot = D.face - Math.sign(D.x) * 0.55; tilt = Math.sin(b * Math.PI / 2) * 0.3; y = 0; } if (D.ouch) { pose = 'sit'; tilt = Math.sin(D.ouch * 40) * 0.45; x += Math.sign(D.x) * Math.min(0.14, D.ouch * 0.35); }
   d.flip = flip; d.pose = pose; d.tilt = tilt; d.joy = 1; d.pant = 1; d.look = null; d.root.position.set(D.x + x, y, D.z); d.root.rotation.y = rot; d.update(dt);
 }
 
@@ -285,17 +283,21 @@ export class Walk {
       if (e.how === 'perso') { Object.assign(s.mine, { move: 'ops', at: s.t }); io.hit(e, -0.5); this.shoot(s.his, s.mine, false, () => this.struck(0, 7)); } else if (e.how === 'super') s.super = 1;
     }
     const w = b.at(s.t); while (!s.quiet && s.next * BEAT / 4 < s.t + 0.1) { const when = s.next * BEAT / 4; io.beat(s.next, b.at(when + 0.01).turn, Math.max(0, when - s.t)); s.next++; }
-    if (w.turn === 'super' && s.super === 1) { s.super = 2; Object.assign(s.mine, { move: 'super', at: s.t, trick: any(this.care.moves) }); io.super(s.mine.trick); io.sound('rise'); }
+    if (w.turn === 'super' && s.super === 1) { s.super = 2; Object.assign(s.mine, { move: 'super', at: s.t, trick: this.care.star }); io.super(s.mine.trick); io.sound('rise'); }
     if (s.super === 2 && (w.u > 0.74 || w.turn !== 'super')) { s.super = 0; s.shake = 1; s.waveT = 0; s.wave.position.x = s.mine.x; this.burst(s.mine.x, 0.2, 34, 1.5); io.sound('boom'); this.shoot(s.mine, s.his, true, () => { this.struck(1, 16); s.his.ouch = 0.8; }); }
+    // Lui mostra la sua: non fa male, ma fa scena
+    if (w.turn === 'sua' && s.shown !== w.r) { s.shown = w.r; s.boom = 1; Object.assign(s.his, { move: 'super', at: s.t, trick: b.tricks[w.r] }); io.super(s.his.trick); io.sound('rise'); }
+    if (s.boom && (w.u > 0.74 || w.turn !== 'sua')) { s.boom = 0; s.shake = 0.6; s.waveT = 0; s.wave.position.x = s.his.x; this.burst(s.his.x, 0.2, 24, 1.2); io.sound('boom'); }
+    s.mine.awe = w.turn === 'sua'; s.his.awe = w.turn === 'super';
     if (beat !== s.beat) { s.beat = beat; if (w.turn === 'lui') { Object.assign(s.his, { move: b.rounds[w.r][w.i], at: s.t }); this.burst(s.his.x, 0.4, 3, 0.6); } for (let i = 0; i < 24; i++) s.lit.setColorAt(i, s.T[(i * 7 + beat * 5 + (i % 4) * beat) % 6]); s.lit.instanceColor.needsUpdate = true; }
     const pulse = 1 - (s.t / BEAT % 1); s.lit.material.color.setScalar(1 + pulse * 0.55); s.radio.scale.set(1 + pulse * 0.06, 1 + pulse * 0.1, 1); s.globe.rotation.y += dt * 1.3;
-    s.rays.visible = s.zoom > 0.4; if (s.rays.visible) { s.rays.rotation.z += dt * 0.5; s.rays.material.opacity = (s.zoom - 0.4) * 0.6; }
-    s.shake = Math.max(0, s.shake - dt * 2.6); s.zoom += ((w.turn === 'super' ? 1 : 0) - s.zoom) * Math.min(1, dt * (w.turn === 'super' ? 5 : 3)); s.side += ((w.to === 'super' || w.to === 'noi' ? -1 : w.to === 'lui' ? 1 : 0) - s.side) * Math.min(1, dt * 6); // il faro sta su chi balla
+    s.rays.visible = s.zoom > 0.4; if (s.rays.visible) { s.rays.rotation.z += dt * 0.5; s.rays.position.x = s.side * 0.5; s.rays.material.opacity = (s.zoom - 0.4) * 0.6; }
+    s.shake = Math.max(0, s.shake - dt * 2.6); const big = w.turn === 'super' || w.turn === 'sua'; s.zoom += ((big ? 1 : 0) - s.zoom) * Math.min(1, dt * (big ? 5 : 3)); s.side += ((w.to === 'super' || w.to === 'noi' ? -1 : w.to === 'lui' ? 1 : 0) - s.side) * Math.min(1, dt * 6); // il faro sta su chi balla
     s.beam.position.x = s.pool.position.x = s.side * 0.5; s.beam.material.opacity = Math.abs(s.side) * 0.2; s.pool.material.opacity = Math.abs(s.side) * 0.5; if (w.turn === 'cambio' && s.said !== `${w.r}${w.to}`) { s.said = `${w.r}${w.to}`; if (w.to === 'noi') io.sound('alert'); }
     s.bits.forEach((q, i) => { if (q.t > 0) { q.t -= dt; q.v.y -= 4.6 * dt; q.p.addScaledVector(q.v, dt); q.a += dt * 6; } const k = q.t > 0 ? q.s * Math.min(1, q.t * 4) : 0; s.stars.setMatrixAt(i, M4.makeRotationZ(q.a).scale(S3.set(k, k, k)).setPosition(q.p)); }); s.stars.instanceMatrix.needsUpdate = true;
     s.notes = s.notes.filter((n) => { n.t += dt / 0.34; const u = Math.min(1, n.t); n.g.position.set(n.a + (n.b - n.a) * u, 0.5 + Math.sin(u * Math.PI) * 0.35, 0.35); n.g.rotation.z = -u * 5; if (u < 1) return true; s.stage.remove(n.g); n.g.traverse((o) => o.geometry && o.geometry.dispose()); n.land(); return false; });
     s.waveT += dt; s.wave.visible = s.waveT < 0.6; s.wave.scale.setScalar(0.2 + s.waveT * 4); s.wave.material.opacity = Math.max(0, 1 - s.waveT / 0.6);
-    if (w.turn === 'fine' && !s.end && !s.notes.length) { s.end = s.t; s.hp = [b.mine, b.his]; s.prize = this.care.dance(b.won, b.supers, b.mine); if (s.prize.learned) { io.learned(s.prize.learned); this.burst(s.mine.x, 0.6, 30, 1.4); } io.sound(b.won ? 'grow' : 'yip'); io.changed(); s.shake = 0.6; }
+    if (w.turn === 'fine' && !s.end && !s.notes.length) { s.end = s.t; s.hp = [b.mine, b.his]; s.prize = this.care.dance(b.won, b.supers, b.mine, Math.random, b.tricks); if (s.prize.learned) { io.learned(s.prize.learned); this.burst(s.mine.x, 0.6, 30, 1.4); } io.sound(b.won ? 'grow' : 'yip'); io.changed(); s.shake = 0.6; }
     if (s.end && b.won && Math.random() < dt * 14) this.burst(rnd(-0.9, 0.2), rnd(0.6, 1.2), 2, 0.8);
     for (const [D, won] of [[s.mine, b.won], [s.his, !b.won]]) {
       D.ouch = Math.max(0, (D.ouch || 0) - dt); if (!s.end) { groove(D, s.t, dt); continue; } const d = D.dog, e = s.t - s.end;

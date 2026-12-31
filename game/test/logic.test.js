@@ -222,10 +222,15 @@ test('la battaglia di ballo: a tempo si vince, fermi si perde', () => {
   const b = new Battle(0); assert.equal(b.tap('su', 1), null); assert.equal(b.at(0).turn, 'via'); assert.equal(b.at((INTRO + 0.1) * BEAT).turn, 'lui'); assert.equal(b.at((INTRO + 4.1) * BEAT).turn, 'cambio'); assert.equal(b.at((INTRO + 4 + PAUSE + 0.1) * BEAT).turn, 'noi'); assert.equal(b.at((INTRO + 4) * BEAT + 0.01).to, 'noi');
 });
 
+test('lui fa le super mosse, e chi vince ruba una di quelle viste', () => {
+  for (const wins of [0, 5]) { const b = new Battle(wins); for (let r = 1; r < ROUNDS; r++) b.open(r); const got = b.tricks.filter(Boolean); assert.equal(b.tricks[0], undefined); assert.equal(got.length, wins ? 3 : 5); assert.equal(new Set(got).size, got.length); for (let r = 1; r < ROUNDS; r++) assert.equal(!!b.tricks[r], b.segs.some((s) => s.turn === 'sua' && s.r === r)); }
+  const c = Care.adopt('corgi', 'A', 0); assert.equal(c.star, 'piroetta'); assert.equal(c.dance(true, 0, 0, Math.random, [undefined, 'verme']).learned, 'verme'); assert.equal(c.star, 'verme'); c.star = 'piroetta'; assert.equal(new Care(JSON.parse(JSON.stringify(c))).star, 'piroetta'); assert.equal(new Care({ moves: ['robot'], star: 'boh' }).star, 'robot');
+});
+
 test('le mosse speciali: la prima subito, poi servono punti', () => {
   const c = Care.adopt('corgi', 'A', 0); assert.equal(c.dance(false).learned, null); assert.equal(c.moves.length, 0); assert.ok(c.dance(true).learned); assert.equal(c.moves.length, 1); assert.deepEqual(c.dance(true), { points: 1, learned: null }); assert.deepEqual([c.dance(true, 1, 90).points, c.moves.length, c.groove], [3, 2, 0]);
   let n = 0; while (c.moves.length < 7) { c.dance(true, 0, 0); n++; } assert.equal(n, 21); assert.equal(c.nextMove, 0); assert.equal(c.dance(true, 1, 100).learned, null); assert.equal(new Set(c.moves).size, 7);
-  const d = new Care(JSON.parse(JSON.stringify(c))); assert.equal(d.moves.length, 7); assert.deepEqual(new Care({}).moves, []); for (const k in SPECIALS) for (let u = 0; u <= 1; u += 0.01) { const p = perform(k, u); assert.ok(p.pose && Number.isFinite(p.rot) && Number.isFinite(p.y || 0)); }
+  const d = new Care(JSON.parse(JSON.stringify(c))); assert.equal(d.moves.length, 7); assert.deepEqual(new Care({}).moves, []); for (const k of ['piroetta', ...Object.keys(SPECIALS)]) for (let u = 0; u <= 1; u += 0.01) { const p = perform(k, u); assert.ok(p.pose && Number.isFinite(p.rot) && Number.isFinite(p.y || 0)); }
 });
 
 test('simpatie a caso: escono tutte, e gli amici più spesso', () => {

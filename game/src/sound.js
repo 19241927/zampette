@@ -24,7 +24,7 @@ function noise(len, vol, freq, at = 0, q = 1) {
 const hz = (n) => 440 * 2 ** ((n - 69) / 12);
 // Due accordi per quattro battute ciascuno, con basso, accordi in levare e una melodia che si alterna tra lui e noi
 const CHORDS = [[57, 60, 64, 67], [53, 57, 60, 64], [55, 59, 62, 65], [52, 56, 59, 62]], BASS = [1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0, 0, 2];
-const TUNE = { lui: [69, 0, 0, 72, 0, 0, 69, 0, 67, 0, 69, 0, 64, 0, 0, 0], noi: [76, 0, 0, 74, 0, 0, 72, 0, 74, 0, 76, 0, 79, 0, 76, 0], super: [81, 0, 79, 0, 81, 0, 84, 0, 83, 0, 81, 0, 84, 0, 88, 0] };
+const TUNE = { lui: [69, 0, 0, 72, 0, 0, 69, 0, 67, 0, 69, 0, 64, 0, 0, 0], sua: [69, 0, 67, 0, 69, 0, 72, 0, 71, 0, 69, 0, 72, 0, 76, 0], noi: [76, 0, 0, 74, 0, 0, 72, 0, 74, 0, 76, 0, 79, 0, 76, 0], super: [81, 0, 79, 0, 81, 0, 84, 0, 83, 0, 81, 0, 84, 0, 88, 0] };
 /** Un sedicesimo di musica; `at`: tra quanti secondi deve suonare, così resta sempre a tempo. */
 export function beat(n, turn, at = 0) {
   if (!sound.on || !ctx || ctx.state !== 'running') return; const s = n % 16, ch = CHORDS[Math.floor(n / 16) % 4], soft = turn === 'fine' ? 0.6 : 1;

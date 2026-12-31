@@ -278,7 +278,8 @@ export class Dog {
     const zr = -L * 0.4, span = L * 0.8, { land, size, root } = this, dir = Math.cos(root.rotation.y), under = (f, z) => (land ? (f(root.position.z + dir * z * size) - root.position.y) / size : 0);
     // Sulle scale ogni zampa ha il suo scalino e il corpo segue la pendenza
     const gr = land ? under(land.line, zr) : 0, gf = land ? under(land.line, zr + Math.cos(this.lean) * span) : 0, clear = land ? R * 0.45 * Math.abs(Math.sin(this.lean)) : 0;
-    const hr = Math.max(low, k.r) * leg + bounce + gr + clear; let hf = Math.max(low, k.f) * leg + bounce + gf + clear; hf += (hr + span * 0.95 - hf) * k.up; // in piedi: le spalle stanno sopra i fianchi, qualunque sia la razza
+    const stub = Math.min(1, 0.3 / leg); // in piedi, chi ha le zampe lunghe piega le ginocchia
+    const hr = Math.max(low, k.r * (1 - k.up * (1 - Math.max(0.74, stub)))) * leg + bounce + gr + clear; let hf = Math.max(low, k.f) * leg + bounce + gf + clear; hf += (hr + span * 0.95 - hf) * k.up; // in piedi: le spalle stanno sopra i fianchi, qualunque sia la razza
     let pitch = Math.asin(Math.max(-0.75, Math.min(0.85 + 0.1 * k.up, (hf - hr) / span))); if (land) pitch = this.lean + (pitch - this.lean) * Math.min(0.5, dt * 14); this.lean = pitch;
     const cy = (hr + hf) / 2, cz = zr + Math.cos(pitch) * span / 2;
     this.body.position.set(0, cy + breathe, cz);
@@ -320,7 +321,7 @@ export class Dog {
     }
 
     // Zampe davanti libere, per ballare in piedi: di lato, in avanti, piega
-    this.armK = damp(this.armK, this.arms ? 1 : 0, 12, dt); for (const l of this.legs) if (!l.hind) { const a = this.armAt[l.s < 0 ? 0 : 1]; if (this.arms) this.arms[l.s < 0 ? 0 : 1].forEach((v, i) => { a[i] = damp(a[i], v, 22, dt); }); const q = this.armK; l.upper.rotation.z = a[0] * q; l.lower.rotation.z = a[2] * q; if (q > 0.01) { l.upper.rotation.x += (a[1] - l.upper.rotation.x) * q; l.lower.rotation.x *= 1 - q; l.foot.rotation.x *= 1 - q; } }
+    this.armK = damp(this.armK, this.arms ? 1 : 0, 12, dt); for (const l of this.legs) if (!l.hind) { const a = this.armAt[l.s < 0 ? 0 : 1]; if (this.arms) this.arms[l.s < 0 ? 0 : 1].forEach((v, i) => { a[i] = damp(a[i], v, 22, dt); }); const q = this.armK; l.upper.scale.setScalar(1 - q * (1 - Math.max(0.74, stub))); l.upper.rotation.z = a[0] * q; l.lower.rotation.z = a[2] * q; if (q > 0.01) { l.upper.rotation.x += (a[1] - l.upper.rotation.x) * q; l.lower.rotation.x *= 1 - q; l.foot.rotation.x *= 1 - q; } }
 
     // Testa: compensa il corpo e segue quello che gli interessa
     let yaw = 0, lift = k.head;

@@ -2,7 +2,7 @@ import { FOODS, combine } from './kitchen.js';
 import { GOODS, stockFor } from './shop.js';
 import { TOYS } from './toys.js';
 import { FINDS } from './treasures.js';
-import { SPECIALS, NEED } from './moves.js';
+import { SPECIALS, NEED, FIRST } from './moves.js';
 
 // Regole del gioco, senza grafica: bisogni, crescita, addestramento.
 export const NEEDS = { fame: 'Pappa', gioco: 'Gioco', coccole: 'Coccole', pulito: 'Pulizia' };
@@ -78,7 +78,7 @@ const clamp = (v) => Math.max(0, Math.min(100, v));
 
 export class Care {
   constructor(data) {
-    Object.assign(this, { breed: 'corgi', name: 'Fido', stage: 0, growth: 0, needs: {}, skills: {}, bladder: 20, toilet: 0, outing: 0, puddle: null, stairs: false, nerve: 0, leash: 0, moves: [], groove: 0, manners: null, outfit: { collar: 'rosso' }, pension: [], home: null, xp: null, born: 0, last: 0 }, data);
+    Object.assign(this, { breed: 'corgi', name: 'Fido', stage: 0, growth: 0, needs: {}, skills: {}, bladder: 20, toilet: 0, outing: 0, puddle: null, stairs: false, nerve: 0, leash: 0, moves: [], star: null, groove: 0, manners: null, outfit: { collar: 'rosso' }, pension: [], home: null, xp: null, born: 0, last: 0 }, data);
     // La casa è tua, non del cane: ti segue quando li scambi
     const h = this.home || {}; this.home = { ready: {}, tasty: {}, day: null, shop: null, broken: {}, toys: {}, finds: {}, walks: 0, wins: 0, dry: 0, bed: 'sabbia', shape: 'ciambella', bowl: 'corallo', water: 100, towel: 'azzurro', sponge: 'classica', photos: {}, plates: {}, ...h, food: { ...(h.food || START) } };
     if (!Number.isFinite(this.home.water)) this.home.water = 100; this.home.water = clamp(this.home.water);
@@ -86,7 +86,7 @@ export class Care {
     for (const k in NEEDS) this.needs[k] = Number.isFinite(old[k]) ? clamp(old[k]) : 55;
     for (const k of ['bladder', 'toilet', 'outing', 'leash']) this[k] = Number.isFinite(this[k]) ? clamp(this[k]) : 0;
     for (const k in SKILLS) this.skills[k] = Number.isFinite(this.skills[k]) ? clamp(this.skills[k]) : 0;
-    this.moves = Object.keys(SPECIALS).filter((k) => (this.moves || []).includes(k)); this.groove = +this.groove || 0;
+    this.moves = Object.keys(SPECIALS).filter((k) => (this.moves || []).includes(k)); this.groove = +this.groove || 0; if (!this.moves.includes(this.star)) this.star = this.star === FIRST ? FIRST : this.moves[this.moves.length - 1] || FIRST;
     this.stage = Math.max(0, Math.min(STAGES.length - 1, this.stage | 0));
     for (const id in this.home.broken) if (!RUGS[id]) delete this.home.broken[id];
     // Educazione: i cani già cresciuti sanno più o meno come ci si comporta
@@ -243,10 +243,10 @@ export class Care {
    * Fine di una battaglia di ballo. Vincere vale un punto, più uno con una super mossa e uno restando pieni di energia:
    * con abbastanza punti impara una mossa a caso tra quelle che non sa.
    */
-  dance(won, supers = 0, energy = 0, rnd = Math.random) {
+  dance(won, supers = 0, energy = 0, rnd = Math.random, seen = []) {
     this.give('gioco', 20); this.gain(won ? 20 : 8); if (!won) return { points: 0, learned: null }; this.home.wins++; this.home.coins += 12; const left = Object.keys(SPECIALS).filter((k) => !this.moves.includes(k)); if (!left.length) return { points: 0, learned: null };
     const points = 1 + (supers > 0 ? 1 : 0) + (energy >= 80 ? 1 : 0); this.groove += points; if (this.groove < this.nextMove) return { points, learned: null };
-    const learned = left[rnd() * left.length | 0]; this.groove = 0; this.moves.push(learned); this.gain(25); return { points, learned };
+    const his = left.filter((k) => seen.includes(k)), from = his.length ? his : left, learned = from[rnd() * from.length | 0]; this.groove = 0; this.moves.push(learned); this.star = learned; this.gain(25); return { points, learned };
   }
 
   // ——— pipì ———

@@ -4,7 +4,7 @@ import { AREA, YARD, SPOTS, SOLID, DOOR, PLACES, RUGS_AT, rise, LAND } from './r
 import { angle } from './dog.js';
 import { dishOf } from './kitchen.js';
 import { TOYS } from './toys.js';
-import { SPECIALS, perform, strike, relax } from './moves.js';
+import { ALL, perform, strike, relax } from './moves.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -417,7 +417,7 @@ export class Brain {
 
   /** Una mossa speciale imparata in battaglia; `asked`: gliel'hai chiesta tu. */
   *special(id, asked) {
-    const { dog, io } = this, mid = PLACES[this.room].area; if (!asked) yield* this.go((mid.x0 + mid.x1) / 2 + rnd(-0.2, 0.2), rnd(0.5, 0.9), 0.9); yield* this.turn(this.eye().x, this.eye().z); dog.pose = 'bow'; yield* this.wait(0.4); const face = dog.root.rotation.y, x = this.pos.x, z = this.pos.z; io.sound('groove'); if (!asked) io.tell(`${SPECIALS[id].name}!`);
+    const { dog, io } = this, mid = PLACES[this.room].area; if (!asked) yield* this.go((mid.x0 + mid.x1) / 2 + rnd(-0.2, 0.2), rnd(0.5, 0.9), 0.9); yield* this.turn(this.eye().x, this.eye().z); dog.pose = 'bow'; yield* this.wait(0.4); const face = dog.root.rotation.y, x = this.pos.x, z = this.pos.z; io.sound('groove'); if (!asked) io.tell(`${ALL[id].name}!`);
     for (let t = 0, n = 0; t < 1; t += this.dt / 3.8) { const p = perform(id, t, 6); this.pos.x = x + (p.x || 0) * Math.cos(face); this.pos.z = z - (p.x || 0) * Math.sin(face); strike(dog, p, face, this.dt); this.run = p.run || 0; dog.pant = 1; if (id === 'idrante' && t * 24 > n) { n++; io.sound('spray'); } yield; }
     relax(dog); dog.root.rotation.y = face; io.sound(asked ? 'yip' : 'land'); if (asked) { io.hearts(2); io.care.give('gioco', 10); io.changed(); } dog.pose = 'sit'; dog.look = this.eye(); yield* this.wait(1.8);
   }
