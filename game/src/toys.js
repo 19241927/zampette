@@ -19,8 +19,7 @@ const MAKE = {
   riccio: (g) => { for (let i = 0; i < 34; i++) { const y = 1 - (i + 0.5) / 34 * 1.55, r = Math.sqrt(Math.max(0, 1 - y * y)), a = i * 2.4, d = new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r); if (d.x > 0.62) continue; const m = mesh(g, new THREE.ConeGeometry(0.013, 0.045, 5), '#a98fd0', d.x * 0.08, d.y * 0.062, d.z * 0.07); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d); } sph(g, 0.068, '#8f72bd', 0, 0, 0, 1.1, 0.92, 1); sph(g, 0.042, '#f3dcc0', 0.055, -0.008, 0); sph(g, 0.012, '#3b2b28', 0.099, -0.002, 0); for (const s of [-1, 1]) sph(g, 0.007, '#3b2b28', 0.08, 0.018, s * 0.022); },
 };
 export function makeToy(id) { const g = new THREE.Group(); MAKE[id](g); g.userData.toy = id; return g; }
-/** Dove sta ogni gioco dentro la scatola: posizione e rotazione. */
-export const SLOT = {
-  palla: [[-0.17, 0.25, 0.07], [0, 0, 0]], osso: [[0.13, 0.3, 0.09], [0.3, 0.4, 0.35]], corda: [[0.02, 0.27, -0.02], [0.2, -0.5, 0.2]], papera: [[0.0, 0.31, 0.1], [0, -0.9, 0.1]],
-  frisbee: [[0.19, 0.27, -0.09], [1.0, 0, -0.35]], orsetto: [[-0.06, 0.3, -0.09], [-0.15, 0.1, 0.1]], riccio: [[-0.2, 0.3, -0.1], [0, -1.1, 0.2]],
-};
+/** I quattro posti in cima alla cesta: i giochi che si vedono e si prendono da fuori. */
+export const TOP4 = [[-0.17, 0.27, 0.07], [0.16, 0.28, 0.08], [-0.05, 0.29, -0.09], [0.18, 0.28, -0.09]];
+/** Come sta girato ogni gioco nella cesta. */
+export const POSE = { palla: [0, 0, 0], osso: [0.3, 0.4, 0.35], corda: [0.2, -0.5, 0.2], papera: [0, -0.9, 0.1], frisbee: [1, 0, -0.35], orsetto: [-0.15, 0.1, 0.1], riccio: [0, -1.1, 0.2] };

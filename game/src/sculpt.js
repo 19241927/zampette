@@ -12,14 +12,14 @@ function stick([a, b, ra, rb, , , wide = 1], x, y, z) {
 }
 
 /** `sticks`: [a, b, raggioA, raggioB, osso, fusione, larghezza]. Restituisce la funzione distanza dalla superficie. */
-export const field = (sticks) => (x, y, z) => { let d = 9; for (const s of sticks) d = blend(d, stick(s, x, y, z), s[5]); return d; };
+export const field = (all) => { const sticks = all.filter((s) => !s.bone); return (x, y, z) => { let d = 9; for (const s of sticks) d = blend(d, s.shape ? s.shape(x, y, z) : stick(s, x, y, z), s[5]); return d; }; };
 
 /** Superficie liscia attorno alla forma, con i pesi per piegarla sulle ossa. */
 export function sculpt(sticks, cell, soft) {
   const f = field(sticks), lo = [9, 9, 9], hi = [-9, -9, -9];
   for (const [a, b, ra, rb, , , w = 1] of sticks) for (let i = 0; i < 3; i++) { const r = Math.max(ra, rb) * (i ? 1 : w) + cell * 3; lo[i] = Math.min(lo[i], a[i] - r, b[i] - r); hi[i] = Math.max(hi[i], a[i] + r, b[i] + r); }
   const [nx, ny, nz] = lo.map((l, i) => Math.ceil((hi[i] - l) / cell) + 1), at = (i, j, k) => i + nx * (j + ny * k);
-  const v = new Float32Array(nx * ny * nz).fill(1), B = 4, far = cell * B * 0.9 + sticks[0][5] * 0.3;
+  const v = new Float32Array(nx * ny * nz).fill(1), B = 4, far = cell * B * 0.9 + Math.max(...sticks.map((s) => s[5])) * 0.3;
   for (let k = 0; k < nz; k += B) for (let j = 0; j < ny; j += B) for (let i = 0; i < nx; i += B) { // salta i blocchi lontani dalla superficie
     const c = f(lo[0] + (i + 1.5) * cell, lo[1] + (j + 1.5) * cell, lo[2] + (k + 1.5) * cell), skip = Math.abs(c) > far;
     for (let c3 = k; c3 < Math.min(nz, k + B); c3++) for (let c2 = j; c2 < Math.min(ny, j + B); c2++) for (let c1 = i; c1 < Math.min(nx, i + B); c1++)
@@ -130,8 +130,12 @@ export const bodyCoat = (u, dirt) => coat(u, `
   pale = max(pale * step(-0.5 * L, p.z), leg);
   pale = max(pale, tip * smoothstep(tailN - 1.5, tailN - 1.25, t));
   c = mix(c, light, pale); if (spots > 0.5) c = mix(light, dark, dots(p / R * 2.3));
-  // Ciocche appena accennate, più lunghe lungo la schiena
-  c *= 0.93 + 0.14 * haze(vec3(p.x, p.y + p.z * 0.25, p.z * 0.22) / R * 13.0);
+  // Ciocche appena accennate, più lunghe lungo la schiena; sotto un po' più in ombra
+  c *= 0.97 + 0.05 * haze(vec3(p.x, p.y + p.z * 0.25, p.z * 0.22) / R * 13.0);
+  c *= 1.0 - 0.16 * smoothstep(-0.25, -1.05, h) * smoothstep(0.75, 0.2, u) * step(-1.3, h);
+  // Le dita: due solchi su ogni zampina
+  float fy = p.y + up + lo, legX = 0.56 * R, fx = abs(abs(p.x) - legX), hz = p.z - (p.z > 0.0 ? 0.4 : -0.4) * L;
+  c *= 1.0 - 0.42 * smoothstep(0.045, 0.012, abs(fx - 0.23 * foot) / foot) * smoothstep(0.62, 0.82, hz / foot) * smoothstep(0.62, 0.4, fy / foot);
   return mud(c, p / R, clamp(0.12 - p.y / (up + lo), 0.0, 1.0));`, dirt);
 
 export const faceCoat = (u, dirt, gape) => coat(u, `
@@ -140,7 +144,7 @@ export const faceCoat = (u, dirt, gape) => coat(u, `
   float w = (0.05 + 0.2 * smoothstep(-0.1, 0.85, q.z)) * smoothstep(-0.3, 0.1, q.z);
   if (blaze > 0.5 && q.y > -0.2 && q.z > -0.3) pale = max(pale, edge(w - u, 0.018) * smoothstep(-0.3, -0.2, q.z));
   vec3 c = mix(base, light, pale); if (spots > 0.5) c = mix(light, dark, dots(q * 2.4 + 5.0) * smoothstep(0.95, 0.6, q.z));
-  c *= 0.94 + 0.12 * haze(vec3(q.x, q.y, q.z * 0.35) * 12.0);
+  c *= 0.97 + 0.05 * haze(vec3(q.x, q.y, q.z * 0.35) * 12.0);
   c = mud(c, q * 1.1 + 2.0, 0.42 * smoothstep(0.5, -0.8, q.y) + 0.2 * smoothstep(0.7, 1.4, q.z));
   // Bocca: una linea scende dal naso e si apre in un sorriso
   if (q.z > tipZ - 0.35) {

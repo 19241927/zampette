@@ -29,7 +29,10 @@ const WHOLE = {
 };
 function leaf(q, x, y, z, s, c, a) { const l = mesh(q, new THREE.SphereGeometry(s / 2, 12, 8), smooth(c), x, y, z); l.scale.set(1, 0.16, 0.5); l.rotation.set(0.2, a, 0.25); l.castShadow = false; }
 function seed(q, y, z, c, k = 1) { for (const s of [-1, 1]) { const o = mesh(q, new THREE.SphereGeometry(0.0042 * k, 10, 8), smooth(c), s * q.userData.half, y, z); o.scale.set(0.45, 1.5, 0.85); o.castShadow = false; } }
-const NF = 56, skinMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }), fleshMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
+/** Cibo fresco: colori pieni anche con la luce calda di casa, e un po' lucido. */
+const juicy = (m, k) => { m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', `float lum = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = max(vec3(0.0), mix(vec3(lum), diffuseColor.rgb, 1.02)); totalEmissiveRadiance += diffuseColor.rgb * ${k.toFixed(2)};`); }; m.customProgramCacheKey = () => 'juicy' + k; return m; };
+const yums = {}, yum = (c, rough = 0.42) => (yums[c + rough] ??= juicy(new THREE.MeshStandardMaterial({ color: c, roughness: rough }), 0.11));
+const NF = 56, skinMat = juicy(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5 }), 0.09), fleshMat = juicy(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.68 }), 0.1);
 const ringAt = (F, x) => Array.from({ length: NF }, (_, k) => { const a = k / NF * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), r = F.sec(x, c, s); return [r * s, r * c]; });
 /** Costruisce le cinque fette dentro ai gruppi dati; restituisce la larghezza di una fetta, quanto sta alto il centro e i segni. */
 export function carve(food, slices) {
@@ -40,7 +43,7 @@ export function carve(food, slices) {
     for (let j = 0; j <= M; j++) { let u = j / M; if (!i) u = 1 - Math.cos(u * Math.PI / 2); else if (i === SEG - 1) u = Math.sin(u * Math.PI / 2); const x = Math.max(-F.x * 0.9995, Math.min(F.x * 0.9995, x0 + u * W)), ring = ringAt(F, x); rings.push([x, ring]); for (const [y, z] of ring) { low = Math.min(low, y); pos.push(x - x0 - W / 2, y, z); const c = F.skin(x, y, z); col.push(c.r, c.g, c.b); } }
     for (let j = 0; j < M; j++) for (let k = 0; k < NF; k++) { const a = j * NF + k, b = j * NF + (k + 1) % NF; idx.push(a, a + NF, b, b, a + NF, b + NF); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); mesh(q, g, skinMat);
-    for (const e of [0, M]) { const [x, ring] = rings[e], out = (!e && !i) || (e && i === SEG - 1), P = [], K = [], I = [], R = [0, 0.25, 0.42, 0.6, 0.8, 0.93, 0.965, 1]; for (const r of R) ring.forEach(([y, z], k) => { P.push(x - x0 - W / 2, y * r, z * r); const c = out || r > 0.98 ? F.skin(x, y, z) : F.flesh(r, k / NF * 6.283).multiplyScalar(1.4); K.push(c.r, c.g, c.b); }); for (let j = 0; j < R.length - 1; j++) for (let k = 0; k < NF; k++) { const a = j * NF + k, b = j * NF + (k + 1) % NF; if (e) I.push(a, b, a + NF, b, b + NF, a + NF); else I.push(a, a + NF, b, b, a + NF, b + NF); } const c = new THREE.BufferGeometry(); c.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); c.setAttribute('color', new THREE.Float32BufferAttribute(K, 3)); c.setIndex(I); c.computeVertexNormals(); mesh(q, c, fleshMat).castShadow = false; }
+    for (const e of [0, M]) { const [x, ring] = rings[e], out = (!e && !i) || (e && i === SEG - 1), P = [], K = [], I = [], R = [0, 0.25, 0.42, 0.6, 0.8, 0.93, 0.965, 1]; for (const r of R) ring.forEach(([y, z], k) => { P.push(x - x0 - W / 2, y * r, z * r); const c = out || r > 0.98 ? F.skin(x, y, z) : F.flesh(r, k / NF * 6.283).multiplyScalar(1.24); K.push(c.r, c.g, c.b); }); for (let j = 0; j < R.length - 1; j++) for (let k = 0; k < NF; k++) { const a = j * NF + k, b = j * NF + (k + 1) % NF; if (e) I.push(a, b, a + NF, b, b + NF, a + NF); else I.push(a, a + NF, b, b, a + NF, b + NF); } const c = new THREE.BufferGeometry(); c.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); c.setAttribute('color', new THREE.Float32BufferAttribute(K, 3)); c.setIndex(I); c.computeVertexNormals(); mesh(q, c, fleshMat).castShadow = false; }
     F.extra(q, i, -W / 2 + 0.004);
   });
   const marks = Array.from({ length: SEG - 1 }, (_, j) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ringAt(F, -F.x + (j + 1) * W).filter((_, k) => k % 2 === 0).map(([y, z]) => new THREE.Vector3(0, y * 1.012, z * 1.012)), true), 60, 0.0013, 5, true));
@@ -50,14 +53,14 @@ export function carve(food, slices) {
 // ——— bocconi cotti ———
 const geo = {}, G = (k, f) => (geo[k] ??= f()), slab = (w, h, d, r = 0.004) => G(`b${w},${h},${d}`, () => new RoundedBoxGeometry(w, h, d, 3, r)), sph = (r) => G('s' + r, () => new THREE.SphereGeometry(r, 14, 10)), disc = (r, h) => G(`d${r},${h}`, () => new THREE.CylinderGeometry(r, r, h, 18));
 const BIT = {
-  carota: [8, 0.017, (g, p) => { p(disc(0.021, 0.011), '#f08430'); p(disc(0.0095, 0.0118), '#fbc070'); }], patata: [8, 0.016, (g, p) => p(slab(0.03, 0.026, 0.028, 0.006), '#f3dc92')], mela: [8, 0.016, (g, p) => { p(slab(0.036, 0.013, 0.024), '#fdf0c4'); p(slab(0.036, 0.0135, 0.005, 0.002), '#cc2f33', 0, 0, 0.0115); }],
-  zucca: [8, 0.017, (g, p) => { p(slab(0.031, 0.024, 0.027, 0.005), '#f6a63c'); p(slab(0.031, 0.0245, 0.005, 0.002), '#c26219', 0, 0, 0.0125); }], pollo: [7, 0.018, (g, p) => { p(slab(0.042, 0.021, 0.028, 0.007), '#f3d6a4'); p(slab(0.034, 0.004, 0.021, 0.0018), '#d79a55', 0, 0.0098, 0); }], salmone: [7, 0.018, (g, p) => { p(slab(0.038, 0.021, 0.03, 0.005), '#f79a78'); for (const x of [-0.009, 0.006]) p(slab(0.003, 0.0216, 0.0305, 0.001), '#ffd9c8', x, 0, 0); }],
-  manzo: [6, 0.022, (g, p) => { p(sph(0.024), '#8e4632'); p(sph(0.0085), '#a65c40', 0.01, 0.0165, 0.006); p(sph(0.007), '#773623', -0.012, 0.012, -0.01); }], uovo: [8, 0.015, (g, p) => { const o = p(sph(0.021), '#f9cf55'); o.scale.set(1.1, 0.6, 0.85); const w = p(sph(0.014), '#fffaf0', 0.013, 0.003, 0.004); w.scale.y = 0.7; }],
-  riso: [20, 0.0125, (g, p, i) => { for (let k = 0; k < 6; k++) { const o = p(sph(0.0062), k % 3 ? '#fffdf4' : '#f3ecd8', (hash(i, k) - 0.5) * 0.026, (hash(k, i) - 0.5) * 0.009, (hash(i + 5, k) - 0.5) * 0.026); o.scale.set(1.7, 0.75, 0.75); o.rotation.set(0, hash(i, k + 9) * 6, 0); } }], piselli: [16, 0.0105, (g, p, i) => p(sph(0.0115), i % 3 ? '#7cc255' : '#93d268')],
+  carota: [8, 0.017, (g, p) => { p(disc(0.021, 0.011), '#f5862c'); p(disc(0.0105, 0.0118), '#fcc16a'); }], patata: [8, 0.016, (g, p) => p(slab(0.03, 0.026, 0.028, 0.006), '#f7de8d')], mela: [8, 0.016, (g, p) => { p(slab(0.036, 0.013, 0.024), '#fef1c2'); p(slab(0.036, 0.0135, 0.005, 0.002), '#d42c32', 0, 0, 0.0115); }],
+  zucca: [8, 0.017, (g, p) => { p(slab(0.031, 0.024, 0.027, 0.005), '#f5a337'); p(slab(0.031, 0.0245, 0.005, 0.002), '#cb6717', 0, 0, 0.0125); }], pollo: [7, 0.018, (g, p) => { p(slab(0.042, 0.021, 0.028, 0.007), '#f7daa3'); p(slab(0.034, 0.004, 0.021, 0.0018), '#dd9a4c', 0, 0.0098, 0); }], salmone: [7, 0.018, (g, p) => { p(slab(0.038, 0.021, 0.03, 0.005), '#f79272'); for (const x of [-0.009, 0.006]) p(slab(0.003, 0.0216, 0.0305, 0.001), '#ffdac9', x, 0, 0); }],
+  manzo: [6, 0.022, (g, p) => { p(sph(0.024), '#a25439'); p(sph(0.0085), '#b76c4a', 0.01, 0.0165, 0.006); p(sph(0.007), '#874029', -0.012, 0.012, -0.01); for (const [x, z] of [[-0.004, 0.012], [0.004, -0.009], [-0.013, 0.002]]) { const h = p(sph(0.0034), '#6caa51', x, Math.sqrt(0.0245 ** 2 - x * x - z * z), z); h.scale.y = 0.5; } }], uovo: [3, 0.03, (g, p, i) => { for (const [x, z, r] of [[0, 0, 0.032], [0.02, 0.01, 0.021], [-0.018, 0.013, 0.022], [i % 2 ? 0.006 : -0.009, -0.02, 0.021]]) { const w = p(sph(r), '#fbf7ec', x, 0, z); w.scale.y = 0.0065 / r; } const o = p(sph(0.0145), '#f3b340', 0.002, 0.0045, 0); o.scale.y = 0.66; const l = p(sph(0.003), '#fff3d0', -0.004, 0.0132, 0.003); l.scale.y = 0.4; }],
+  riso: [20, 0.0125, (g, p, i) => { for (let k = 0; k < 6; k++) { const o = p(sph(0.0062), k % 3 ? '#fffdf4' : '#f3ecd8', (hash(i, k) - 0.5) * 0.026, (hash(k, i) - 0.5) * 0.009, (hash(i + 5, k) - 0.5) * 0.026); o.scale.set(1.7, 0.75, 0.75); o.rotation.set(0, hash(i, k + 9) * 6, 0); } }], piselli: [16, 0.0105, (g, p, i) => p(sph(0.0115), i % 3 ? '#77bd50' : '#92d067')],
 };
 /** Un boccone di quell'ingrediente. `dull` lo tinge di poltiglia. */
-export function bitOf(food, i, dull = 0) { const g = new THREE.Group(), [, r, make] = BIT[food]; make(g, (ge, c, x = 0, y = 0, z = 0) => { const m = mesh(g, ge, smooth(dull ? '#' + mix(c, '#6d6a3f', dull).getHexString() : c), x, y, z); return m; }, i); g.userData.r = r; return g; }
-export const bitsFor = (keys, share = 1) => keys.flatMap((k) => Array.from({ length: Math.max(3, Math.round(BIT[k][0] * share * 2 / keys.length)) }, (_, i) => [k, i])).sort((a, b) => hash(a[1], a[0].length * 3 + a[0].charCodeAt(0)) - hash(b[1], b[0].length * 3 + b[0].charCodeAt(0)));
+export function bitOf(food, i, dull = 0) { const g = new THREE.Group(), [, r, make] = BIT[food]; make(g, (ge, c, x = 0, y = 0, z = 0) => { return mesh(g, ge, dull ? smooth('#' + mix(c, '#6d6a3f', dull).getHexString()) : yum(c), x, y, z); }, i); g.userData.r = r; return g; }
+export const bitsFor = (keys, share = 1) => keys.flatMap((k) => Array.from({ length: Math.max(2, Math.round(BIT[k][0] * share * 2 / keys.length)) }, (_, i) => [k, i])).sort((a, b) => hash(a[1], a[0].length * 3 + a[0].charCodeAt(0)) - hash(b[1], b[0].length * 3 + b[0].charCodeAt(0)));
 
 // ——— impiattare ———
 const inside2 = (x, z, r) => Math.hypot(x, z) < r;
@@ -69,22 +72,22 @@ export function china(dish) {
 }
 /** Un piatto come l'hai impiattato tu, dai dati salvati. `eat(f)`: quanto ne ha mangiato. */
 export function dishUp(parent, d) {
-  const g = group(parent), bad = d.s === 'poltiglia', sauce = smooth(bad ? '#7d7a4c' : dishOf(d.s).broth, { roughness: 0.45 }), soup = d.s === 'vellutata';
+  const g = group(parent), bad = d.s === 'poltiglia', sauce = bad ? smooth('#7d7a4c', { roughness: 0.45 }) : yum(dishOf(d.s).broth, 0.22), soup = d.s === 'vellutata';
   const blobs = d.b.map(([x, z, s]) => { const o = mesh(g, sph(0.03), sauce, x, well(Math.min(Math.hypot(x, z), 0.13)) + 0.001, z); o.castShadow = false; o.scale.set(s, soup ? 0.3 : 0.17, s); return [o, s]; });
   const bits = d.c.map(([k, i, x, y, z, a, b, c]) => { const o = bitOf(d.k[k], i, bad ? 0.62 : 0); o.position.set(x, y, z); o.rotation.set(a, b, c); g.add(o); return o; }).sort((a, b) => b.position.y - a.position.y), top = d.l ? sprig(g, ...d.l) : null;
   return { g, eat(f) { bits.forEach((o, i) => { o.visible = i >= f * bits.length; }); for (const [o, s] of blobs) { const k = Math.max(0, 1 - f); o.visible = k > 0.02; o.scale.x = o.scale.z = s * (0.35 + 0.65 * k); } if (top) top.visible = f < 0.1; } };
 }
-function sprig(parent, x, y, z) { const l = group(parent, x, y, z); for (const [a, s] of [[0, 1], [2.1, 0.85], [4.2, 0.85]]) { const o = mesh(l, sph(0.015), smooth('#4f9a57'), Math.cos(a) * 0.012, 0.002, Math.sin(a) * 0.012); o.scale.set(1.1 * s, 0.22, 0.62 * s); o.rotation.y = -a; } return l; }
+function sprig(parent, x, y, z) { const l = group(parent, x, y, z); for (const [a, s] of [[0, 1], [2.1, 0.85], [4.2, 0.85]]) { const o = mesh(l, sph(0.015), yum('#5ba653'), Math.cos(a) * 0.012, 0.002, Math.sin(a) * 0.012); o.scale.set(1.1 * s, 0.22, 0.62 * s); o.rotation.y = -a; } return l; }
 /** Piatto e pentolino: dove passa il dito cade la pappa. */
 export function makePlating(parent) {
   const g = group(parent), dish = group(g); china(dish); const food = group(dish);
-  const pan = group(g), PR = 0.082, body = mesh(pan, new THREE.CylinderGeometry(PR, PR * 0.88, 0.085, 32, 1, true), smooth('#d98a70', { side: THREE.DoubleSide })); body.receiveShadow = false; cyl(pan, PR * 0.88, PR * 0.88, 0.005, 32, smooth('#c27659'), 0, -0.041, 0); const lip = mesh(pan, new THREE.TorusGeometry(PR, 0.0045, 8, 36), smooth('#e79c82'), 0, 0.0425, 0); lip.rotation.x = Math.PI / 2; const grip = mesh(pan, new THREE.CapsuleGeometry(0.011, 0.11, 4, 12), smooth('#6b4634'), PR + 0.066, 0.02, 0); grip.rotation.z = Math.PI / 2;
+  const pan = group(g), PR = 0.082, body = mesh(pan, new THREE.CylinderGeometry(PR, PR * 0.88, 0.085, 32, 1, true), smooth('#4f8f8a', { side: THREE.DoubleSide })); body.receiveShadow = false; cyl(pan, PR * 0.88, PR * 0.88, 0.005, 32, smooth('#f6ead2'), 0, -0.041, 0); const lip = mesh(pan, new THREE.TorusGeometry(PR, 0.0045, 8, 36), smooth('#f6ead2'), 0, 0.0425, 0); lip.rotation.x = Math.PI / 2; const grip = mesh(pan, new THREE.CapsuleGeometry(0.011, 0.11, 4, 12), smooth('#6b4634'), PR + 0.066, 0.02, 0); grip.rotation.z = Math.PI / 2;
   const inside = cyl(pan, PR * 0.96, PR * 0.96, 0.006, 32, '#ffffff', 0, 0.02, 0), stream = cyl(g, 0.008, 0.006, 1, 10, '#ffffff', 0, 0, 0); inside.castShadow = stream.castShadow = false;
   let list = [], blobs = [], sauce = null, tilt = 0, fall = 0, left = 0, quiet = 0; const at = new THREE.Vector3(), goal = new THREE.Vector3(), HOP = 1 / 90;
   const api = {
     g, dish, total: 0, out: 0,
     start(keys, kind) {
-      food.clear(); const bad = kind === 'poltiglia'; sauce = smooth(bad ? '#7d7a4c' : dishOf(kind).broth, { roughness: 0.45 }); inside.material = stream.material = sauce; const soup = kind === 'vellutata';
+      food.clear(); const bad = kind === 'poltiglia'; sauce = bad ? smooth('#7d7a4c', { roughness: 0.45 }) : yum(dishOf(kind).broth, 0.22); inside.material = stream.material = sauce; const soup = kind === 'vellutata';
       list = bitsFor(keys, soup ? 0.45 : 1).map(([k, i]) => ({ k, i, o: bitOf(k, i, bad ? 0.62 : 0), p: new THREE.Vector3(), v: new THREE.Vector3(), r: BIT[k][1], state: 0 })); blobs = []; Object.assign(api, { total: list.length, out: 0, soup, leaf: null }); tilt = fall = left = quiet = 0; at.set(0, 0, 0); g.visible = pan.visible = true; dish.position.set(0, 0, 0); this.step(0, null);
     },
     stop() { g.visible = false; food.clear(); list = []; blobs = []; },
@@ -121,3 +124,4 @@ export function makePlating(parent) {
   api.stop(); return api;
 }
 void FOODS;
+export { yum };

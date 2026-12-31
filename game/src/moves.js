@@ -29,13 +29,13 @@ export function perform(id, u, n = 4) {
   if (id === 'doggie') { const s = beat % 2 ? 1 : -1, k = Math.sin(e * Math.PI); return { pose: 'su', rot: s * 0.34 * snap, x: s * 0.07 * snap, tilt: s * (0.38 - k * 0.2), arms: s > 0 ? [[-0.7, -0.6, -0.9], [2.3 - k * 0.5, -0.3, 1.5 + k * 0.6]] : [[-2.3 + k * 0.5, -0.3, -1.5 - k * 0.6], [0.7, -0.6, 0.9]], y: -k * 0.015 }; }
   if (id === 'lunare') { const s = Math.floor(u * 2) % 2 ? 1 : -1, h = u * 2 % 1; return { pose: 'stand', rot: s * 1.35, x: -s * (h - 0.5) * 0.6, gait: -9, run: 0.55, tilt: 0.12 * wave(b / 2) }; }
   if (id === 'trottola') return { pose: 'belly', rot: Math.PI * 2 * Math.round(n * 1.75) * (u < 0.85 ? smooth(u / 0.85) : 1), y: 0 };
-  if (id === 'verme') { const w = wave(b / 1.5); return { pose: 'lie', rot: 0.95, pitch: w * 0.42, y: 0.06 + Math.abs(w) * 0.07, x: (u - 0.5) * 0.35 }; }
+  if (id === 'verme') return { pose: 'lie', rot: 1.25, worm: b / 2 * Math.PI * 2, y: 0, x: (u - 0.5) * 0.75 };
   if (id === 'robot') { const p = [[0.5, 0.25, 1.45, -1.5, 1.4, 1.5], [-0.5, -0.25, 1.45, 1.5, 1.4, -1.5], [0, 0.3, 1.45, 1.5, 0.3, 0], [0.25, -0.3, 0.3, 0, 1.45, 1.5]], q = p[(beat * 2 + (e > 0.5 ? 1 : 0)) % 4]; return { pose: 'su', rot: q[0], tilt: q[1], arms: [[-q[2], 0, -q[3]], [q[4], 0, q[5]]], stiff: 1 }; }
   if (id === 'backflip') { const h = u * 2 % 1, k = Math.max(0, Math.min(1, (h - 0.2) / 0.62)); return { pose: h < 0.2 || h > 0.86 ? 'bow' : 'stand', rot: -0.85, y: Math.sin(k * Math.PI) * 0.6, flip: smooth(k) }; }
   return { pose: 'stand', rot: 0 };
 }
 /** Mette il cane nella posizione data da `perform`. */
 export function strike(dog, p, face, dt) {
-  Object.assign(dog, { pose: p.pose, tilt: p.tilt || 0, flip: p.flip || 0, hop: p.y || 0, bend: p.pitch || 0, arms: p.arms || null, joy: 1, look: null }); dog.root.rotation.y = face + p.rot; if (p.gait) dog.gait += p.gait * dt; dog.speed = p.run || 0;
+  Object.assign(dog, { pose: p.pose, tilt: p.tilt || 0, flip: p.flip || 0, hop: p.y || 0, bend: p.pitch || 0, worm: p.worm ?? null, arms: p.arms || null, joy: 1, look: null }); dog.root.rotation.y = face + p.rot; if (p.gait) dog.gait += p.gait * dt; dog.speed = p.run || 0;
 }
-export const relax = (dog) => Object.assign(dog, { tilt: 0, flip: 0, hop: 0, bend: 0, arms: null });
+export const relax = (dog) => Object.assign(dog, { tilt: 0, flip: 0, hop: 0, bend: 0, arms: null, worm: null });

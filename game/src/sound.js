@@ -56,6 +56,11 @@ export function play(name, pitch = 1) {
   else if (name === 'tweet') for (let i = 0; i < 5; i++) tone('sine', [[0, 2300 + i * 130], [0.5, 3200], [1, 2500]], 0.08, 0.06, i * 0.1);
   else if (name === 'flutter') for (let i = 0; i < 6; i++) noise(0.04, 0.05, 1800, i * 0.07, 1.5);
   else if (name === 'pling') { const f = 1319 * [1, 1.122, 1.26, 1.498][pitch % 4 | 0]; tone('sine', [[0, f], [1, f]], 0.3, 0.075); tone('sine', [[0, f * 2], [1, f * 2]], 0.18, 0.025, 0.02); }
+  else if (name === 'cloth') { noise(0.16, 0.16, 900 + Math.random() * 300, 0, 0.6); noise(0.2, 0.1, 2300, 0.07, 0.7); }
+  else if (name === 'clunk') { tone('sine', [[0, 300], [1, 150]], 0.09, 0.3); noise(0.05, 0.22, 1300, 0, 1.4); tone('sine', [[0, 230], [1, 130]], 0.07, 0.14, 0.09); }
+  else if (name === 'switch') { noise(0.018, 0.3, 3200, 0, 2.5); noise(0.02, 0.2, 1700, 0.035, 2.5); }
+  else if (name === 'trickle') { noise(1.25, 0.07, 3100, 0, 0.9); for (let i = 0; i < 9; i++) { const f = 640 + Math.random() * 520; tone('sine', [[0, f], [1, f * 1.45]], 0.06, 0.05, 0.12 + i * 0.13); } for (const at of [1.75, 2.17, 2.59]) tone('sine', [[0, 700], [1, 1250]], 0.07, 0.11, at); }
+  else if (name === 'drain') { noise(1.9, 0.2, 520, 0, 0.6); noise(1.6, 0.1, 1500, 0.1, 0.8); for (let i = 0; i < 15; i++) { const f = 330 - i * 13 + Math.random() * 60; tone('sine', [[0, f], [0.5, f * 0.7], [1, f * 1.35]], 0.12, 0.09 + i * 0.006, 0.5 + i * 0.11); } noise(0.3, 0.28, 420, 1.95, 1.8); tone('sine', [[0, 190], [0.5, 90], [1, 240]], 0.32, 0.25, 1.95); }
   else if (name === 'splash') { noise(0.35, 0.3, 900, 0, 0.8); noise(0.25, 0.2, 2200, 0.05, 1); }
   else if (name === 'drops') for (let i = 0; i < 3; i++) noise(0.05, 0.13, 2400 + Math.random() * 1500, i * 0.05, 3);
   else if (name === 'rip') { noise(0.16, 0.22, 1500, 0, 1.2); noise(0.08, 0.16, 2600, 0.1, 2); }

@@ -7,52 +7,52 @@ import { dress } from './wardrobe.js';
 // `size` taglia, `es` orecchie, `mane` collo peloso, `spots` macchie, `snout` muso scuro, `curly` pompon.
 // L lunghezza, R torace, leg zampe, H testa, muz muso; `spot` è il punto preferito per le carezze.
 export const BREEDS = {
-  corgi: { L: 0.62, R: 0.165, leg: 0.2, H: 0.165, muz: 0.62, ear: 'up', tail: 'stub', spot: 'body', name: 'Biscotto', fav: 'pollo',
+  corgi: { size: 0.72, L: 0.62, R: 0.165, leg: 0.2, H: 0.165, muz: 0.62, ear: 'up', tail: 'stub', spot: 'body', name: 'Biscotto', fav: 'pollo',
     main: '#e0893f', light: '#fff4e3', dark: '#c26f2c', eye: '#2a1c18', blaze: true, socks: true,
     text: 'Zampe corte e gran sedere. Allegro con tutti, impazzisce per i grattini sulla schiena.' },
-  beagle: { L: 0.56, R: 0.15, leg: 0.33, H: 0.155, muz: 0.75, ear: 'drop', tail: 'up', spot: 'ear', name: 'Macchia', fav: 'umido',
+  beagle: { size: 0.72, L: 0.56, R: 0.15, leg: 0.33, H: 0.155, muz: 0.75, ear: 'drop', tail: 'up', spot: 'ear', name: 'Macchia', fav: 'umido',
     main: '#b9682f', light: '#fff6ea', dark: '#3a2a28', eye: '#2a1c18', blaze: true, socks: true, saddle: true,
     text: 'Segue il naso ovunque. Se gli tocchi le orecchie si scioglie.' },
-  golden: { L: 0.62, R: 0.175, leg: 0.36, H: 0.17, muz: 0.75, ear: 'drop', tail: 'plume', spot: 'head', name: 'Miele', fav: 'crocchette',
+  golden: { size: 0.86, L: 0.62, R: 0.175, leg: 0.36, H: 0.17, muz: 0.75, ear: 'drop', tail: 'plume', spot: 'head', name: 'Miele', fav: 'crocchette',
     main: '#e6b566', light: '#f7dca4', dark: '#cf9747', eye: '#2a1c18',
     text: 'Il più affettuoso del canile. Ti porge la testa prima ancora che allunghi la mano.' },
-  husky: { L: 0.6, R: 0.175, leg: 0.36, H: 0.165, muz: 0.7, ear: 'up', tail: 'curl', spot: 'head', name: 'Neve', fav: 'pollo',
+  husky: { size: 0.86, L: 0.6, R: 0.175, leg: 0.36, H: 0.165, muz: 0.7, ear: 'up', tail: 'curl', spot: 'head', name: 'Neve', fav: 'pollo',
     main: '#6d7787', light: '#f8fafc', dark: '#4b5463', eye: '#4aa3df', blaze: true, socks: true, mask: true,
     text: 'Occhi di ghiaccio e testa dura, ma si fida di chi gli gratta la fronte.' },
-  bassotto: { L: 0.74, R: 0.135, leg: 0.17, H: 0.145, muz: 0.95, ear: 'drop', tail: 'thin', spot: 'body', name: 'Wurstel', fav: 'verdure',
+  bassotto: { size: 0.66, L: 0.74, R: 0.135, leg: 0.17, H: 0.145, muz: 0.95, ear: 'drop', tail: 'thin', spot: 'body', name: 'Wurstel', fav: 'verdure',
     main: '#7a4127', light: '#c9824a', dark: '#54291a', eye: '#20130f',
     text: 'Lungo lungo e coraggiosissimo. Una carezza sul dorso e si addormenta.' },
-  labrador: { L: 0.6, R: 0.18, leg: 0.36, H: 0.17, muz: 0.78, ear: 'drop', tail: 'up', spot: 'body', name: 'Cacao',
+  labrador: { size: 0.87, L: 0.6, R: 0.18, leg: 0.36, H: 0.17, muz: 0.78, ear: 'drop', tail: 'up', spot: 'body', name: 'Cacao',
     main: '#6b4230', light: '#8a5a42', dark: '#513022', eye: '#2a1c12',
     text: 'Pensa alla pappa anche mentre dorme. Se gli vuoi bene, cucina.' },
-  shiba: { L: 0.54, R: 0.155, leg: 0.32, H: 0.165, muz: 0.6, ear: 'up', es: 0.82, tail: 'curl', spot: 'head', name: 'Miso',
+  shiba: { size: 0.76, L: 0.54, R: 0.155, leg: 0.32, H: 0.165, muz: 0.6, ear: 'up', es: 0.82, tail: 'curl', spot: 'head', name: 'Miso',
     main: '#d9874a', light: '#fff3e2', dark: '#bd6d35', eye: '#20130f', socks: true, cheek: 0.52, brow: '#fff3e2',
     text: 'Fiero e pulito come un gatto. Decide lui quando è ora delle coccole.' },
-  dalmata: { L: 0.62, R: 0.16, leg: 0.42, H: 0.155, muz: 0.8, ear: 'drop', tail: 'thin', spot: 'body', name: 'Domino',
+  dalmata: { size: 0.85, L: 0.62, R: 0.16, leg: 0.42, H: 0.155, muz: 0.8, ear: 'drop', tail: 'thin', spot: 'body', name: 'Domino',
     main: '#fbfaf6', light: '#ffffff', dark: '#2b2a2e', eye: '#2a1c18', spots: 1, brow: '#e4e1da',
     text: 'Non ha due macchie uguali e non sta fermo due minuti.' },
-  carlino: { L: 0.46, R: 0.17, leg: 0.22, H: 0.17, muz: 0.24, ear: 'drop', es: 0.74, tail: 'curl', thin: 0.72, spot: 'ear', name: 'Tappo',
+  carlino: { size: 0.68, L: 0.46, R: 0.17, leg: 0.22, H: 0.17, muz: 0.24, ear: 'drop', es: 0.74, tail: 'curl', thin: 0.72, spot: 'ear', name: 'Tappo',
     main: '#dfbd8b', light: '#f0d9b3', dark: '#3d302c', eye: '#1b1210', snout: '#4e3d37', cheek: 0.72, brow: '#c79f6c', earOut: 0.1,
     text: 'Faccia corrucciata, cuore di burro. Russa anche da sveglio.' },
-  border: { L: 0.62, R: 0.165, leg: 0.36, H: 0.155, muz: 0.76, ear: 'drop', tail: 'plume', spot: 'head', name: 'Lampo',
+  border: { size: 0.81, L: 0.62, R: 0.165, leg: 0.36, H: 0.155, muz: 0.76, ear: 'drop', tail: 'plume', spot: 'head', name: 'Lampo',
     main: '#2f2e35', light: '#fbfaf6', dark: '#222127', eye: '#4a2c17', blaze: true, socks: true, mane: 1.12, brow: '#45434c',
     text: 'Capisce prima che tu finisca il gesto. Gli serve sempre qualcosa da imparare.' },
-  barboncino: { L: 0.5, R: 0.145, leg: 0.36, H: 0.15, muz: 0.78, ear: 'puff', tail: 'stub', spot: 'head', name: 'Zucchero',
+  barboncino: { size: 0.72, L: 0.5, R: 0.145, leg: 0.36, H: 0.15, muz: 0.78, ear: 'puff', tail: 'stub', spot: 'head', name: 'Zucchero',
     main: '#f1ddca', light: '#fbeee0', dark: '#e2c6ae', eye: '#20130f', curly: true, brow: '#dfc3ab',
     text: 'Esce dal parrucchiere anche quando non ci è mai andato.' },
-  pastore: { L: 0.66, R: 0.18, leg: 0.39, H: 0.165, muz: 0.86, ear: 'up', es: 1.12, tail: 'plume', spot: 'head', name: 'Argo',
+  pastore: { size: 0.9, L: 0.66, R: 0.18, leg: 0.39, H: 0.165, muz: 0.86, ear: 'up', es: 1.12, tail: 'plume', spot: 'head', name: 'Argo',
     main: '#c48a4e', light: '#e3bd86', dark: '#312824', eye: '#2a1c12', saddle: true, snout: '#51403a', cheek: 0.86, earC: '#4a3a32', brow: '#e3bd86',
     text: 'Ti guarda e aspetta. Se glielo chiedi, lo ha già fatto.' },
-  chihuahua: { L: 0.46, R: 0.135, leg: 0.3, H: 0.175, muz: 0.42, size: 0.72, ear: 'up', es: 1.28, tail: 'up', spot: 'ear', name: 'Peperoncino',
+  chihuahua: { L: 0.46, R: 0.135, leg: 0.3, H: 0.175, muz: 0.42, size: 0.58, ear: 'up', es: 1.28, tail: 'up', spot: 'ear', name: 'Peperoncino',
     main: '#e2b27a', light: '#fff1dc', dark: '#c18e55', eye: '#1b1210', cheek: 0.62,
     text: 'Il più piccolo di tutti, ma nessuno ha il coraggio di dirglielo.' },
-  bulldog: { L: 0.48, R: 0.185, leg: 0.22, H: 0.18, muz: 0.24, ear: 'bat', tail: 'stub', spot: 'body', name: 'Polpetta',
+  bulldog: { size: 0.7, L: 0.48, R: 0.185, leg: 0.22, H: 0.18, muz: 0.24, ear: 'bat', tail: 'stub', spot: 'body', name: 'Polpetta',
     main: '#6f7480', light: '#e9e7e4', dark: '#565a65', eye: '#1b1210', blaze: true, cheek: 0.76, brow: '#8b909b',
     text: 'Orecchie da pipistrello e nessuna fretta. Il suo sport è il divano.' },
-  samoiedo: { L: 0.6, R: 0.19, leg: 0.34, H: 0.175, muz: 0.62, ear: 'up', es: 0.8, tail: 'curl', thick: 1.35, spot: 'body', name: 'Nuvola',
+  samoiedo: { size: 0.84, L: 0.6, R: 0.21, leg: 0.34, H: 0.175, muz: 0.62, ear: 'up', es: 0.8, tail: 'curl', thick: 1.35, spot: 'body', name: 'Nuvola',
     main: '#fdfbf5', light: '#ffffff', dark: '#efe8da', eye: '#20130f', mane: 1.16, brow: '#efe8da',
     text: 'Una nuvola che sorride. Lascia pelo dappertutto e non si scusa.' },
-  sanbernardo: { L: 0.7, R: 0.215, leg: 0.4, H: 0.19, muz: 0.72, size: 1.14, ear: 'drop', tail: 'plume', spot: 'head', name: 'Barile',
+  sanbernardo: { L: 0.7, R: 0.215, leg: 0.4, H: 0.19, muz: 0.72, size: 1.02, ear: 'drop', tail: 'plume', spot: 'head', name: 'Barile',
     main: '#a95a32', light: '#fff8ec', dark: '#5d3626', eye: '#2a1c18', blaze: true, socks: true, mane: 1.05, brow: '#c98a5c',
     text: 'Enorme e gentilissimo. Prova a sedersi in braccio, e non si accorge di quanto pesa.' },
 };
@@ -65,18 +65,18 @@ const AGES = [ // proporzioni: cucciolo, adolescente, adulto
 
 // Altezza di fianchi e spalle (in zampe), spostamento dei piedi, testa, rotolamento.
 const POSES = {
-  stand: { r: 1, f: 1, rz: 0, fz: 0, head: 0 },
-  sit: { r: 0.34, f: 1.02, rz: 0.55, fz: 0.02, head: 0.05 },
+  stand: { r: 1.14, f: 1.17, rz: 0, fz: 0, head: 0 },
+  sit: { r: 0.34, f: 1.14, rz: 0.6, fz: -0.04, head: 0.05, arch: 1 },
   lie: { r: 0.3, f: 0.34, rz: 0.75, fz: 1, head: 0.05 },
   sleep: { r: 0.24, f: 0.2, rz: 0.7, fz: 1, head: -0.05, neck: 0.8 },
-  bow: { r: 1, f: 0.42, rz: 0, fz: 0.85, head: 0.35 },
-  eat: { r: 1, f: 0.72, rz: 0, fz: 0.3, head: -0.8, neck: 1.0 },
-  paw: { r: 0.34, f: 1.02, rz: 0.55, fz: 0.02, head: 0.12, paw: 1 },
-  pee: { r: 0.55, f: 0.98, rz: 0.12, fz: 0, head: 0.1 },
-  su: { r: 0.95, f: 1, rz: 0.3, fz: 0.45, head: 0.1, neck: 0.15, up: 1 },
+  bow: { r: 1.08, f: 0.42, rz: 0, fz: 0.85, head: 0.35, arch: -0.6 },
+  eat: { r: 1.07, f: 0.72, rz: 0, fz: 0.3, head: -0.8, neck: 1.0 },
+  paw: { r: 0.34, f: 1.14, rz: 0.6, fz: -0.04, head: 0.12, paw: 1, arch: 1 },
+  pee: { arch: 0.8, r: 0.55, f: 1.08, rz: 0.12, fz: 0, head: 0.1 },
+  su: { r: 0.95, f: 1, rz: 0.3, fz: 0.45, head: 0.1, neck: 0.15, up: 1, arch: 0.25 },
   belly: { r: 0.62, f: 0.62, rz: 0.2, fz: 0.25, head: 0.1, neck: 0.95, roll: 1 },
 };
-const KEYS = ['up', 'r', 'f', 'rz', 'fz', 'head', 'neck', 'paw', 'roll'];
+const KEYS = ['arch', 'up', 'r', 'f', 'rz', 'fz', 'head', 'neck', 'paw', 'roll'];
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 export const angle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -98,9 +98,9 @@ export class Dog {
   constructor(breed, stage) {
     this.root = new THREE.Group();
     this.pose = 'stand';
-    this.k = { up: 0, r: 1, f: 1, rz: 0, fz: 0, head: 0, neck: 0, paw: 0, roll: 0 };
+    this.k = { arch: 0, up: 0, r: 1, f: 1, rz: 0, fz: 0, head: 0, neck: 0, paw: 0, roll: 0 };
     this.look = null; this.joy = 0.4; this.shut = 0; this.gait = 0; this.speed = 0;
-    this.pant = 0; this.jaw = 0; this.tilt = 0; this.t = Math.random() * 9; this.blink = 2; this.yap = 0; this.flip = 0; this.hop = 0; this.bend = 0; this.land = null; this.lean = 0; this.wagP = Math.random() * 6; this.wagA = 0.2; this.puff = 0; this.arms = null; this.armK = 0; this.armAt = [[0, 0, 0], [0, 0, 0]]; this.dirtU = { value: 0 }; this.gapeU = { value: 0 }; this.outfit = {};
+    this.pant = 0; this.jaw = 0; this.tilt = 0; this.t = Math.random() * 9; this.blink = 2; this.yap = 0; this.flip = 0; this.hop = 0; this.bend = 0; this.worm = null; this.wormK = 0; this.land = null; this.lean = 0; this.wagP = Math.random() * 6; this.wagA = 0.2; this.puff = 0; this.arms = null; this.armK = 0; this.armAt = [[0, 0, 0], [0, 0, 0]]; this.dirtU = { value: 0 }; this.gapeU = { value: 0 }; this.outfit = {};
     this.build(breed, stage);
   }
 
@@ -116,11 +116,12 @@ export class Dog {
 
     // Collo, testa, coda e zampe: qui solo le ossa, la pelle viene dopo tutta insieme
     const nl = R * 0.75 + H * 0.75, up = leg * 0.6, lo = leg * 0.56;
-    const neck = this.neck = group(body, 0, R * 0.32, L * 0.38);
+    const PV = this.pv = L * 0.14, hips = this.hips = group(body, 0, 0, -PV), chest = this.chest = group(body, 0, 0, PV);
+    const neck = this.neck = group(chest, 0, R * 0.32, L * 0.38 - PV);
     const head = this.head = group(neck, 0, Math.sin(1) * nl + H * 0.12, Math.cos(1) * nl + H * 0.08);
     const T = { stub: [2, 0.045, 0.07, 0.2], thin: [6, 0.065, 0.034, 0.1], up: [6, 0.066, 0.036, 0.16], plume: [6, 0.075, 0.05, 0.05], curl: [8, 0.055, 0.046, 0.42] }[b.tail];
     const [TN, tl, tr] = [T[0], T[1] * a.L, T[2] * a.R * (b.thick || b.thin || 1)], ty = R * 0.48, tz = -L * 0.5;
-    let link = group(body, 0, ty, tz);
+    let link = group(hips, 0, ty, tz + PV);
     this.tail = [link]; this.tailBend = T[3];
     for (let i = 1; i < TN; i++) this.tail.push(link = group(link, 0, 0, -tl));
     this.legs = [];
@@ -131,19 +132,21 @@ export class Dog {
 
     // Forme da fondere: [da, a, raggio, raggio, osso, quanto si fonde, larghezza]
     const fluff = b.mane || (b.tail === 'plume' || b.tail === 'curl' ? 1.06 : 1), K = R * 0.42;
-    const S = [
-      [[0, R * 0.04, -L * 0.36], [0, R * 0.04, -L * 0.08], R * 0.88, R * 0.84, 0, K], [[0, R * 0.04, -L * 0.08], [0, 0, L * 0.2], R * 0.84, R * 0.97 * fluff, 0, K],
-      [[0, 0, L * 0.2], [0, R * 0.05, L * 0.37], R * 0.97 * fluff, R * 0.86 * fluff, 0, K],
-      [[0, R * 0.3, L * 0.36], [0, R * 0.32 + Math.sin(1) * nl, L * 0.38 + Math.cos(1) * nl], R * 0.76 * (b.mane || 1), H * 0.6 * (b.mane || 1), 1, K],
-    ];
+    // Osso 0 la pancia, 1 il collo, 2 la testa, 3 il bacino, 4 il petto. Torace profondo, vita più stretta
+    // Il busto è un tubo solo, con il raggio che cambia dolcemente: niente giunte, niente gonfiori
+    const ends = [-L * 0.37, L * 0.36], line = (u) => R * (0.1 - 0.06 * u * u), wide = (u) => R * (0.825 + (0.045 + (fluff - 1) * 0.8) * u * u * (3 - 2 * u));
+    const S = [0, 1, 2].map((i) => { const a = i / 3, c = (i + 1) / 3, at = (u) => [0, line(u), ends[0] + (ends[1] - ends[0]) * u]; return Object.assign([at(a), at(c), wide(a), wide(c), [3, 0, 4][i], R * 0.03], { bone: i > 0 }); });
+    S[0].shape = (x, y, z) => { const u = Math.max(0, Math.min(1, (z - ends[0]) / (ends[1] - ends[0]))), dy = y - line(u), dz = z - ends[0] - (ends[1] - ends[0]) * u; return Math.sqrt(x * x + dy * dy + dz * dz) - wide(u); };
+    S.push([[0, R * 0.26, L * 0.35], [0, R * 0.32 + Math.sin(1) * nl, L * 0.38 + Math.cos(1) * nl], R * 0.74 * (b.mane || 1), H * 0.6 * (b.mane || 1), 1, K]);
     const skull = [0, R * 0.32 + head.position.y, L * 0.38 + head.position.z];
     S.push([[0, skull[1], skull[2] - H * 0.22], [0, skull[1] + H * 0.02, skull[2] - H * 0.13], H * 0.88, H * 0.88, 2, H * 0.7, 1.05]); // dietro la faccia: raccorda la nuca
-    const bones = [body, neck, head], rest = [[0, 0, 0], [0, R * 0.32, L * 0.38], skull];
+    const bones = [body, neck, head, hips, chest], rest = [[0, 0, 0], [0, R * 0.32, L * 0.38], skull, [0, 0, -PV], [0, 0, PV]];
     for (const l of this.legs) {
       const n = bones.length, z = (l.hind ? -1 : 1) * L * 0.4, { x, r } = l;
       bones.push(l.upper, l.lower, l.foot); rest.push([x, 0, z], [x, -up, z], [x, -up - lo, z]);
-      S.push([[x, l.hind ? 0 : -R * 0.08, z], [x, -up, z], r * (l.hind ? 1.12 : 0.9), r * 0.66, n, K], [[x, -up, z], [x, -up - lo * 0.92, z], r * 0.66, r * 0.54, n + 1, r * 0.35],
-        [[x, -up - lo + r * 0.14, z], [x, -up - lo + r * 0.1, z + r * 0.62], r * 0.5, r * 0.46, n + 2, r * 0.3, 1.32]);
+      if (l.hind) S.push([[x * 0.9, R * 0.06, z + L * 0.01], [x, -up * 0.45, z], r * 1.08, r * 0.92, n, K * 0.75, 0.9], [[x, -up * 0.45, z], [x, -up, z], r * 0.94, r * 0.62, n, r * 0.4]);
+      else S.push([[x * 1.02, R * 0.12, z - L * 0.03], [x * 1.02, -up * 0.5, z], r * 0.86, r * 0.78, n, K * 0.75, 0.86], [[x * 1.02, -up * 0.5, z], [x, -up, z], r * 0.8, r * 0.62, n, r * 0.4]);
+      S.push([[x, -up, z], [x, -up - lo * 0.92, z], r * 0.62, r * 0.5, n + 1, r * 0.35], [[x, -up - lo + r * 0.14, z], [x, -up - lo + r * 0.08, z + r * 0.66], r * 0.5, r * 0.47, n + 2, r * 0.3, 1.34]);
     }
     const plump = b.tail === 'plume' ? [0.9, 1.05, 1.15, 1.1, 0.9, 0.62, 0.34] : b.tail === 'curl' ? [1, 1.06, 1.08, 1.04, 0.96, 0.84, 0.68, 0.5, 0.32] : b.tail === 'stub' ? [1, 0.9, 0.6] : [1, 0.92, 0.83, 0.73, 0.62, 0.5, 0.36];
     for (let i = 0; i < TN; i++) {
@@ -151,8 +154,8 @@ export class Dog {
       bones.push(this.tail[i]); rest.push([0, ty, tz - i * tl]);
     }
     const look = { base: b.main, light: b.light, dark: b.dark }, sock0 = -Math.max(R * 0.95, up * 0.85), skinM = bodyCoat({
-      ...look, R, L, up, lo, saddle: +!!b.saddle, mask: +!!b.mask, socks: +!!b.socks, sock0, sock1: sock0 - lo * 0.4, tailStep: tl, tailN: TN, tip: +!!b.socks, spots: b.spots || 0 }, this.dirtU);
-    const hide = this.hide = new THREE.SkinnedMesh(carved(`${breed}${stage}`, () => sculpt(S, R * 0.1, R * 0.13)), skinM);
+      ...look, R, L, up, lo, saddle: +!!b.saddle, mask: +!!b.mask, socks: +!!b.socks, sock0, sock1: sock0 - lo * 0.4, tailStep: tl, tailN: TN, tip: +!!b.socks, spots: b.spots || 0, foot: this.legs[0].r }, this.dirtU);
+    const hide = this.hide = new THREE.SkinnedMesh(carved(`${breed}${stage}`, () => sculpt(S, R * 0.1, R * 0.24)), skinM);
     hide.bind(new THREE.Skeleton(bones, rest.map(([x, y, z]) => new THREE.Matrix4().makeTranslation(-x, -y, -z))), new THREE.Matrix4());
     hide.castShadow = hide.receiveShadow = true; hide.frustumCulled = false; top.add(hide);
     this.shape = field(S.slice(0, 5)); this.neckRest = rest[1]; this.nl = nl;
@@ -296,6 +299,19 @@ export class Dog {
     this.body.rotation.x = -pitch;
     this.wagP += dt * (4 + this.joy * 7.5); this.wagA = damp(this.wagA, this.pose === 'sleep' ? 0.04 : 0.12 + this.joy * 0.55, 5, dt); const wag = Math.sin(this.wagP) * this.wagA;
     this.body.rotation.y = wag * 0.07 * this.joy;
+    // La schiena: seduto fa la curva, camminando ondeggia appena, nel verme l'onda la attraversa tutta
+    const step = Math.sin(this.gait * 2) * 0.05 * Math.min(1, this.speed), side = Math.sin(this.gait) * 0.07 * Math.min(1, this.speed); let ah = -0.5 * k.arch + step, ac = -0.16 * k.arch - step;
+    this.wormK = damp(this.wormK, this.worm === null ? 0 : 1, 10, dt); const wk = this.wormK; let roll0 = null;
+    if (wk > 0.001) {
+      if (this.worm !== null) this.wormAt = this.worm; const f = this.wormAt, A = 0.62, tc = A * Math.sin(f), tm = A * 0.8 * Math.sin(f - 1.35), th = A * Math.sin(f - 2.7), pv = this.pv, q = L * 0.3, up1 = pv * Math.sin(tm) + q * Math.sin(tc), up2 = -pv * Math.sin(tm) - q * Math.sin(th);
+      const y0 = R * 1.0 + Math.max(0, -Math.min(up1, up2, 0)); this.body.position.y += (y0 - this.body.position.y) * wk; this.body.position.z += (0 - this.body.position.z) * wk; this.body.rotation.x += (-tm - this.body.rotation.x) * wk; ac += (-(tc - tm) - ac) * wk; ah += (-(th - tm) - ah) * wk; roll0 = { tc, th, f };
+    }
+    this.hips.rotation.set(ah, side, 0); this.chest.rotation.set(ac, -side, 0);
+    if (Math.abs(ah) + Math.abs(ac) > 0.01 && wk < 0.5) { // la schiena curva sposta fianchi e spalle: il corpo si rimette in modo che stiano all'altezza giusta
+      const d = L * 0.4 - this.pv, yH = d * Math.sin(ah), zH = -this.pv - d * Math.cos(ah), yC = -d * Math.sin(ac), zC = this.pv + d * Math.cos(ac), len = Math.hypot(yC - yH, zC - zH), a = Math.asin(Math.max(-0.75, Math.min(0.85 + 0.1 * k.up, (hf - hr) / len))) - Math.atan2(yC - yH, zC - zH), q = (land ? pitch : a), c = Math.cos(-q), n = Math.sin(-q);
+      this.body.rotation.x = -q; this.body.position.y = hr - (yH * c - zH * n) + breathe; this.body.position.z = zr - (yH * n + zH * c); pitch = q;
+    }
+    const bend = (hind) => { const d = L * 0.4 - this.pv, a = hind ? ah : ac, y = hind ? d * Math.sin(a) : -d * Math.sin(a), z = (hind ? -1 : 1) * (this.pv + d * Math.cos(a)), X = this.body.rotation.x, c = Math.cos(X), n = Math.sin(X); return [this.body.position.y + y * c - z * n, this.body.position.z + y * n + z * c]; }, atH = bend(true), atC = bend(false);
 
     // Pancia all'aria
     this.tiltG.rotation.z = k.roll * Math.PI * 0.93;
@@ -304,8 +320,7 @@ export class Dog {
     const turn = this.bend - this.flip * Math.PI * 2, mid = leg * 1.05; this.tiltG.rotation.x = turn; this.tiltG.position.y += this.hop / this.size + mid * (1 - Math.cos(turn)); this.tiltG.position.z = -mid * Math.sin(turn);
 
     for (const l of this.legs) {
-      const base = l.hind ? zr : zr + Math.cos(pitch) * span;
-      const hy = l.hind ? hr : hf;
+      const [hy, base] = l.hind ? atH : atC;
       const ph = this.gait + ((l.hind ? 1 : -1) * l.s > 0 ? 0 : Math.PI);
       const run = Math.min(1, this.speed);
       let fz = base + (l.hind ? k.rz : k.fz) * leg + Math.cos(ph) * leg * 0.55 * run;
@@ -328,8 +343,14 @@ export class Dog {
       l.upper.position.set(l.x, hy, base);
       l.upper.rotation.x = -a1; l.lower.rotation.x = a1 - a2;
       l.foot.rotation.x = a2 * (1 - k.roll * 0.6) - (!l.hind && l.s > 0 ? k.paw * 0.6 : 0);
+      if (roll0) { // pancia a terra: davanti spinge con le zampe, dietro le lascia andare
+        const push = l.hind ? 0 : Math.max(0, Math.sin(roll0.f - 0.3)), t1 = l.hind ? -1.5 - roll0.th * 0.9 : 1.15 - push * 0.55, t2 = l.hind ? -1.35 - roll0.th * 0.5 : 1.45 - push * 1.1, mixTo = (o, v) => { o.rotation.x += (v - o.rotation.x) * wk; };
+        l.upper.position.y = Math.max(l.upper.position.y, l.sole * 2.4 * wk); mixTo(l.upper, -t1); mixTo(l.lower, t1 - t2); mixTo(l.foot, l.hind ? 0.4 : t2 * 0.9);
+      }
     }
 
+    // In piedi le zampe davanti stanno avanti con i polsi giù, staccate dal petto
+    if (k.up > 0.02 && !this.arms) for (const l of this.legs) if (!l.hind) { const u = k.up * (1 - this.armK), sway = Math.sin(t * 3 + l.s) * 0.06; l.upper.rotation.x += (-1.0 + sway - l.upper.rotation.x) * u; l.lower.rotation.x += (0.75 - l.lower.rotation.x) * u; l.foot.rotation.x += (0.75 - l.foot.rotation.x) * u; }
     // Zampe davanti libere, per ballare in piedi: di lato, in avanti, piega
     this.armK = damp(this.armK, this.arms ? 1 : 0, 12, dt); for (const l of this.legs) if (!l.hind) { const a = this.armAt[l.s < 0 ? 0 : 1]; if (this.arms) this.arms[l.s < 0 ? 0 : 1].forEach((v, i) => { a[i] = damp(a[i], v, 22, dt); }); const q = this.armK; l.upper.scale.setScalar(1 - q * (1 - Math.max(0.74, stub))); l.upper.rotation.z = a[0] * q; l.lower.rotation.z = a[2] * q; if (q > 0.01) { l.upper.rotation.x += (a[1] - l.upper.rotation.x) * q; l.lower.rotation.x *= 1 - q; l.foot.rotation.x *= 1 - q; } }
 
@@ -342,7 +363,7 @@ export class Dog {
       if (k.roll > 0.5) { yaw *= -0.4; lift = 0.2; }
     }
     if (this.pose === 'eat') lift += Math.sin(t * 11) * 0.07;
-    this.neck.rotation.x = damp(this.neck.rotation.x, pitch + k.neck - Math.sin(this.gait * 2) * 0.04 * this.speed, 9, dt);
+    this.neck.rotation.x = damp(this.neck.rotation.x, pitch - ac * (1 - wk) + k.neck - Math.sin(this.gait * 2) * 0.04 * this.speed + (roll0 ? (-0.08 + Math.sin(roll0.f + 0.8) * -0.42 - pitch) * wk : 0), 9, dt);
     this.neck.position.y = R * 0.32 + k.roll * Math.max(0, this.H - R * 0.75) * -1;
     this.neck.rotation.y = damp(this.neck.rotation.y, yaw * 0.4, 7, dt);
     this.head.rotation.x = damp(this.head.rotation.x, -lift - k.neck, 8, dt);
@@ -370,6 +391,7 @@ export class Dog {
     this.tail.forEach((g, i) => {
       g.rotation.y = wag * (i ? 0.45 : 0.9);
       g.rotation.x = i ? this.tailBend : (this.tail.length > 1 ? 0.45 + this.joy * 0.35 : 0.3) + pitch * 0.6;
+      if (!i) g.rotation.x -= ah * 0.8; if (roll0) g.rotation.x += (Math.sin(roll0.f - 3.6 - i * 0.5) * 0.3 - g.rotation.x) * wk;
       if (sleepy) g.rotation.x *= i ? 0.6 : -0.6;
       g.rotation.x += ((i ? 0 : -0.35) - g.rotation.x) * k.roll;
     });

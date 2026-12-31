@@ -12,6 +12,7 @@ import { makeFind } from './finds.js';
 import { pickFind } from './treasures.js';
 import { LIVES, WORDS, spawn, makeSplash } from './critters.js';
 import { Battle, BEAT, RIVALS, chemistry } from './battle.js';
+import { makeStain } from './stain.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a), any = (l) => l[Math.random() * l.length | 0], V = (x, y, z) => new THREE.Vector3(x, y, z);
 const AHEAD = Math.PI, BACK = 0, M4 = new THREE.Matrix4(), S3 = V(1, 1, 1);
@@ -32,6 +33,9 @@ export function groove(D, t, dt) {
   relax(d); if (D.awe && u >= 0.95) { pose = 'sit'; rot = D.face - Math.sign(D.x) * 0.55; tilt = Math.sin(b * Math.PI / 2) * 0.3; y = 0; } if (D.ouch) { pose = 'sit'; tilt = Math.sin(D.ouch * 40) * 0.45; x += Math.sign(D.x) * Math.min(0.14, D.ouch * 0.35); }
   d.flip = flip; d.pose = pose; d.tilt = tilt; d.joy = 1; d.pant = 1; d.look = null; d.root.position.set(D.x + x, y, D.z); d.root.rotation.y = rot; d.update(dt);
 }
+
+/** Quanto è larga ogni cosa da annusare, all'altezza del muso. */
+const GIRTH = { lampione: 0.11, idrante: 0.16, albero: 0.15, cestino: 0.18, cespuglio: 0.2, foglie: 0.12, scatola: 0.31, vaso: 0.18, posta: 0.17 };
 
 export class Walk {
   /** `io`: say, hearts(quanti), sound(nome), ring(punto, quanto), versus(nome, razza), meet(nome, razza), found(id), battle(regole, nome), result(regole), changed() */
@@ -161,21 +165,28 @@ export class Walk {
   /** Vede una cosa interessante, ci va e annusa. Sta a te fermarti: se tiri dritto, la lascia perdere. */
   *sniff(s) {
     const { dog, io, care } = this, first = !care.home.walks && !this.sniffs, top = V(s.x, 0.5, s.z); s.used = true; this.notice = 1.7; io.sound('alert'); dog.look = V(s.x, 0.2, s.z); if (first) io.say('Ha visto qualcosa! Quando ci arriva, fermati.');
-    const reach = (dog.L * 0.5 + dog.H * 1.1) * dog.size, side = Math.sign(s.x) || 1, x = s.x - side * (reach * 0.75 + 0.14), z = s.z + reach * 0.5; let push = 0, t = 0, n = 0; const bored = () => { push = this.onward && !this.room ? push + this.dt : Math.max(0, push - this.dt); return push > 0.75; };
+    const wide = GIRTH[s.kind] ?? 0.2, reach = s.kind === 'pozzanghera' ? 0.3 : (dog.L * 0.5 + dog.H * 1.75) * dog.size + wide + 0.04, side = Math.sign(s.x) || 1, x = s.x - side * reach * 0.86, z = s.z + reach * 0.51; let push = 0, t = 0, n = 0; const bored = () => { push = this.onward && !this.room ? push + this.dt : Math.max(0, push - this.dt); return push > 0.75; };
     for (let g = 0; g < 12; g += this.dt) {
       const dx = x - this.pos.x, dz = z - this.pos.z, d = Math.hypot(dx, dz); if (d < 0.07) break; if (g > 0.35 && this.me.z - this.pos.z < 2.3) { const m = Math.min(d, 1.15 * this.dt * Math.min(1, 0.3 + d * 2)); this.face(Math.atan2(dx, dz), 5); this.pos.x += dx / d * m; this.pos.z += dz / d * m; this.pace(m); } if (bored()) break; yield;
     }
     if (s.kind === 'pozzanghera' && push <= 0.75) return yield* this.paddle(s);
     if (push <= 0.75) { yield* this.turn(Math.atan2(s.x - this.pos.x, s.z - this.pos.z)); dog.look = null; dog.pose = 'eat'; }
     while (t < 2.8) {
+      if (dog.pose === 'eat') this.nose(s, wide);
       if (bored()) { io.ring(null); dog.pose = 'stand'; dog.look = null; dog.joy = 0.2; io.sound('whine'); if (!this.hinted) { this.hinted = 1; io.say(`${care.name} voleva annusare. Se ti fermi, è più contento.`); } return; }
       if (Math.abs(this.v) < 0.12) t += this.dt; io.ring(top, t / 2.8); if (t > n * 0.55) { n++; io.sound('sniff'); } yield;
     }
     io.ring(null); this.sniffs++; care.gain(3); care.give('gioco', 9); io.changed();
     if (this.rouse(s, 0.4)) { yield* this.watch(); if (care.lucky()) return yield* this.bring(); return; }
-    if (s.pee && (care.bladder >= 35 || (s.kind === 'idrante' && Math.random() < 0.6))) { dog.pose = 'stand'; yield* this.turn(AHEAD); dog.pose = 'pee'; yield* this.wait(0.4); io.sound('pee'); yield* this.wait(2); care.relieve(true); io.changed(); dog.pose = 'stand'; }
+    if (s.pee && (care.bladder >= 35 || (s.kind === 'idrante' && Math.random() < 0.6))) { dog.pose = 'stand'; yield* this.go(s.x - side * (wide + 0.1 + dog.R * dog.size * 1.5), s.z + 0.12, 0.8, 0.06); yield* this.turn(AHEAD); dog.pose = 'pee'; yield* this.wait(0.4); io.sound('pee'); const w = this.wetSpot(); for (let p = 0; p < 2.2; p += this.dt) { w.grow(p / 2); yield; } care.relieve(true); io.changed(); dog.pose = 'stand'; }
     if (care.lucky()) return yield* this.bring(); io.hearts(1); dog.pose = 'stand'; yield* this.turn(AHEAD);
   }
+  /** Il naso si ferma davanti alla cosa, senza entrarci: chi è troppo vicino indietreggia, chi è lontano si allunga. */
+  nose(s, wide) {
+    const p = this.dog.mouth.localToWorld(V(0, 0, this.dog.H * 0.34)), dx = p.x - s.x, dz = p.z - s.z, d = Math.hypot(dx, dz) || 0.01, k = Math.max(-0.4, Math.min(0.4, wide + 0.025 - d)) * Math.min(1, this.dt * 7), a = this.dog.root.rotation.y; this.pos.x -= Math.sin(a) * k; this.pos.z -= Math.cos(a) * k;
+  }
+  /** Una macchia nuova sotto al cane; dopo quattro si riusano le più vecchie. */
+  wetSpot() { const l = this.stains ??= [], w = l.length < 4 ? makeStain(this.scene) : l.shift(); l.push(w); w.under(this.dog); return w; }
   /** Schizza e si infanga: `k` 1 passandoci sopra, di più se ci salta. */
   splash(s, k = 1) { const { care, io } = this; this.drops.burst(this.pos.x, this.pos.z - 0.1, 14 + 8 * k, 0.8 + 0.2 * k); io.sound('splash'); care.soil(3 + 2 * k); io.changed(); }
   /** Una pozzanghera! Ci salta dentro due o tre volte, felicissimo. */

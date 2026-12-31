@@ -51,6 +51,7 @@ export const ICON = {
   verdure: s('<path d="M20 11c3 3-9 17-13 16S16 8 20 11z" fill="#f08a3c" stroke="none"/><path d="M20 11c0-4 2-6 4-7M21 11c3-2 5-2 7-1" stroke="#4f9a57" stroke-width="3"/>'),
   heart: s('<path d="M16 27C6 20 4 15 4 11.500A6 6 0 0 1 16 9a6 6 0 0 1 12 2.500C28 15 26 20 16 27z" fill="currentColor" stroke="#fffaf0" stroke-width="2"/>'),
   tuft: s('<path d="M8 22c2-8 8-12 16-13-4 3-4 5-3 8-4-1-9 1-13 5z" fill="currentColor" stroke="none"/>'),
+  avanti: s('<path d="M12 6l10 10-10 10" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>'),
   left: s('<path d="M20 6L10 16l10 10"/>'), right: s('<path d="M12 6l10 10-10 10"/>'), menu: s('<path d="M5 9h22M5 16h22M5 23h22"/>'),
   hand: s('<g transform="rotate(-18 32 32)" fill="#ffd9bd" stroke="#43302b" stroke-width="2.600"><path d="M20 35V17a4 4 0 0 1 8 0v-5a4 4 0 0 1 8 0v4a4 4 0 0 1 8 0v5a4 4 0 0 1 7 1v17c0 11-6 18-16 18-8 0-12-4-16-11l-7-11c-2-4 3-7 6-4z"/><path d="M28 17v13M36 15v15M44 20v11" fill="none"/></g>', 64),
   cloth: s('<path d="M10 24c8-6 14 2 22-2s14-2 22 2c-2 8 2 14-1 22-8 5-14 0-22 2S16 50 10 46c2-8-2-14 0-22z" fill="#8fc7e8" stroke="#43302b" stroke-width="2.600"/><path d="M18 32c6-2 10 2 16 0M20 40c8-2 14 2 24-1" stroke="#fff"/>', 64),

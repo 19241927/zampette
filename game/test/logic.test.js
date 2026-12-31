@@ -7,7 +7,7 @@ import { Care, trial, swap, pupsOf, BREED_LEVEL, levelOf, isNight, TRAITS, STAGE
 import { PORTRAITS } from '../src/portraits.js';
 import { FOODS, RECIPES, combine } from '../src/kitchen.js';
 import { stockFor, GOODS } from '../src/shop.js';
-import { TOYS, SLOT } from '../src/toys.js';
+import { TOYS, POSE } from '../src/toys.js';
 import { SIGNS, read } from '../src/gestures.js';
 
 test('ogni età ha gli stessi bisogni, ma con ritmi diversi', () => {
@@ -201,7 +201,7 @@ test('le marachelle: beccato impara, da solo combina guai, e si aggiusta', () =>
 test('i giocattoli: due di partenza, gli altri dal negozietto', () => {
   const c = Care.adopt('corgi', 'A', 0); assert.deepEqual(c.toys, ['palla', 'osso']); c.home.owned.push('toy:orsetto'); c.home.toys = { orsetto: ['camera', 0.1, 0.2, 1] };
   const d = new Care(JSON.parse(JSON.stringify(c))); assert.deepEqual(d.toys, ['palla', 'osso', 'orsetto']); assert.deepEqual(d.home.toys.orsetto, ['camera', 0.1, 0.2, 1]);
-  assert.deepEqual(Object.keys(TOYS).filter((k) => !TOYS[k].own).sort(), Object.keys(GOODS).filter((k) => k.startsWith('toy:')).map((k) => k.slice(4)).sort()); assert.deepEqual(Object.keys(SLOT).sort(), Object.keys(TOYS).sort());
+  assert.deepEqual(Object.keys(TOYS).filter((k) => !TOYS[k].own).sort(), Object.keys(GOODS).filter((k) => k.startsWith('toy:')).map((k) => k.slice(4)).sort()); assert.deepEqual(Object.keys(POSE).sort(), Object.keys(TOYS).sort());
   assert.deepEqual(new Care({ stage: 0, home: { ...c.home, broken: { tappeto: 2, zerbino: 1 } } }).home.broken, { zerbino: 1 });
 });
 
