@@ -59,6 +59,12 @@ export function play(name, pitch = 1) {
   else if (name === 'coin') { tone('sine', [[0, 990], [1, 990]], 0.09, 0.2); tone('sine', [[0, 1320], [1, 1320]], 0.28, 0.2, 0.08); }
   else if (name === 'plop') { const f = 260 + Math.random() * 160; tone('sine', [[0, f], [0.4, f * 0.55], [1, f * 1.5]], 0.13, 0.22); noise(0.08, 0.1, 1300, 0.02, 1.2); }
   else if (name === 'photo') { noise(0.03, 0.35, 3200, 0, 2); noise(0.06, 0.28, 1900, 0.09, 2); }
+  else if (name === 'clang') { [820, 1370, 2210].forEach((f, i) => tone('triangle', [[0, f * 1.02], [1, f]], 0.45 - i * 0.1, 0.14 - i * 0.035)); noise(0.03, 0.3, 3000, 0, 1.5); }
+  else if (name === 'cling') { [1180, 1960].forEach((f) => tone('triangle', [[0, f], [1, f]], 0.2, 0.08)); }
+  else if (name === 'clink') { [1750, 2630, 3900].forEach((f, i) => tone('sine', [[0, f], [1, f]], 0.35 - i * 0.08, 0.1 - i * 0.02)); noise(0.02, 0.2, 4200, 0, 2); }
+  else if (name === 'bonk') { tone('sine', [[0, 420], [0.3, 210], [1, 180]], 0.22, 0.45); tone('triangle', [[0, 900], [1, 880]], 0.4, 0.1, 0.01); }
+  else if (name === 'smash') { noise(0.18, 0.5, 4200, 0, 0.7); for (let i = 0; i < 9; i++) tone('sine', [[0, 2200 + Math.random() * 2600], [1, 1900 + Math.random() * 1500]], 0.12, 0.07, 0.02 + i * 0.045 * Math.random() * 2); }
+  else if (name === 'burp') { tone('sawtooth', [[0, 120 * pitch], [0.3, 175 * pitch], [1, 78 * pitch]], 0.5, 0.26, 0, 620); noise(0.35, 0.12, 330, 0.03, 1.5); }
   else if (name === 'splat') { noise(0.3, 0.35, 380, 0, 1.4); tone('sine', [[0, 240], [1, 70]], 0.35, 0.3); }
   else if (name === 'crack') { noise(0.05, 0.4, 2600, 0, 2); noise(0.04, 0.3, 1800, 0.05, 2); }
   else if (name === 'howl') { tone('triangle', [[0, 300 * pitch], [0.25, 560 * pitch], [0.75, 520 * pitch], [1, 330 * pitch]], 1.4, 0.26, 0, 1500); tone('sine', [[0, 302 * pitch], [0.25, 565 * pitch], [0.75, 524 * pitch], [1, 332 * pitch]], 1.4, 0.12); }

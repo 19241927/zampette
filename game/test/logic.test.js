@@ -101,7 +101,7 @@ test('impara a fare la pipì fuori, e resiste sempre di più', () => {
   assert.ok(c.relieve(false)); assert.equal(c.toilet, 0);
   assert.equal(c.relieve(true), false); assert.equal(c.toilet, 0); // non gli scappava
   let n = 0; while (c.toilet < 100 && n < 50) { c.bladder = 80; c.relieve(true); n++; }
-  assert.equal(n, 8); assert.ok(before < 60); assert.equal(c.patience, Infinity);
+  assert.equal(n, 12); assert.ok(before < 30); assert.equal(c.patience, Infinity);
   c.bladder = 99; c.away(1e6); assert.ok(!c.needsOut);
 });
 

@@ -36,16 +36,16 @@ export function makeStreet() {
   const scene = new THREE.Scene(), l = lights(scene), chunks = []; let next = 0, theme = 'case', left = 2, last = ''; scene.background = new THREE.Color(); scene.fog = new THREE.Fog('#fff', 7, 15);
   Object.assign(l.sun.shadow.camera, { left: -3.6, right: 3.6, top: 6, bottom: -5, far: 17 }); l.sun.shadow.camera.updateProjectionMatrix();
   function build() {
-    const n = next++, g = group(scene, 0, 0, 6 - n * LEN), spots = []; if (--left < 0) { theme = any(Object.keys(SIDE).filter((k) => k !== theme)); left = 1 + (Math.random() * 3 | 0); }
+    const n = next++, g = group(scene, 0, 0, 6 - n * LEN), spots = [], loose = []; if (--left < 0) { theme = any(Object.keys(SIDE).filter((k) => k !== theme)); left = 1 + (Math.random() * 3 | 0); }
     const flat = (...a) => { const m = box(g, ...a); m.castShadow = false; return m; };
     flat(2.24, 0.1, LEN, '#dcd2c2', 0.09, -0.05, -LEN / 2); for (let z = 0; z < LEN; z += 0.75) flat(2.24, 0.004, 0.022, '#bfb3a2', 0.09, 0.001, -z); for (let i = 0; i < 5; i++) flat(0.72, 0.003, 0.7, i % 2 ? '#d3c7b5' : '#e4dbcc', -0.67 + 0.755 * (Math.random() * 3 | 0), 0.0006, -0.375 - 0.75 * (Math.random() * 8 | 0)); flat(0.02, 0.004, LEN, '#bfb3a2', -0.29, 0.001, -LEN / 2); flat(0.02, 0.004, LEN, '#bfb3a2', 0.465, 0.001, -LEN / 2);
     for (let z = 0; z < LEN; z += 1) flat(0.17, 0.13, 0.97, '#efe8da', 1.29, -0.045, -z - 0.5); flat(4.4, 0.04, LEN, '#6d6a72', 3.57, -0.13, -LEN / 2); for (let z = 0.6; z < LEN; z += 1.5) flat(0.1, 0.01, 0.8, '#f3ead6', 3.5, -0.108, -z);
     if (n % 5 === 3) for (let i = 0; i < 6; i++) flat(1.9, 0.01, 0.34, '#f3ead6', 2.35, -0.106, -1.2 - i * 0.62); else if (Math.random() < 0.45) car(g, -rnd(1.6, 4.4));
     SIDE[theme](g);
     if (n > 1) for (const z of [rnd(0.7, 2), rnd(3.6, 5.1)]) {
-      let k; do k = any(Object.keys(PROPS)); while (k === last || (theme === 'siepe' && k === 'cespuglio')); last = k; const p = PROPS[k], o = group(g, p.x, 0, -z); p.make(o); spots.push({ kind: k, x: p.x, z: g.position.z - z, pee: !!p.pee });
+      let k; do k = any(Object.keys(PROPS)); while (k === last || (theme === 'siepe' && k === 'cespuglio')); last = k; const p = PROPS[k], o = new THREE.Group(); o.position.set(p.x, 0, -z); p.make(o); melt(o, true); loose.push(o); spots.push({ kind: k, o, x: p.x, z: g.position.z - z, pee: !!p.pee });
     }
-    melt(g, true); chunks.push({ g, spots, end: g.position.z - LEN });
+    melt(g, true); for (const o of loose) g.add(o); chunks.push({ g, spots, end: g.position.z - LEN });
   }
   const clear = (c) => { scene.remove(c.g); c.g.traverse((o) => o.geometry && o.geometry.dispose()); };
   for (let i = 0; i < COUNT; i++) build();

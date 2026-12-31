@@ -100,7 +100,7 @@ export class Dog {
     this.pose = 'stand';
     this.k = { up: 0, r: 1, f: 1, rz: 0, fz: 0, head: 0, neck: 0, paw: 0, roll: 0 };
     this.look = null; this.joy = 0.4; this.shut = 0; this.gait = 0; this.speed = 0;
-    this.pant = 0; this.jaw = 0; this.tilt = 0; this.t = Math.random() * 9; this.blink = 2; this.yap = 0; this.flip = 0; this.hop = 0; this.bend = 0; this.arms = null; this.armK = 0; this.armAt = [[0, 0, 0], [0, 0, 0]]; this.dirtU = { value: 0 }; this.gapeU = { value: 0 }; this.outfit = {};
+    this.pant = 0; this.jaw = 0; this.tilt = 0; this.t = Math.random() * 9; this.blink = 2; this.yap = 0; this.flip = 0; this.hop = 0; this.bend = 0; this.land = null; this.lean = 0; this.wagP = Math.random() * 6; this.wagA = 0.2; this.puff = 0; this.arms = null; this.armK = 0; this.armAt = [[0, 0, 0], [0, 0, 0]]; this.dirtU = { value: 0 }; this.gapeU = { value: 0 }; this.outfit = {};
     this.build(breed, stage);
   }
 
@@ -271,15 +271,19 @@ export class Dog {
     this.up = damp(this.up, this.lift[this.pose], 8, dt);
 
     // Corpo: fianchi e spalle danno altezza e inclinazione
-    const breathe = Math.sin(t * (this.pant > 0.3 ? 9 : this.pose === 'sleep' ? 1.6 : 2.6)) * 0.006;
+    // Fasi che avanzano poco alla volta: se cambia l'umore cambia il ritmo, senza scatti
+    this.puff += dt * (this.pant > 0.3 ? 8 : this.pose === 'sleep' ? 1.6 : 2.6); const breathe = Math.sin(this.puff) * 0.006;
     const bounce = Math.abs(Math.sin(this.gait)) * Math.min(1, this.speed) * leg * 0.16;
     const low = R * 1.06 / leg; // la pancia non attraversa il pavimento
-    const hr = Math.max(low, k.r) * leg + bounce, span = L * 0.8; let hf = Math.max(low, k.f) * leg + bounce; hf += (hr + span * 0.95 - hf) * k.up; // in piedi: le spalle stanno sopra i fianchi, qualunque sia la razza
-    const pitch = Math.asin(Math.max(-0.75, Math.min(0.85 + 0.1 * k.up, (hf - hr) / span)));
-    const zr = -L * 0.4, cy = (hr + hf) / 2, cz = zr + Math.cos(pitch) * span / 2;
+    const zr = -L * 0.4, span = L * 0.8, { land, size, root } = this, dir = Math.cos(root.rotation.y), under = (f, z) => (land ? (f(root.position.z + dir * z * size) - root.position.y) / size : 0);
+    // Sulle scale ogni zampa ha il suo scalino e il corpo segue la pendenza
+    const gr = land ? under(land.line, zr) : 0, gf = land ? under(land.line, zr + Math.cos(this.lean) * span) : 0, clear = land ? R * 0.45 * Math.abs(Math.sin(this.lean)) : 0;
+    const hr = Math.max(low, k.r) * leg + bounce + gr + clear; let hf = Math.max(low, k.f) * leg + bounce + gf + clear; hf += (hr + span * 0.95 - hf) * k.up; // in piedi: le spalle stanno sopra i fianchi, qualunque sia la razza
+    let pitch = Math.asin(Math.max(-0.75, Math.min(0.85 + 0.1 * k.up, (hf - hr) / span))); if (land) pitch = this.lean + (pitch - this.lean) * Math.min(0.5, dt * 14); this.lean = pitch;
+    const cy = (hr + hf) / 2, cz = zr + Math.cos(pitch) * span / 2;
     this.body.position.set(0, cy + breathe, cz);
     this.body.rotation.x = -pitch;
-    const wag = Math.sin(t * (6 + this.joy * 13)) * (this.pose === 'sleep' ? 0.04 : 0.12 + this.joy * 0.62);
+    this.wagP += dt * (4 + this.joy * 7.5); this.wagA = damp(this.wagA, this.pose === 'sleep' ? 0.04 : 0.12 + this.joy * 0.55, 5, dt); const wag = Math.sin(this.wagP) * this.wagA;
     this.body.rotation.y = wag * 0.07 * this.joy;
 
     // Pancia all'aria
@@ -295,6 +299,7 @@ export class Dog {
       const run = Math.min(1, this.speed);
       let fz = base + (l.hind ? k.rz : k.fz) * leg + Math.cos(ph) * leg * 0.55 * run;
       let fy = l.sole + Math.max(0, -Math.sin(ph)) * leg * 0.4 * run;
+      const gy = land ? Math.max(under(land.step, fz), (l.hind ? gr : gf) - leg * 0.7) : 0; fy += gy;
       if (!l.hind && l.s > 0 && k.paw > 0.01) { fz += k.paw * leg * 0.95; fy += k.paw * (hy * 0.72 + Math.sin(t * 5) * leg * 0.06); }
       if (k.roll > 0.01) {
         const kick = Math.sin(t * 7 + ph) * leg * 0.12 * this.joy;
@@ -303,7 +308,7 @@ export class Dog {
       const dy = hy - fy, dz = fz - base, d = Math.min((l.up + l.lo) * 0.999, Math.max(Math.abs(l.up - l.lo) + 0.01, Math.hypot(dy, dz)));
       const th = Math.atan2(dz, dy), al = Math.acos(Math.max(-1, Math.min(1, (l.up ** 2 + d * d - l.lo ** 2) / (2 * l.up * d))));
       let a1 = th + (l.hind ? al : -al), ky = hy - Math.cos(a1) * l.up, kz = base + Math.sin(a1) * l.up;
-      const floor = l.sole * 2.6; // gomiti e ginocchia non vanno sotto il pavimento
+      const floor = l.sole * 2.6 + gy; // gomiti e ginocchia non vanno sotto il pavimento
       if (ky < floor && k.roll < 0.01 && hy > floor) {
         ky = floor; a1 = Math.sign(a1 || -1) * Math.acos(Math.min(1, (hy - ky) / l.up)); kz = base + Math.sin(a1) * l.up;
         fz = kz + Math.sqrt(Math.max(0, l.lo ** 2 - (ky - fy) ** 2));

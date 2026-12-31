@@ -60,11 +60,24 @@ export function bitOf(food, i, dull = 0) { const g = new THREE.Group(), [, r, ma
 export const bitsFor = (keys, share = 1) => keys.flatMap((k) => Array.from({ length: Math.max(3, Math.round(BIT[k][0] * share * 2 / keys.length)) }, (_, i) => [k, i])).sort((a, b) => hash(a[1], a[0].length * 3 + a[0].charCodeAt(0)) - hash(b[1], b[0].length * 3 + b[0].charCodeAt(0)));
 
 // ——— impiattare ———
+const inside2 = (x, z, r) => Math.hypot(x, z) < r;
 const RIM = 0.162, well = (d) => (d > RIM ? 0 : 0.007 + 0.021 * clamp((d - 0.098) / (RIM - 0.098)) ** 1.4);
+/** Il piatto bianco con il bordo azzurro. */
+export function china(dish) {
+  const P = [[0.001, 0.007], [0.092, 0.007], [0.104, 0.009], [0.122, 0.0145], [0.142, 0.0215], [0.158, 0.0275], [0.162, 0.0285], [0.1635, 0.026], [0.155, 0.02], [0.11, 0.004], [0.085, 0], [0.001, 0]].map(([a, b]) => new THREE.Vector2(a, b));
+  mesh(dish, new THREE.LatheGeometry(P, 56), smooth('#fffdf8', { roughness: 0.35, side: THREE.DoubleSide })).receiveShadow = false; for (const [r, y, t] of [[0.153, 0.0268, 0.0028], [0.1, 0.0092, 0.0012]]) { const q = mesh(dish, new THREE.TorusGeometry(r, t, 6, 56), smooth('#7ba0b5')); q.rotation.x = Math.PI / 2; q.position.y = y; q.scale.z = 0.5; q.castShadow = false; }
+}
+/** Un piatto come l'hai impiattato tu, dai dati salvati. `eat(f)`: quanto ne ha mangiato. */
+export function dishUp(parent, d) {
+  const g = group(parent), bad = d.s === 'poltiglia', sauce = smooth(bad ? '#7d7a4c' : dishOf(d.s).broth, { roughness: 0.45 }), soup = d.s === 'vellutata';
+  const blobs = d.b.map(([x, z, s]) => { const o = mesh(g, sph(0.03), sauce, x, well(Math.min(Math.hypot(x, z), 0.13)) + 0.001, z); o.castShadow = false; o.scale.set(s, soup ? 0.3 : 0.17, s); return [o, s]; });
+  const bits = d.c.map(([k, i, x, y, z, a, b, c]) => { const o = bitOf(d.k[k], i, bad ? 0.62 : 0); o.position.set(x, y, z); o.rotation.set(a, b, c); g.add(o); return o; }).sort((a, b) => b.position.y - a.position.y), top = d.l ? sprig(g, ...d.l) : null;
+  return { g, eat(f) { bits.forEach((o, i) => { o.visible = i >= f * bits.length; }); for (const [o, s] of blobs) { const k = Math.max(0, 1 - f); o.visible = k > 0.02; o.scale.x = o.scale.z = s * (0.35 + 0.65 * k); } if (top) top.visible = f < 0.1; } };
+}
+function sprig(parent, x, y, z) { const l = group(parent, x, y, z); for (const [a, s] of [[0, 1], [2.1, 0.85], [4.2, 0.85]]) { const o = mesh(l, sph(0.015), smooth('#4f9a57'), Math.cos(a) * 0.012, 0.002, Math.sin(a) * 0.012); o.scale.set(1.1 * s, 0.22, 0.62 * s); o.rotation.y = -a; } return l; }
 /** Piatto e pentolino: dove passa il dito cade la pappa. */
 export function makePlating(parent) {
-  const g = group(parent), dish = group(g), food = group(dish), P = [[0.001, 0.007], [0.092, 0.007], [0.104, 0.009], [0.122, 0.0145], [0.142, 0.0215], [0.158, 0.0275], [0.162, 0.0285], [0.1635, 0.026], [0.155, 0.02], [0.11, 0.004], [0.085, 0], [0.001, 0]].map(([a, b]) => new THREE.Vector2(a, b));
-  mesh(dish, new THREE.LatheGeometry(P, 56), smooth('#fffdf8', { roughness: 0.35, side: THREE.DoubleSide })).receiveShadow = false; for (const [r, y, t] of [[0.153, 0.0268, 0.0028], [0.1, 0.0092, 0.0012]]) { const q = mesh(dish, new THREE.TorusGeometry(r, t, 6, 56), smooth('#7ba0b5')); q.rotation.x = Math.PI / 2; q.position.y = y; q.scale.z = 0.5; q.castShadow = false; }
+  const g = group(parent), dish = group(g); china(dish); const food = group(dish);
   const pan = group(g), PR = 0.082, body = mesh(pan, new THREE.CylinderGeometry(PR, PR * 0.88, 0.085, 32, 1, true), smooth('#d98a70', { side: THREE.DoubleSide })); body.receiveShadow = false; cyl(pan, PR * 0.88, PR * 0.88, 0.005, 32, smooth('#c27659'), 0, -0.041, 0); const lip = mesh(pan, new THREE.TorusGeometry(PR, 0.0045, 8, 36), smooth('#e79c82'), 0, 0.0425, 0); lip.rotation.x = Math.PI / 2; const grip = mesh(pan, new THREE.CapsuleGeometry(0.011, 0.11, 4, 12), smooth('#6b4634'), PR + 0.066, 0.02, 0); grip.rotation.z = Math.PI / 2;
   const inside = cyl(pan, PR * 0.96, PR * 0.96, 0.006, 32, '#ffffff', 0, 0.02, 0), stream = cyl(g, 0.008, 0.006, 1, 10, '#ffffff', 0, 0, 0); inside.castShadow = stream.castShadow = false;
   let list = [], blobs = [], sauce = null, tilt = 0, fall = 0, left = 0, quiet = 0; const at = new THREE.Vector3(), goal = new THREE.Vector3(), HOP = 1 / 90;
@@ -72,7 +85,7 @@ export function makePlating(parent) {
     g, dish, total: 0, out: 0,
     start(keys, kind) {
       food.clear(); const bad = kind === 'poltiglia'; sauce = smooth(bad ? '#7d7a4c' : dishOf(kind).broth, { roughness: 0.45 }); inside.material = stream.material = sauce; const soup = kind === 'vellutata';
-      list = bitsFor(keys, soup ? 0.45 : 1).map(([k, i]) => ({ o: bitOf(k, i, bad ? 0.62 : 0), p: new THREE.Vector3(), v: new THREE.Vector3(), r: BIT[k][1], state: 0 })); blobs = []; Object.assign(api, { total: list.length, out: 0, soup, leaf: null }); tilt = fall = left = quiet = 0; at.set(0, 0, 0); g.visible = pan.visible = true; dish.position.set(0, 0, 0); this.step(0, null);
+      list = bitsFor(keys, soup ? 0.45 : 1).map(([k, i]) => ({ k, i, o: bitOf(k, i, bad ? 0.62 : 0), p: new THREE.Vector3(), v: new THREE.Vector3(), r: BIT[k][1], state: 0 })); blobs = []; Object.assign(api, { total: list.length, out: 0, soup, leaf: null }); tilt = fall = left = quiet = 0; at.set(0, 0, 0); g.visible = pan.visible = true; dish.position.set(0, 0, 0); this.step(0, null);
     },
     stop() { g.visible = false; food.clear(); list = []; blobs = []; },
     /** Quanto è stato versato, da 0 a 1. */
@@ -88,7 +101,16 @@ export function makePlating(parent) {
       left = Math.min(left + dt, HOP * 6); while (left >= HOP) { left -= HOP; physics(); } let moving = false; for (const q of list) if (q.state) { q.o.position.copy(q.p); if (q.v.lengthSq() > 0.0012) moving = true; } if (api.done >= 1) quiet += moving && quiet < 0.02 ? 0 : dt; if (api.done >= 1 && (quiet += 0) > 1.2) pan.visible = false;
     },
     /** Una fogliolina in cima, per i piatti da tre stelle. */
-    garnish() { let top = 0.012, x = 0, z = 0; for (const q of list) if (q.p.y + q.r > top && Math.hypot(q.p.x, q.p.z) < 0.1) { top = q.p.y + q.r; x = q.p.x; z = q.p.z; } const l = group(food, x, top + 0.002, z); for (const [a, s] of [[0, 1], [2.1, 0.85], [4.2, 0.85]]) { const o = mesh(l, sph(0.015), smooth('#4f9a57'), Math.cos(a) * 0.012, 0.002, Math.sin(a) * 0.012); o.scale.set(1.1 * s, 0.22, 0.62 * s); o.rotation.y = -a; } api.leaf = l; },
+    garnish() { let top = 0.012, x = 0, z = 0; for (const q of list) if (q.p.y + q.r > top && Math.hypot(q.p.x, q.p.z) < 0.1) { top = q.p.y + q.r; x = q.p.x; z = q.p.z; } api.leaf = sprig(food, x, top + 0.002, z); },
+    /** Per la foto: via tutto quello che è finito fuori dal piatto. */
+    tidy(on) { for (const q of list) q.o.visible = !on || inside2(q.p.x, q.p.z, 0.156); for (const b of blobs) b.visible = !on || inside2(b.position.x, b.position.z, 0.128); },
+    /** Com'è venuto, per rimetterlo uguale davanti al cane. */
+    save(keys, kind) {
+      const n = (v) => Math.round(v * 1000) / 1000, l = api.leaf && api.leaf.position; return { k: keys, s: kind, b: blobs.filter((b) => inside2(b.position.x, b.position.z, 0.128)).map((b) => [n(b.position.x), n(b.position.z), n(b.userData.to)]),
+        c: list.filter((q) => inside2(q.p.x, q.p.z, 0.156)).map((q) => [keys.indexOf(q.k), q.i, n(q.p.x), n(q.p.y), n(q.p.z), n(q.o.rotation.x), n(q.o.rotation.y), n(q.o.rotation.z)]), l: l ? [n(l.x), n(l.y), n(l.z)] : 0 };
+    },
+    /** Impiatta da solo, in un attimo: per i piatti cucinati prima. */
+    auto(keys, kind) { const { land } = api; api.land = null; api.start(keys, kind); for (let i = 0; i < 260 && !api.settled; i++) api.step(1 / 30, { x: Math.cos(i * 0.3) * 0.032, z: Math.sin(i * 0.3) * 0.032 }); const d = api.save(keys, kind); api.stop(); api.land = land; return d; },
     /** Quanto è centrato, da 0 a 1. */
     neat() { let m = 0, x = 0, z = 0; for (const q of list) { x += q.p.x; z += q.p.z; if (Math.hypot(q.p.x, q.p.z) > 0.125) m++; } const n = list.length || 1; return clamp(1 - m / n * 2 - Math.hypot(x / n, z / n) * 8); },
   };

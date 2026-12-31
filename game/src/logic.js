@@ -78,9 +78,9 @@ const clamp = (v) => Math.max(0, Math.min(100, v));
 
 export class Care {
   constructor(data) {
-    Object.assign(this, { breed: 'corgi', name: 'Fido', stage: 0, growth: 0, needs: {}, skills: {}, bladder: 20, toilet: 0, outing: 0, puddle: null, stairs: false, leash: 0, moves: [], groove: 0, manners: null, outfit: { collar: 'rosso' }, pension: [], home: null, xp: null, born: 0, last: 0 }, data);
+    Object.assign(this, { breed: 'corgi', name: 'Fido', stage: 0, growth: 0, needs: {}, skills: {}, bladder: 20, toilet: 0, outing: 0, puddle: null, stairs: false, nerve: 0, leash: 0, moves: [], groove: 0, manners: null, outfit: { collar: 'rosso' }, pension: [], home: null, xp: null, born: 0, last: 0 }, data);
     // La casa è tua, non del cane: ti segue quando li scambi
-    const h = this.home || {}; this.home = { ready: {}, tasty: {}, day: null, shop: null, broken: {}, toys: {}, finds: {}, walks: 0, wins: 0, dry: 0, bed: 'sabbia', shape: 'ciambella', bowl: 'corallo', water: 100, towel: 'azzurro', sponge: 'classica', photos: {}, ...h, food: { ...(h.food || START) } };
+    const h = this.home || {}; this.home = { ready: {}, tasty: {}, day: null, shop: null, broken: {}, toys: {}, finds: {}, walks: 0, wins: 0, dry: 0, bed: 'sabbia', shape: 'ciambella', bowl: 'corallo', water: 100, towel: 'azzurro', sponge: 'classica', photos: {}, plates: {}, ...h, food: { ...(h.food || START) } };
     if (!Number.isFinite(this.home.water)) this.home.water = 100; this.home.water = clamp(this.home.water);
     const old = this.needs; this.needs = {};
     for (const k in NEEDS) this.needs[k] = Number.isFinite(old[k]) ? clamp(old[k]) : 55;
@@ -91,6 +91,8 @@ export class Care {
     for (const id in this.home.broken) if (!RUGS[id]) delete this.home.broken[id];
     // Educazione: i cani già cresciuti sanno più o meno come ci si comporta
     this.manners = Number.isFinite(this.manners) ? clamp(this.manners) : [0, 40, 100][this.stage];
+    // Da cucciolo le scale sono troppo alte: si imparano da adolescente, in tre lezioni
+    if (!this.stage) this.stairs = false; this.nerve = Math.max(0, Math.min(2, this.nerve | 0));
     // Chi giocava prima dei livelli parte da quello che ha già fatto
     if (!Number.isFinite(this.xp)) this.xp = this.growth + STAGES.slice(0, this.stage).reduce((s, q) => s + q.grow, 0);
     // Chi giocava prima del negozietto tiene quello che aveva già sbloccato
@@ -163,7 +165,7 @@ export class Care {
 
   tick(dt, asleep = false) {
     if (asleep) return;
-    this.bladder = clamp(this.bladder + dt * 100 / 420);
+    this.bladder = clamp(this.bladder + dt * 100 / [300, 400, 420][this.stage]);
     this.outing = clamp(this.outing + dt * 100 / 480);
     for (const k in NEEDS) this.needs[k] = clamp(this.needs[k] - OPEN * dt * this.rate(k));
   }
@@ -211,7 +213,7 @@ export class Care {
 
   // ——— marachelle ———
   /** Può andare in questa stanza? Serve il coraggio di fare le scale, e il bagno deve essere aperto. */
-  reach(place) { return place === 'sotto' || (this.stairs && this.open(place)); }
+  reach(place, from = 'sotto') { return place === 'sotto' || ((this.stairs || from !== 'sotto') && this.open(place)); }
   open(place) { return place !== 'bagno' || this.level >= BATH_LEVEL; }
   /** Quanto è tentato di combinare guai: da cucciolo spesso, da educato mai. */
   get temptation() { return [0.065, 0.045, 0.025][this.stage] * (1 - this.manners / 100); }
@@ -252,12 +254,14 @@ export class Care {
   get wantsOut() { return this.outing >= 100; }
   get needsOut() { return this.bladder >= 65; }
   /** Quanti secondi resiste da quando gli scappa: più ha imparato, più aspetta. */
-  get patience() { return this.toilet >= 100 ? Infinity : 45 + this.toilet * 1.5; }
+  get patience() { return this.toilet >= 100 ? Infinity : (this.stage ? 45 : 24) + this.toilet * 1.5; }
+  /** Da piccolo a volte non se ne accorge nemmeno: la fa e basta. */
+  get oops() { return this.stage || this.toilet >= 60 ? 0 : 0.45 * (1 - this.toilet / 60); }
   /** L'ha fatta. In giardino impara; in casa no. */
   relieve(outside) {
     const needed = this.bladder >= 30;
     this.bladder = 0;
-    if (outside && needed) { this.toilet = clamp(this.toilet + 14 * (this.trait.toilet || 1)); this.earn(12); }
+    if (outside && needed) { this.toilet = clamp(this.toilet + (this.stage ? 14 : 9) * (this.trait.toilet || 1)); this.earn(12); }
     return needed;
   }
 

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { box, cyl, ball, mesh, group, mat, melt } from './shapes.js';
 import { FOODS, RECIPES, dishOf } from './kitchen.js';
+import { makeServe } from './serve.js';
 import { carve, bitOf, bitsFor, makePlating, SEG } from './chef.js';
 
 // Misure della stanza: mezza larghezza, parete di fondo, altezza, e la portafinestra sulla parete destra.
@@ -23,7 +24,12 @@ export const PLACES = {
 };
 export const RUGS_AT = { zerbino: [-1.14, B + 0.34], scendiletto: [-0.3, 0.3], tappetino: [0.3, -0.72] };
 /** Altezza delle scale: salgono verso il fondo, uno scalino ogni venti centimetri. */
-export const rise = (z) => Math.max(0, Math.min(2.4, -0.62 - z));
+export const rise = (z) => Math.max(0, Math.min(2.62, -0.48 - z));
+/** Il terreno sotto le zampe sulle scale: `line` segue i bordi degli scalini, `step` è lo scalino vero. */
+export const LAND = {
+  sotto: { line: rise, step: (z) => (z > -0.7 ? 0 : Math.min(13, Math.floor((-0.7 - z) / 0.2) + 1) * 0.2 + 0.02) },
+  corridoio: { line: (z) => Math.min(0, -0.93 - z), step: (z) => (z < -0.95 ? 0 : -(Math.floor((z + 0.95) / 0.2) + 1) * 0.2 + 0.02) },
+};
 /** Cose da toccare: [zona a cui ti avvicini con due tocchi, angolo minimo, angolo massimo]. */
 export const THINGS = {
   porta: ['porta', [-1.54, 0, B - 0.1], [-0.75, 2.06, B + 0.12]], fornelli: ['cucina', [-0.74, 0, B], [0.92, 1.4, B + 0.62]], frigo: ['cucina', [0.92, 0, B], [1.6, 1.82, B + 0.72]],
@@ -39,7 +45,7 @@ export const ZOOM = {
   cucina: [[0.3, 2.0, 0.95], [0.42, 0.72, -2.6], 48], pentola: [[0.2, 1.72, -1.75], [0.22, 0.98, -2.58], 34], tagliere: [[-0.44, 1.72, -2.0], [-0.44, 0.86, -2.6], 33], tuffo: [[0.23, 1.86, -1.55], [0.23, 1.13, -2.62], 33], piatto: [[-0.44, 1.66, -2.0], [-0.42, 0.9, -2.58], 35], ciotola: [[-0.06, 1.05, 1.72], [-0.2, -0.2, 0.02], 34],
   cuccia: [[0.12, 1.3, 3.98], [0.3, -0.28, 2.25], 40], porta: [[-0.8, 1.45, -0.4], [-1.14, 0.95, -2.9], 34], giochi: [[-1.12, 1.15, 2.5], [-2.14, 0.16, 2.03], 38],
   versoCamera: [[-0.4, 1.5, -0.5], [-0.56, 1.0, -2.8], 38], versoBagno: [[0.05, 1.5, 0.1], [1.75, 0.95, -2.1], 38], giu: [[-0.75, 1.6, -1.9], [-1.03, -0.5, 0.2], 40],
-  scale: [[-1.35, 1.5, 2.1], [-1.93, 0.8, -1.5], 36], uscita: [[-0.8, 1.45, 0.3], [-1.14, 0.95, -2.4], 36], letto: [[-0.15, 1.75, 1.35], [0.62, 0.4, -1.3], 46], vasca: [[0.4, 1.4, 0.75], [0.45, 0.42, -1.62], 38],
+  scale: [[-1.35, 1.5, 2.1], [-1.93, 1.25, -1.7], 36], uscita: [[-0.8, 1.45, 0.3], [-1.14, 0.95, -2.4], 36], letto: [[-0.15, 1.75, 1.35], [0.62, 0.4, -1.3], 46], vasca: [[0.4, 1.4, 0.75], [0.45, 0.42, -1.62], 38],
 };
 export const COLORS = { corallo: '#d98a70', sole: '#ecbd5a', bosco: '#7fa377', mare: '#7ba0b5', lavanda: '#a68fbd', sabbia: '#c4b199', menta: '#8fc7b0', rosa: '#e3a0b2', notte: '#56618a' };
 export const SHAPES = { ciambella: 'Ciambella', cuscino: 'Cuscino', cesta: 'Cesta' };
@@ -100,12 +106,19 @@ export function makeRoom(style = STYLE) {
   const RW = WX - XL, MX = (WX + XL) / 2; flat(RW, 0.02, Z1 - B, '#8a5c36', MX, -0.05, (Z1 + B) / 2);
   planks(scene, XL, WX - 0.01, B, Z1, RW / 15, style.floor);
   flat(0.1, TOP, Z1 - B, mat(style.walls, { emissive: style.walls, emissiveIntensity: 0.12 }), XL - 0.05, TOP / 2, (Z1 + B) / 2); flat(WX + 1.56, TOP, 0.12, style.walls, (WX - 1.56) / 2, TOP / 2, B - 0.06);
-  const ceil = flat(RW + 0.3, 0.1, Z1 - B, new THREE.MeshStandardMaterial({ color: '#fbf6ea', emissive: '#fbf1de' }), MX, TOP + 0.05, (Z1 + B) / 2);
+  // Il soffitto è aperto sopra le scale: guardando su si vede il piano di sopra
+  const cm = new THREE.MeshStandardMaterial({ color: '#fbf6ea', emissive: '#fbf1de' }), HX = -1.53, HZ = -0.75, ceil = flat(WX + 0.15 - HX, 0.1, Z1 - B, cm, (WX + 0.15 + HX) / 2, TOP + 0.05, (Z1 + B) / 2); flat(HX - XL + 0.12, 0.1, Z1 - HZ, cm, (HX + XL - 0.08) / 2, TOP + 0.05, (Z1 + HZ) / 2);
+  { const U = 2.6, UT = 4.9, ZB = -4.5, XR = 0.4, w = mat('#efe4cc', { emissive: '#efe4cc', emissiveIntensity: 0.2 }), cx = (XL + XR) / 2; flat(0.1, UT - TOP, HZ - ZB, w, XL - 0.05, (UT + TOP) / 2, (HZ + ZB) / 2); flat(XR - XL, UT - U, 0.1, w, cx, (UT + U) / 2, ZB - 0.05); flat(0.1, UT - TOP - 0.08, HZ - ZB, w, XR + 0.05, (UT + TOP + 0.08) / 2, (HZ + ZB) / 2); flat(XR - XL + 0.2, 0.1, HZ - ZB + 0.2, cm, cx, UT + 0.05, (HZ + ZB) / 2);
+    flat(XR - XL, 0.1, -3.3 - ZB, '#cfa680', cx, U - 0.05, (ZB - 3.3) / 2); flat(XR - XL, 0.12, 0.03, style.trim, cx, U + 0.06, ZB + 0.015); flat(0.03, 0.17, HZ - B, style.trim, HX, TOP + 0.03, (HZ + B) / 2); flat(HX - XL, 0.17, 0.03, style.trim, (HX + XL) / 2, TOP + 0.03, HZ);
+    for (let i = 0; i < 9; i++) flat(0.03, 0.66, 0.03, '#fffaf0', HX + 0.05, TOP + 0.4, -1.0 - i * 0.23); flat(0.06, 0.05, 2.1, '#c99a66', HX + 0.05, TOP + 0.75, -1.9);
+    flat(0.86, 1.92, 0.06, style.trim, -1.78, U + 0.96, ZB + 0.02); flat(0.74, 1.86, 0.05, '#c98a5e', -1.78, U + 0.93, ZB + 0.045); for (const [y, h] of [[0.5, 0.6], [1.35, 0.76]]) flat(0.48, h, 0.012, '#b97a50', -1.78, U + y, ZB + 0.075); ball(scene, 0.03, '#f0c04f', -1.48, U + 0.95, ZB + 0.1);
+    flat(0.4, 0.48, 0.03, '#b98457', -1.02, U + 1.25, ZB + 0.02); flat(0.32, 0.4, 0.01, '#fffaf0', -1.02, U + 1.25, ZB + 0.04); paw(scene, '#7ba0b5', -1.02, U + 1.25, ZB + 0.048, 1);
+    const cone = cyl(scene, 0.05, 0.15, 0.13, 16, mat(style.lamp, { emissive: style.lamp, emissiveIntensity: 0.8 }), -1.9, UT - 0.42, -3.6); cone.castShadow = false; flat(0.012, 0.36, 0.012, '#8d5a44', -1.9, UT - 0.18, -3.6); }
   wall(B, DOOR.z0, 0, TOP); wall(DOOR.z1, Z1, 0, TOP); wall(DOOR.z0, DOOR.z1, DH, TOP);
   flat(WX + 1.56, 0.12, 0.03, style.trim, (WX - 1.56) / 2, 0.06, B + 0.015); flat(0.03, 0.12, Z1 + 0.6, style.trim, XL + 0.015, 0.06, (Z1 - 0.6) / 2);
   // Scale verso il piano di sopra: attraversano la parete di fondo
   const SX = (XL - 1.56) / 2, SW2 = -1.56 - XL; for (let i = 0; i < 13; i++) { const z = -0.72 - i * 0.2, y = 0.2 * (i + 1); const f = box(scene, SW2 - 0.02, y, 0.2, '#fbf3e2', SX, y / 2, z - 0.1); f.castShadow = i < 9; box(scene, SW2, 0.035, 0.235, '#c99a66', SX, y, z - 0.09); flat(SW2 * 0.56, 0.012, 0.2, '#b8604a', SX, y + 0.02, z - 0.085); flat(SW2 * 0.56, 0.17, 0.012, '#a5523d', SX, y - 0.1, z + 0.004); }
-  flat(0.06, 3.6, 1.6, style.walls, -1.53, 1.8, B - 0.8); flat(0.06, 3.6, 1.6, style.walls, XL - 0.03, 1.8, B - 0.8); flat(SW2, 1.6, 0.06, mat('#f6e3b8', { emissive: '#f6e3b8', emissiveIntensity: 0.25 }), SX, 3, B - 0.9); flat(SW2, 0.3, 0.12, style.walls, SX, TOP - 0.02, B - 0.06);
+  flat(0.06, 2.55, 1.6, style.walls, -1.53, 1.275, B - 0.8); flat(0.06, 2.75, 1.6, style.walls, XL - 0.03, 1.375, B - 0.8);
   for (let i = 0; i < 10; i++) { const z = -0.82 - i * 0.2, y = 0.2 * (i + 1); cyl(scene, 0.016, 0.016, 0.62, 8, '#fffaf0', -1.6, y + 0.31, z); } { const rail = box(scene, 0.055, 0.05, 2.8, '#c99a66', -1.6, 1.79, -1.82); rail.rotation.x = Math.PI / 4; box(scene, 0.085, 0.95, 0.085, '#c99a66', -1.6, 0.475, -0.66); ball(scene, 0.06, '#c99a66', -1.6, 0.99, -0.66, 2); }
   for (const [a, b] of [[B, DOOR.z0], [DOOR.z1, Z1]]) flat(0.03, 0.12, b - a, style.trim, WX - 0.015, 0.06, (a + b) / 2);
 
@@ -205,6 +218,12 @@ export function makeRoom(style = STYLE) {
   // ——— dal tagliere alla pentola: si inclina, e il coltello spinge giù tutto ———
   const plating = makePlating(kt); plating.g.position.set(-0.28, 0.911, 0.04); const V3 = THREE.Vector3; let push = null;
   function home() { if (push) for (const o of push.list) { if (o.extra) o.q.removeFromParent(); } push = null; bd.position.set(-0.28, 0.91, 0.04); bd.rotation.set(0, 0, 0); bd.visible = true; plating.stop(); }
+  /** Sul tagliere inclinato quello che hai toccato scivola giù da solo, e i pezzi si spingono a vicenda. */
+  function roll({ list }, dt) {
+    const live = list.filter((o) => !o.gone && !o.v);
+    for (const o of live) if (o.on) { const small = o.r < 0.03; o.s = Math.min(0.75, (o.s || 0) + dt * (small ? 0.9 : 0.42)); o.q.position.z += o.s * dt; if (small) o.q.rotation.x += o.s * dt / o.r; }
+    for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) { const a = live[i], b = live[j]; if (a.r > 0.03 || b.r > 0.03) continue; const p = a.q.position, q = b.q.position, x = q.x - p.x, z = q.z - p.z, d = Math.hypot(x, z) || 1e-4, k = (a.r + b.r) * 0.92 - d; if (k > 0) { const f = k / d * 0.5; p.x = Math.max(-0.15, Math.min(0.15, p.x - x * f)); q.x = Math.max(-0.15, Math.min(0.15, q.x + x * f)); p.z -= z * f; q.z += z * f; if (a.on !== b.on) a.on = b.on = true; } }
+  }
   const slide = {
     /** `before`: quello che è già in pentola. */
     start(food, before) {
@@ -217,10 +236,10 @@ export function makeRoom(style = STYLE) {
     /** `dz`: di quanto il dito ha spinto. Restituisce quanti sono caduti adesso. */
     step(dt, dz) {
       const P = push; if (!P) return 0; P.k = Math.min(1, P.k + dt * 1.7); P.hop += dt; const e = P.k * P.k * (3 - 2 * P.k); bd.position.set(-0.28 + (PX + 0.28) * e, 0.91 + 0.33 * e + Math.sin(e * Math.PI) * 0.06, 0.04 - 0.15 * e); bd.rotation.x = 0.72 * e;
-      if (P.k > 0.9) P.z = Math.max(-0.155, Math.min(0.185, P.z + dz)); knife.position.set(-0.03, 0.03, P.z - 0.012); knife.rotation.set(0, Math.PI / 2, 0); let fell = 0; kt.updateMatrixWorld(true);
+      if (P.k > 0.9) P.z = Math.max(-0.155, Math.min(0.185, P.z + dz)); knife.position.set(-0.03, 0.03, P.z - 0.012); if (P.k > 0.9) roll(P, dt); knife.rotation.set(0, Math.PI / 2, 0); let fell = 0; kt.updateMatrixWorld(true);
       for (const o of P.list) {
         if (o.gone) continue; const p = o.q.position;
-        if (!o.v) { if (p.z < P.z + o.r) { const d = P.z + o.r - p.z; p.z += d; if (o.r < 0.03) o.q.rotation.x += d * 20; } if (p.z > 0.15) { kt.attach(o.q); o.v = new V3((PX - o.q.position.x) * 2.2, 0.1, 0.1 + Math.random() * 0.08); } }
+        if (!o.v) { if (p.z < P.z + o.r) { const d = P.z + o.r - p.z; p.z += d; o.on = true; o.s = Math.max(o.s || 0, Math.min(0.5, d / Math.max(dt, 0.008) * 0.5)); if (o.r < 0.03) o.q.rotation.x += d * 20; } if (p.z > 0.15) { kt.attach(o.q); o.v = new V3((PX - o.q.position.x) * 2.2, 0.1, 0.1 + Math.random() * 0.08); } }
         else { o.v.y -= 3.4 * dt; p.addScaledVector(o.v, dt); p.z += (PZ - p.z) * Math.min(1, dt * 5); p.x += (PX - p.x) * Math.min(1, dt * 4); o.q.rotation.x += dt * 5; if (p.y < 1.03) { o.gone = true; o.q.visible = false; P.in++; P.hop = 0; fell++; } }
       }
       openPot(P.in >= P.list.length ? [...P.before, P.food] : P.before, P.hop); return fell;
@@ -287,12 +306,12 @@ export function makeRoom(style = STYLE) {
   // Ciotole accanto al bancone: davanti il cibo, dietro l'acqua
   const bowl = parts.bowls = group(scene, SPOTS.bowl[0], 0, SPOTS.bowl[1] - 0.18), W = style.bowls;
   flatOn(bowl, 0.92, 0.012, 0.46, '#e9dcc3', 0.22, 0.006, 0.18);
-  const dye = [];
+  const dye = [], FB = group(bowl, 0, 0, 0.18);
   for (const [x, c, inside] of [[0, W.food, W.foodIn]]) {
-    const z = 0.18;
-    const a = cyl(bowl, 0.15, 0.19, 0.11, 18, c, x, 0.07, z), b = cyl(bowl, 0.135, 0.135, 0.01, 18, inside, x, 0.122, z);
-    const d = mesh(bowl, new THREE.TorusGeometry(0.143, 0.017, 6, 20), c, x, 0.126, z); d.rotation.x = Math.PI / 2; if (!x) dye.push(a, d, b);
+    const a = cyl(FB, 0.15, 0.19, 0.11, 18, c, x, 0.07, 0), b = cyl(FB, 0.135, 0.135, 0.01, 18, inside, x, 0.122, 0);
+    const d = mesh(FB, new THREE.TorusGeometry(0.143, 0.017, 6, 20), c, x, 0.126, 0); d.rotation.x = Math.PI / 2; if (!x) dye.push(a, d, b);
   }
+  const serve = makeServe(bowl, FB);
   // La ciotola dell'acqua è cava: si vede il livello che scende
   const WB = group(bowl, 0.44, 0, 0.18), side = (g, side, c) => mesh(WB, g, mat(c, { side, flatShading: false }), 0, 0.07, 0); side(new THREE.CylinderGeometry(0.15, 0.19, 0.11, 24, 1, true), THREE.FrontSide, W.water); side(new THREE.CylinderGeometry(0.14, 0.118, 0.11, 24, 1, true), THREE.BackSide, '#6d93a8').castShadow = false;
   cyl(WB, 0.125, 0.125, 0.006, 24, '#6d93a8', 0, 0.026, 0).castShadow = false; mesh(WB, new THREE.TorusGeometry(0.143, 0.017, 6, 24), W.water, 0, 0.126, 0).rotation.x = Math.PI / 2;
@@ -364,7 +383,7 @@ export function makeRoom(style = STYLE) {
   melt(scene); melt(door); melt(g, true); for (const o of [...leaves, cn, fr, ...parts.stools]) melt(o, true); melt(crate);
   let open = 0;
   return {
-    scene, toy, parts, bowl: fillBowl, water: fillWater, bag: holdBag, setBed, setBowl, cooking, prep, potAt, puddle, doorOpen: false,
+    scene, toy, parts, serve, bowl: fillBowl, water: fillWater, bag: holdBag, setBed, setBowl, cooking, prep, potAt, puddle, doorOpen: false,
     /** Porta e luce, secondo l'ora vera; `yard` porta le ombre in giardino. */
     light(hour, dt, yard) {
       open += ((this.doorOpen ? 1 : 0) - open) * Math.min(1, dt * 5);

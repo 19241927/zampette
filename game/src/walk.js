@@ -265,7 +265,9 @@ export class Walk {
   *dance(name) {
     const { io, care } = this, z = this.me.z - 2.3, battle = new Battle(care.home.wins || 0), floor = this.floor, { stage } = floor; stage.position.z = z; stage.visible = true;
     const gap = 0.5, mine = { dog: this.dog, x: -gap, z: z + 0.1, face: BACK + 0.25, move: null, at: 0 }, his = { dog: this.rival.dog, x: gap, z: z + 0.1, face: BACK - 0.25, move: null, at: 0 }; this.dog.look = null; for (const D of [mine, his]) { D.dog.root.position.set(D.x, 0, D.z); D.dog.root.rotation.y = D.face; } this.rival.owner.g.position.set(1.02, 0, z - 0.75); this.rival.owner.g.rotation.y = -0.3;
-    this.show = { ...floor, battle, t: 0, notes: [], mine, his, z, next: 0, beat: -1, end: 0, name, shake: 0, zoom: 0, hp: [100, 100], waveT: 9, side: 0 }; this.danced++; io.battle(battle, name); while (this.show) yield;
+    this.show = { ...floor, battle, t: 0, notes: [], mine, his, z, next: 0, beat: -1, end: 0, name, shake: 0, zoom: 0, hp: [100, 100], waveT: 9, side: 0 }; this.danced++; io.battle(battle, name);
+    // Alberi, scatole e cestini si fanno da parte finché si balla
+    const aside = this.street.spots.filter((q) => q.z > z - 1.7 && q.z < z + 2.7); for (const q of aside) q.o.visible = false; while (this.show) yield; for (const q of aside) q.o.visible = true;
   }
   /** Una manciata di stelle che esplode da un punto della pista. */
   burst(x, y, n, k = 1) { const s = this.show; for (const b of s.bits) { if (b.t > 0) continue; if (n-- <= 0) return; const a = Math.random() * 6.28; b.t = rnd(0.5, 1); b.p.set(x, y, 0.35); b.v.set(Math.cos(a) * rnd(0.5, 1.7) * k, rnd(0.6, 2.4) * k, Math.sin(a) * 0.8 * k); b.s = rnd(0.6, 1.3); } }
