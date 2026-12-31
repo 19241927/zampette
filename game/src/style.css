@@ -149,6 +149,7 @@ header { display: flex; align-items: center; justify-content: space-between; pad
 .book { width: 100%; max-height: 54vh; overflow-y: auto; touch-action: pan-y; } .book .unknown span { opacity: .3; filter: grayscale(1) brightness(.6); }
 #fx > .huh { width: max-content; height: auto; margin: 0; font-size: 58px; font-weight: 800; line-height: 1; color: var(--sun); -webkit-text-stroke: 7px #43302b; paint-order: stroke fill; animation: huh 2.2s ease-out forwards; }
 @keyframes huh { 0% { transform: scale(0); } 12% { transform: scale(1.25) rotate(8deg); } 22% { transform: scale(1); } 50% { transform: rotate(-9deg); } 80% { transform: rotate(7deg); opacity: 1; } 100% { transform: translateY(-20px); opacity: 0; } }
+#fx > .wow { font-size: 66px; animation-duration: 1.5s; }
 
 #shop { display: flex; flex-direction: column; justify-content: space-between; padding: calc(var(--t) + 12px) 12px calc(var(--b) + 14px); }
 .stop { display: flex; justify-content: space-between; align-items: center; } .stop .purse { background: var(--paper); min-height: 46px; border-radius: 24px; box-shadow: 0 3px 0 #43302b2e; }

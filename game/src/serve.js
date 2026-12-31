@@ -6,7 +6,7 @@ import { china, dishUp } from './chef.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), SIZE = 1.18, FAST = new THREE.Quaternion();
 /** `bowl`: la ciotola, che sta dentro a `parent`; `sound(nome)`. */
 export function makeServe(parent, bowl) {
-  const seat = bowl.position.clone(), hold = group(parent, seat.x, 0, seat.z), v = V(0, 0, 0), spin = V(0, 0, 0), at = V(0, 0, 0), shards = [], from = V(0, 0, 0), turn = new THREE.Quaternion(), flat = new THREE.Quaternion();
+  const seat = bowl.position.clone(), hold = group(parent, seat.x, 0, seat.z), v = V(0, 0, 0), spin = V(0, 0, 0), at = V(0, 0, 0), shards = [], from = V(0, 0, 0), away = V(0, 0, 0), turn = new THREE.Quaternion(), flat = new THREE.Quaternion();
   let mode = 'casa', t = 0, dog = null, plate = null, sway = 0, slide = V(0, 0, 0), toss = 0, bounces = 0; hold.visible = false;
   const say = (n) => api.sound && api.sound(n);
   const seatBowl = () => { if (bowl.parent !== parent) parent.add(bowl); bowl.position.copy(seat); bowl.quaternion.identity(); bowl.scale.setScalar(1); mode = 'casa'; dog = null; };
@@ -28,8 +28,8 @@ export function makeServe(parent, bowl) {
     /** Il piatto scappa mentre lo lecca. */
     nudge(x, z) { if (plate) { plate.g.position.x += x; plate.g.position.z += z; } },
     get plateAt() { return plate ? plate.g.getWorldPosition(V(0, 0, 0)) : null; },
-    /** Finito: 'opa' lo lancia e va in mille pezzi, 'su' lo riprendi tu. */
-    clear(how) { if (plate) { toss = how === 'opa' ? 1 : 2; t = 0; from.copy(plate.g.position); if (how === 'opa') say('hop'); } },
+    /** Finito: 'opa' vola via (verso dx, dz) e va in mille pezzi, 'su' lo riprendi tu. */
+    clear(how, dx = 0.45, dz = 0.55) { if (plate) { away.set(dx, 0, dz); toss = how === 'opa' ? 1 : 2; t = 0; from.copy(plate.g.position); if (how === 'opa') say('hop'); } },
     /** La ciotola torna al suo posto con un saltello. */
     home() {
       if (mode === 'casa') return; if (bowl.parent !== parent) parent.attach(bowl); from.copy(bowl.position); turn.copy(bowl.quaternion); mode = 'torna'; t = 0;
@@ -47,7 +47,7 @@ export function makeServe(parent, bowl) {
         if (u === 1) { say('bonk'); const H = dog.H, s = Math.max(0.72, Math.min(1.1, H * dog.size * 1.1 / 0.15)) / dog.size; dog.head.add(bowl); bowl.scale.setScalar(s); bowl.position.set(0, H * 0.42 + 0.14 * s, -H * 0.05); bowl.quaternion.setFromEuler(new THREE.Euler(Math.PI + 0.1, 0, 0.16)); mode = 'testa'; dog.yap = 0.25; }
       } else if (mode === 'torna') { const u = Math.min(1, t / 0.6); bowl.position.lerpVectors(from, seat, u); bowl.position.y += Math.sin(u * Math.PI) * 0.4; bowl.quaternion.copy(turn).slerp(flat.identity(), u); if (u === 1) { say('clang'); seatBowl(); } }
       if (toss && plate) {
-        const g = plate.g; if (toss === 1) { const u = t / 0.95; g.position.set(from.x + u * 0.1, from.y + Math.max(0, 2.9 * u * (1 - u) * 0.95), from.z + u * 0.12); g.rotation.x = u * Math.PI * 4; g.rotation.z = u * 2; if (u >= 1) smash(g.position); }
+        const g = plate.g; if (toss === 1) { const u = t / 0.95; const q = 0.22 * (1 - (1 - u) * (1 - u)); g.position.set(from.x + away.x * q, from.y + Math.max(0, 3.5 * u * (1 - u)), from.z + away.z * q); g.rotation.x = away.z * u * Math.PI * 4; g.rotation.z = -away.x * u * Math.PI * 4; if (u >= 1) smash(g.position); }
         else { const u = Math.min(1, t / 0.55); g.position.y = from.y + u * u * 0.8; g.scale.setScalar(SIZE * (1 - u * u)); if (u === 1) drop(); }
       }
       for (let i = shards.length; i--;) { const s = shards[i]; s.t += dt; s.v.y -= 6 * dt; s.m.position.addScaledVector(s.v, dt); if (s.m.position.y < 0.012) { s.m.position.y = 0.012; s.v.set(s.v.x * 0.5, -s.v.y * 0.3, s.v.z * 0.5); s.w *= 0.4; s.m.rotation.x *= 0.5; } s.m.rotation.y += s.w * dt; s.m.rotation.x += s.w * 0.6 * dt; if (s.t > 1.5) s.m.scale.setScalar(Math.max(0.001, 1 - (s.t - 1.5) * 2)); if (s.t > 2) { s.m.removeFromParent(); shards.splice(i, 1); } }

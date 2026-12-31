@@ -75,7 +75,7 @@ const POSES = {
   bow: { r: 1.08, f: 0.42, rz: 0, fz: 0.85, head: 0.35, arch: -0.6 },
   eat: { r: 1.07, f: 0.72, rz: 0, fz: 0.3, head: -0.8, neck: 1.0 },
   paw: { r: 0.34, f: 1.14, rz: 0.6, fz: -0.04, head: 0.12, paw: 1, arch: 1 },
-  zampa: { r: 1.1, f: 1.12, rz: 0, fz: 0.05, head: -0.05, paw: 0.62 }, // in piedi, con una zampa che spinge avanti
+  zampa: { r: 1.1, f: 1.14, rz: 0, fz: 0.05, head: -0.05, paw: 0.85 }, // in piedi, con una zampa avanti
   pee: { arch: 0.8, r: 0.55, f: 1.08, rz: 0.12, fz: 0, head: 0.1 },
   su: { r: 0.95, f: 1, rz: 0.3, fz: 0.45, head: 0.1, neck: 0.15, up: 1, arch: 0.25 },
   duck: { r: 0.94, f: 0.8, rz: 0, fz: 0.05, head: -0.1, neck: 0.85, tuck: 1 }, // testa e coda basse, per passare dalla porticina
@@ -126,7 +126,7 @@ export class Dog {
     this.root = new THREE.Group();
     this.pose = 'stand';
     this.k = { arch: 0, up: 0, r: 1, f: 1, rz: 0, fz: 0, head: 0, neck: 0, paw: 0, roll: 0, tuck: 0 };
-    this.look = null; this.joy = 0.4; this.shut = 0; this.gait = 0; this.speed = 0;
+    this.look = null; this.joy = 0.4; this.shut = 0; this.smile = 0; this.slap = 0; this.gait = 0; this.speed = 0;
     this.pant = 0; this.jaw = 0; this.tilt = 0; this.t = Math.random() * 9; this.blink = 2; this.yap = 0; this.flip = 0; this.hop = 0; this.bend = 0; this.worm = null; this.wormK = 0; this.land = null; this.lean = 0; this.wagP = Math.random() * 6; this.wagA = 0.2; this.puff = 0; this.arms = null; this.armK = 0; this.armAt = [[0, 0, 0], [0, 0, 0]]; this.dirtU = { value: 0 }; this.gapeU = { value: 0 }; this.cross = 0; this.crossK = 0; this.moodU = { value: new THREE.Vector2() }; this.outfit = {};
     this.build(breed, stage, coat);
   }
@@ -400,7 +400,7 @@ put(er, eyeball(er, F.ir, icy), 0, 0.62);
       let fz = base + (l.hind ? k.rz : k.fz) * leg + Math.cos(ph) * leg * 0.55 * run;
       let fy = l.sole + Math.max(0, -Math.sin(ph)) * leg * 0.4 * run;
       const gy = land ? Math.max(under(land.step, fz), (l.hind ? gr : gf) - leg * 0.7) : 0; fy += gy;
-      if (!l.hind && l.s > 0 && k.paw > 0.01) { fz += k.paw * leg * 0.95; fy += k.paw * (hy * 0.72 + Math.sin(t * 5) * leg * 0.06); }
+      if (!l.hind && l.s > 0 && k.paw > 0.01) { fz += k.paw * leg * 0.95; fy += k.paw * (hy * 0.72 + Math.sin(t * 5) * leg * 0.06) * (1 - this.slap) + this.slap * 0.02; } // `slap`: la zampa alzata scende di colpo
       if (k.roll > 0.01) {
         const kick = Math.sin(t * 7 + ph) * leg * 0.12 * this.joy;
         fy = fy + (hy * 0.35 + kick - fy) * k.roll; fz += k.roll * leg * (l.hind ? 0.1 : 0.2);
@@ -448,7 +448,8 @@ put(er, eyeball(er, F.ir, icy), 0, 0.62);
     this.yap -= dt;
     this.blink -= dt;
     if (this.blink < -0.13) this.blink = 1.5 + Math.random() * 4;
-    const shut = this.pose === 'sleep' || this.shut > 0.5, sleepy = this.pose === 'sleep';
+    this.smile = Math.max(0, this.smile - dt); // occhietti felici, per i secondi che gli dai
+    const shut = this.pose === 'sleep' || this.shut > 0.5 || this.smile > 0, sleepy = this.pose === 'sleep';
     for (const e of this.eyes) {
       e.open.visible = !shut; e.arc.visible = shut;
       e.arc.rotation.z = sleepy ? Math.PI : 0;

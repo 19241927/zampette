@@ -286,3 +286,9 @@ test('il distributore c\'è solo se lo vuoi', () => {
   const c = new Care({ xp: 9000, last: 0, home: { food: {}, owned: ['up:dispenser'] } }); assert.ok(!c.feeds); c.home.feeder = true; assert.ok(c.feeds);
   assert.ok(!trial(Care.adopt('golden', 'A', 0), 0).feeds);
 });
+
+test('il piatto preferito si scopre a indizi', () => {
+  const c = new Care({ breed: 'golden' }), [a] = RECIPES[c.trait.loves].sets[0], near = Object.keys(RECIPES).find((d) => d !== c.trait.loves && RECIPES[d].sets[0].includes(a));
+  assert.equal(c.taste(c.trait.loves), 'ama'); assert.equal(c.taste('poltiglia'), 'ok'); assert.equal(c.taste(near), 'si');
+  assert.equal(c.hint('poltiglia'), false); assert.equal(c.hint(near), true); assert.ok(c.clue.includes(a)); c.loved = true; assert.equal(c.hint(near), false);
+});

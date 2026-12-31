@@ -428,6 +428,11 @@ export function makeRoom(style = STYLE) {
   const wet = new THREE.MeshStandardMaterial({ color: '#f6e383', roughness: 0.15, transparent: true, opacity: 0.85 });
   for (const [x, z, r] of [[0, 0, 0.15], [0.13, 0.05, 0.09], [-0.11, 0.08, 0.1], [-0.03, -0.12, 0.08]]) { const m = cyl(pee, r, r, 0.004, 20, wet, x, r * 0.02, z); m.castShadow = false; }
 
+  // La poltiglia tornata su: resta lì finché non lo pulisci
+  const sick = group(scene), goo = new THREE.MeshStandardMaterial({ color: '#cdbf6a', roughness: 0.3 }); sick.visible = false;
+  for (const [x, z, r] of [[0, 0, 0.13], [0.11, 0.04, 0.075], [-0.1, 0.06, 0.085], [-0.03, -0.1, 0.07], [0.07, -0.08, 0.05]]) cyl(sick, r, r * 1.06, 0.008, 20, goo, x, 0.002 + r * 0.02, z).castShadow = false;
+  [[0.03, 0.03], [-0.06, 0.04], [0.09, 0.03], [-0.02, -0.07], [0.04, -0.04], [-0.1, 0.07], [0, 0.09]].forEach(([x, z], i) => { const m = cyl(sick, 0.013, 0.016, 0.016, 7, new THREE.MeshStandardMaterial({ color: i % 2 ? '#e39a4e' : '#a9b35a', roughness: 0.5 }), x, 0.012, z); m.castShadow = false; m.rotation.y = i; });
+
   const col = (a, b, u) => new THREE.Color(a).lerp(new THREE.Color(b), u);
   // Quello che non si muove mai diventa un pezzo unico
   melt(scene); melt(door); melt(g, true); for (const o of [cn, fr, ...parts.stools]) melt(o, true); for (const o of leaves) melt(o, true, [o.userData.foot]); melt(crate);
@@ -449,7 +454,7 @@ export function makeRoom(style = STYLE) {
     look(wall, floor, tint) { paint(wall); setFloor(floor); seats.color.set(tint || style.stools.seat); }, upgrade,
     /** Quanto è spinta la porticina: 1 verso fuori, -1 verso dentro. */
     push(v) { swing = v; }, get flap() { return flap; }, flapZ: DZ - (DW / 2 - 0.04) + (DW / 2 - 0.045) / 2,
-    scene, power, toy, parts, serve, bowl: fillBowl, water: fillWater, bag: holdBag, setBed, setBowl, cooking, prep, potAt, puddle, pee, damp, setKennel, get kennel() { return !!kennel; }, doorOpen: false,
+    scene, power, toy, parts, serve, bowl: fillBowl, water: fillWater, bag: holdBag, setBed, setBowl, cooking, prep, potAt, puddle, pee, sick, damp, setKennel, get kennel() { return !!kennel; }, doorOpen: false,
     /** Porta e luce, secondo l'ora vera; `yard` porta le ombre in giardino. */
     light(hour, dt, yard) { damp.step(dt);
       open += ((this.doorOpen ? 1 : 0) - open) * Math.min(1, dt * 5);
