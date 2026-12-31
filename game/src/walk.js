@@ -122,7 +122,7 @@ export class Walk {
 
   // ——— che cosa fa ———
   *stroll() {
-    const from = this.dist, far = this.plan.length ? 3 : rnd(4, 7.5), luck = this.care.trait.habit === 'sniff' ? 0.7 : 0.42, known = new Set(this.street.spots.filter((s) => s.z > this.pos.z - 1.4)); let still = 0, seen = false;
+    const from = this.dist, far = this.plan.length ? 3 : rnd(4, 7.5), luck = this.care.trait.habit === 'sniff' ? 0.5 : 0.28, known = new Set(this.street.spots.filter((s) => s.z > this.pos.z - 1.4)); let still = 0, seen = false;
     while (true) {
       this.follow(1.35); const { dog } = this;
       if (!this.onward) {
@@ -132,7 +132,7 @@ export class Walk {
       if (still) { still = 0; seen = false; dog.look = null; dog.pose = 'stand'; dog.tilt = 0; }
       if (this.dist > this.nextMeet) { this.name = 'incontro'; return yield* this.meet(); }
       const wet = this.street.spots.find((s) => s.kind === 'pozzanghera' && !s.wet && Math.abs(s.z - this.pos.z) < 0.2 && Math.abs(s.x - this.pos.x) < 0.34); if (wet) { wet.wet = wet.used = true; this.splash(wet, 1); this.rouse(wet, 0.3); }
-      for (const s of this.street.spots) if (!s.used && !known.has(s) && s.z > this.pos.z - 2.1 && s.z < this.pos.z - 0.8) { known.add(s); if (s.kind !== 'pozzanghera' && Math.random() < 0.1 && this.rouse(s, 1)) { s.used = true; this.name = 'guarda'; return yield* this.watch(); } if (Math.random() < luck || (!this.sniffs && this.dist > 3)) { this.name = 'annusa'; return yield* this.sniff(s); } }
+      for (const s of this.street.spots) if (!s.used && !known.has(s) && s.z > this.pos.z - 2.1 && s.z < this.pos.z - 0.8) { known.add(s); if (this.rested) { this.rested = false; continue; } if (s.kind !== 'pozzanghera' && Math.random() < 0.1 && this.rouse(s, 1)) { s.used = this.rested = true; this.name = 'guarda'; return yield* this.watch(); } if (Math.random() < luck || (!this.sniffs && this.dist > 3)) { this.rested = true; this.name = 'annusa'; return yield* this.sniff(s); } }
       if (this.dist - from > far) {
         const s = this.skill, bag = [['tira', 0.62 * (1 - s) + 0.05], ['fermo', 0.2 * (1 - s * 0.8)], ['guarda', 0.25 + s * 0.5]]; let r = Math.random() * bag.reduce((a, b) => a + b[1], 0), k = this.plan.shift(); if (!k) for (const [q, w] of bag) if ((r -= w) < 0) { k = q; break; } this.name = k || 'guarda';
         return yield* this[{ tira: 'pull', fermo: 'stuck', guarda: 'glance' }[this.name]]();
@@ -198,9 +198,9 @@ export class Walk {
   }
   /** Forse da lì sbuca qualcuno. Mai due insieme. */
   rouse(s, odds) {
-    const kind = LIVES[s.kind]; if (!kind || this.wild.length || Math.random() > odds) return false; const { io, care } = this, met = care.home.met ??= {}, new1 = !met[kind]; met[kind] = (met[kind] || 0) + 1;
+    const kind = s.kind === 'albero' && Math.random() < 0.55 ? 'scoiattolo' : LIVES[s.kind]; if (!kind || this.wild.length || Math.random() > odds * (kind === 'topo' || kind === 'rana' ? 0.5 : 1)) return false; const { io, care } = this, met = care.home.met ??= {}, new1 = !met[kind]; met[kind] = (met[kind] || 0) + 1;
     this.wild.push(spawn(this.scene, kind, s.x, s.z + (kind === 'uccellini' ? 0 : 0.05), () => { io.sound('flutter'); io.hearts(1); care.gain(12); io.changed(); io.say(`Si è posata sul naso di ${care.name}!`); this.landed = 1.9; })); if (kind === 'uccellini') this.wild[0].g.position.y = s.kind === 'albero' ? 1.1 : 0.55; if (kind === 'farfalla') this.wild[0].g.position.y = 0.4;
-    io.sound({ topo: 'mouse', rana: 'croak', uccellini: 'tweet', farfalla: 'flutter', riccio: 'sniff' }[kind]); if (new1 || Math.random() < 0.4) io.say(WORDS[kind][new1 ? 0 : 1]); if (new1 && kind !== 'rana') care.gain(6); return true;
+    io.sound({ topo: 'mouse', rana: 'croak', uccellini: 'tweet', farfalla: 'flutter', riccio: 'sniff', scoiattolo: 'mouse' }[kind]); if (new1 || Math.random() < 0.4) io.say(WORDS[kind][new1 ? 0 : 1]); if (new1 && kind !== 'rana') care.gain(6); return true;
   }
   /** Il cane si stupisce: un saltello indietro, poi lo segue con gli occhi. */
   *watch() {

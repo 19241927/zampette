@@ -2,7 +2,7 @@
 import { FOODS, RECIPES } from './kitchen.js';
 
 const g = (name, level, extra) => ({ name, level, price: 25 + level * 15, ...extra });
-const H = (price) => ({ late: true, price }), HOUSE = /^(floor|decor|up):/;
+const H = (price) => ({ late: true, price }), HOUSE = /^(floor|decor|up|yard):/;
 /** `level`: livello allenatore da cui può arrivare in negozio. `late`: aggiunto dopo, non regalato a chi giocava già. */
 export const GOODS = {
   'neck:bandana': g('Bandana', 1), 'neck:papillon': g('Papillon', 2), 'neck:sciarpa': g('Sciarpa', 1, { late: true }),
@@ -13,6 +13,7 @@ export const GOODS = {
   'towel:righe': g('Asciugamano a righe', 1, { late: true }), 'towel:zampine': g('Asciugamano a zampine', 2, { late: true }), 'towel:nuvola': g('Asciugamano nuvola', 3, { late: true }), 'towel:orsetto': g('Asciugamano orsetto', 4, { late: true }),
   'floor:noce': g('Pavimento di noce', 2, H(80)), 'floor:grigio': g('Pavimento grigio', 5, H(130)), 'floor:ciliegio': g('Pavimento di ciliegio', 8, H(180)),
   'decor:pianta': g('Pianta', 1, H(45)), 'decor:tappeto': g('Tappeto rotondo', 2, H(65)), 'decor:mensola': g('Mensola dei tesori', 3, H(80)), 'decor:lucine': g('Lucine', 4, H(95)), 'decor:ritratto': g('Ritratto del tuo cane', 5, H(120)), 'decor:pouf': g('Pouf', 6, H(130)), 'decor:lampada': g('Lampada', 7, H(150)),
+  'yard:casetta': g('Cuccia da giardino', 2, H(85)),
   'up:ciotolona': g("Ciotola dell'acqua grande", 2, H(70)), 'up:porticina': g('Porticina per il giardino', 4, H(140)), 'up:dispenser': g('Distributore di crocchette', 6, H(220)),
   'sponge:cuore': g('Spugna a cuore', 1, { late: true }), 'sponge:nuvola': g('Spugna a nuvola', 2, { late: true }), 'sponge:zampa': g('Spugna a zampetta', 3, { late: true }),
 };

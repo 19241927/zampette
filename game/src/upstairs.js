@@ -6,31 +6,14 @@ import { lights, paw, planks, flooring, paintable, SUN, PLACES, RUGS_AT } from '
 
 const soft = (c, o) => mat(c, { flatShading: false, ...o }), lerp = (a, b, u) => new THREE.Color(a).lerp(new THREE.Color(b), u);
 const LOOK = {
-  zerbino: { w: 0.66, h: 0.4, n: [8, 5], c: ['#7f9a86', '#c3d2c0', '#9fb0a4'] },
   scendiletto: { w: 1.0, h: 0.66, n: [10, 7], c: ['#5f7fa8', '#f1ead6', '#8aa6c8'] }, tappetino: { w: 0.8, h: 0.5, n: [9, 6], c: ['#e08c9c', '#fff3ee', '#f0b3bd'] },
 };
 
-/** Un tappeto fatto di quadretti: se il cane lo morde ne spariscono un po'. */
+/** Un tappeto fatto di quadretti. */
 export function makeRug(scene, id) {
-  const { w, h, n: [nx, nz], c } = LOOK[id], [x, z] = RUGS_AT[id], g = group(scene, x, 0, z), N = nx * nz, sx = w / nx, sz = h / nz;
-  const cells = new THREE.InstancedMesh(new THREE.BoxGeometry(sx * 0.985, 0.02, sz * 0.985), new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true }), N); cells.receiveShadow = true; cells.frustumCulled = false; g.add(cells);
-  const at = (i) => [i % nx, Math.floor(i / nx)], rnd = (i) => { const q = Math.sin(i * 127.1 + nx) * 43758.5453; return q - Math.floor(q); };
-  for (let i = 0; i < N; i++) { const [a, b] = at(i), edge = !a || !b || a === nx - 1 || b === nz - 1; cells.setColorAt(i, new THREE.Color(edge ? c[0] : (a + b) % 2 ? c[1] : c[2])); }
-  // Prima sparisce l'angolo davanti a sinistra, poi buchi un po' dappertutto
-  const order = [...Array(N).keys()].sort((i, j) => { const d = (k) => { const [a, b] = at(k); return Math.hypot(a, (nz - 1 - b) * 1.15) + rnd(k) * 1.3; }; return d(i) - d(j); }), few = Math.round(N * 0.17), wild = [...order.slice(0, few), ...order.slice(few).sort((i, j) => rnd(i + 5) - rnd(j + 5))].slice(0, Math.round(N * 0.6));
-  const tufts = group(g); for (let i = 0; i < 9; i++) { const t = ball(tufts, 0.022 + rnd(i) * 0.016, c[i % 3], (rnd(i + 20) - 0.7) * w * 1.05, 0.02, (rnd(i + 40) - 0.2) * h * 1.05, 0); t.castShadow = false; t.scale.y = 0.6; }
-  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), s = new THREE.Vector3();
-  return {
-    id, w, h, at: [x, z], level: 0,
-    /** `level`: 0 intero, 1 morsicato, 2 distrutto; `sewn` da 0 a 1 mentre lo ricuci. */
-    set(level, sewn = 0) {
-      this.level = level; const gone = level === 2 ? wild : level ? order.slice(0, Math.ceil(few * (1 - sewn))) : [], out = new Set(gone);
-      for (let i = 0; i < N; i++) { const [a, b] = at(i), k = level === 2 ? 1 : 0; p.set((a + 0.5) * sx - w / 2 + (rnd(i) - 0.5) * 0.05 * k, 0.01 + rnd(i + 9) * 0.004 * k, (b + 0.5) * sz - h / 2 + (rnd(i + 3) - 0.5) * 0.05 * k); q.setFromAxisAngle(up, (rnd(i + 7) - 0.5) * 0.9 * k); cells.setMatrixAt(i, m.compose(p, q, s.setScalar(out.has(i) ? 0 : 1))); }
-      cells.instanceMatrix.needsUpdate = true; tufts.children.forEach((t, i) => { t.visible = level === 2 || (level === 1 && i < 5 * (1 - sewn)); });
-    },
-    /** Il punto del pavimento è sul tappeto? */
-    under(v) { return Math.abs(v.x - x) < w / 2 + 0.06 && Math.abs(v.z - z) < h / 2 + 0.06; },
-  };
+  const { w, h, n: [nx, nz], c } = LOOK[id], [x, z] = RUGS_AT[id], N = nx * nz, sx = w / nx, sz = h / nz, m = new THREE.Matrix4();
+  const cells = new THREE.InstancedMesh(new THREE.BoxGeometry(sx * 0.985, 0.02, sz * 0.985), new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true }), N); cells.receiveShadow = true; cells.frustumCulled = false; scene.add(cells);
+  for (let i = 0; i < N; i++) { const a = i % nx, b = Math.floor(i / nx), edge = !a || !b || a === nx - 1 || b === nz - 1; cells.setColorAt(i, new THREE.Color(edge ? c[0] : (a + b) % 2 ? c[1] : c[2])); cells.setMatrixAt(i, m.makeTranslation(x + (a + 0.5) * sx - w / 2, 0.01, z + (b + 0.5) * sz - h / 2)); }
 }
 
 /** Scatola della stanza, porta aperta sul pianerottolo e luce secondo l'ora. */
@@ -123,14 +106,14 @@ export function makeBedroom() {
   const doors = [-1, 1].map((s) => { const h = group(a, -0.29, 1.02, s * 0.435); box(h, 0.03, 1.75, 0.42, '#fffaf0', 0, 0, -s * 0.21); box(h, 0.012, 1.5, 0.28, '#f3ead8', -0.018, 0, -s * 0.21).castShadow = false; ball(h, 0.022, WD, -0.03, -0.02, -s * 0.385, 1); return { h, s }; }); let ajar = 0, want = 0; box(a, 0.5, 0.05, 1.0, '#c99a66', 0, 2.0, 0);
   flat(0.3, 0.36, 0.025, WD, -0.22, 1.62, B + 0.015); flat(0.24, 0.3, 0.01, '#fffaf0', -0.22, 1.62, B + 0.03); paw(scene, '#d98a70', -0.22, 1.62, B + 0.037, 0.75);
   // Quanto affonda la coperta dove la tocchi
-  let dent = 0; const shoes = [-1, 1].map((s) => slipper(scene, s));
+  let dent = 0; const shoes = [-1, 1].map((s) => slipper(scene, s)); makeRug(scene, 'scendiletto');
   return {
     scene, power, shoes, light(hour, dt = 0) { light(hour, dt); curtains(Math.min(dt, 0.04)); ajar += (want - ajar) * Math.min(1, dt * 5); for (const { h, s } of doors) h.rotation.y = s * ajar * 1.9; if (dent > 0.001) { dent *= Math.exp(-dt * 7); quilt.scale.y = 1 - 0.3 * dent * Math.cos((1 - dent) * 9); } },
     /** Apre o chiude l'armadio. */
     wardrobe(on) { want = on ? 1 : 0; }, press() { dent = 1; },
     /** Un colpetto alla tenda dal lato `s`, oppure la si sposta di `dx`. */
     sway(x, k = 1) { const d = drapes[x < 0.72 ? 0 : 1]; d.v += (Math.random() < 0.5 ? -1 : 1) * k; }, slide(i, dx) { const d = drapes[i], was = d.to; d.to = Math.max(0.24, Math.min(0.72, d.to - d.s * dx)); d.v += dx * 9; return Math.abs(d.to - was); },
-    rugs: [makeRug(scene, 'scendiletto')], look(wall, floor, tint, _, drape, frame) { sash.color.set(frame || trim); paint(wall); setFloor(floor); cloth.color.set(tint || '#7f97c4'); cotton.color.set(drape || '#f0c9a8'); },
+    look(wall, floor, tint, _, drape, frame) { sash.color.set(frame || trim); paint(wall); setFloor(floor); cloth.color.set(tint || '#7f97c4'); cotton.color.set(drape || '#f0c9a8'); },
   };
 }
 
@@ -138,7 +121,7 @@ export function makeBedroom() {
 export const PERCH = [-0.52, 0, -1.62];
 
 export function makeBath(towel = 'azzurro', sponge = 'classica') {
-  const { sash, trim, power, scene, flat, pane, lamp, light, B, W, paint, tile } = shell({ wall: '#f4ead8', floor: ['#f7f4ea', '#a9cfc9'], tiles: true });
+  const { sash, trim, power, scene, flat, pane, lamp, light, B, W, paint, tile } = shell({ wall: '#f4ead8', floor: ['#f7f4ea', '#a9cfc9'], tiles: true }); makeRug(scene, 'tappetino');
   const dado = new THREE.MeshStandardMaterial({ color: '#bfe0da', flatShading: true, roughness: 0.9 }); flat(W + 0.75, 1.1, 0.03, dado, (W - 0.75) / 2, 0.55, B + 0.012); for (let i = 1; i < 11; i++) flat(0.008, 1.1, 0.004, '#fffaf0', -0.75 + i * 0.214, 0.55, B + 0.03); for (let i = 1; i < 5; i++) flat(W + 0.75, 0.008, 0.004, '#fffaf0', (W - 0.75) / 2, i * 0.22, B + 0.03); flat(W + 0.75, 0.04, 0.05, '#fffaf0', (W - 0.75) / 2, 1.12, B + 0.02); lamp.position.set(-0.3, 2.2, -0.6);
   // Vasca con i piedini
   const [tx, tz] = PLACES.bagno.tub, t = tubAt(scene, tx, tz);
@@ -178,7 +161,7 @@ export function makeBath(towel = 'azzurro', sponge = 'classica') {
   const foam = group(scene), ballGeo = new THREE.IcosahedronGeometry(1, 1), white = new THREE.MeshStandardMaterial({ color: '#ffffff', flatShading: false, roughness: 0.6, emissive: '#cfe6ee', emissiveIntensity: 0.25 }), brown = new THREE.MeshStandardMaterial({ color: '#f1e4cf', roughness: 0.6, emissive: '#e8d6b8', emissiveIntensity: 0.22 }), fresh = new THREE.Color('#8fd6ea'), murky = new THREE.Color('#a68a66');
   return {
     scene, power, light(hour, dt = 0) { light(hour, dt); basin(dt); sink(dt); liftV = (liftV + (lifted * 1.72 - lift) * dt * 60) * Math.exp(-dt * 7); lift = Math.max(0, lift + liftV * Math.min(dt, 0.04)); hinge.rotation.z = -lift; if (hung) { swing.v = (swing.v - swing.a * 50 * dt) * Math.exp(-dt * 2.4); swing.a += swing.v * dt; hung.rotation.x = Math.max(0, Math.abs(swing.a)) * 0.6; hung.rotation.z = swing.a * 0.35; } if (duckV) { duckV = Math.max(0, duckV - dt * 1.6); duck.position.y += Math.sin(duckV * 14) * 0.022 * duckV; } },
-    rugs: [makeRug(scene, 'tappetino')], setSponge,
+    setSponge,
     /** Alza o abbassa la tavoletta. */
     lid() { lifted = 1 - lifted; return !!lifted; }, trickle() { if (tapT < 1.2) return false; tapT = 0; return true; }, flap() { swing.v += 2.2; }, bob() { duckV = 1; },
     /** Scarica l'acqua sporca e riempie con quella pulita. */

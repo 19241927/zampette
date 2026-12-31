@@ -10,11 +10,14 @@ export const NEEDS = { fame: 'Pappa', gioco: 'Gioco', coccole: 'Coccole', pulito
 // `rate`: quanto in fretta cala ogni bisogno a quell'età. `grow`: quanta cura serve per passare alla successiva.
 export const STAGES = [
   { name: 'Cucciolo', rate: { fame: 1.2, gioco: 0.8, coccole: 1.3, pulito: 0.8 }, grow: 750,
-    intro: 'È piccolo: mangia spesso, vuole tante coccole e deve ancora imparare a fare la pipì in giardino.' },
+    intro: 'È piccolo e deve ancora imparare tutto.',
+    can: ['Mangia spesso e vuole <b>tante coccole</b>', 'La <b>pipì</b> gli scappa: aprigli la porta del giardino in tempo', 'Può imparare <b>Seduto</b> e <b>Zampa</b>', 'Le <b>scale</b> sono troppo alte: lo porti su in braccio'] },
   { name: 'Adolescente', rate: { fame: 1, gioco: 1.6, coccole: 0.8, pulito: 1.1 }, grow: 1700,
-    intro: 'Ha energia da vendere e ruba i calzini. Ora può imparare comandi nuovi!' },
+    intro: 'Ha energia da vendere, e un po\' la testa tra le nuvole.',
+    can: ['Vuole <b>giocare</b> molto più di prima', 'È l\'età dei <b>guai</b>: ruba i calzini e mordicchia il letto. Se lo becchi sul fatto toccalo, così impara', 'Può vincere la paura delle <b>scale</b>', 'Può imparare <b>Giù</b>, <b>Parla</b> e <b>Gira</b>'] },
   { name: 'Adulto', rate: { fame: 0.8, gioco: 0.8, coccole: 0.9, pulito: 0.8 }, grow: Infinity,
-    intro: 'È diventato grande e più tranquillo. È pronto per i comandi più difficili!' },
+    intro: 'Si è tranquillizzato, rispetto a quando era adolescente.',
+    can: ['<b>Riposa di più</b> e gioca meno', 'Basta calzini rubati, e quasi <b>nessun guaio</b>', 'Può imparare <b>Rotola</b> e <b>Bang!</b>', 'Se compri la <b>porticina</b>, impara a uscire in giardino da solo'] },
 ];
 
 // Voci dei menu. `later`: si vede solo un punto interrogativo, il modo per sbloccarle è ancora da decidere.
@@ -35,7 +38,7 @@ const ENOUGH = 60;
 /** Livello allenatore per il bagno al piano di sopra. */
 export const BATH_LEVEL = 3;
 /** Le cose che può mordicchiare: dove sono e quanto costa ricomprarle. */
-export const RUGS = { zerbino: { name: 'lo zerbino', place: 'sotto', price: 12 }, scendiletto: { name: 'lo scendiletto', place: 'camera', price: 18 }, tappetino: { name: 'il tappetino del bagno', place: 'bagno', price: 15 } };
+export const BITTEN = { letto: { name: 'il tuo letto', place: 'camera', price: 18 }, cuccia: { name: 'la sua cuccia', place: 'sotto', price: 12 } };
 const START = { manzo: 2, carota: 2 }, FOOD_MAX = 9;
 /** Monete per ogni punto: una stellina ne vale due. */
 const COINS = 0.2;
@@ -46,24 +49,24 @@ export const starsOf = (xp) => Math.floor(xp / 10);
 // `BREED_LEVEL`: quando una razza arriva al canile.
 export const BREED_LEVEL = { golden: 1, bassotto: 1, husky: 1, labrador: 2, shiba: 3, beagle: 4, dalmata: 5, carlino: 6, corgi: 7, border: 8, barboncino: 9, pastore: 10, chihuahua: 11, bulldog: 12, samoiedo: 13, sanbernardo: 14 };
 export const TOP_LEVEL = 14;
-/** Il carattere di ogni razza. `rate`: quanto calano i bisogni; `give`: quanto rende una cura; `learn` e `toilet`: quanto impara; `speed`: quanto corre; `habit`: che cosa fa spesso da solo; `loves`: il suo piatto preferito. */
+/** Il carattere di ogni razza. `rate`: quanto calano i bisogni; `give`: quanto rende una cura; `learn` e `toilet`: quanto impara; `speed`: quanto corre; `habit`: che cosa fa spesso da solo; `yard` e `out`: che cosa fa in giardino; `loves`: il suo piatto preferito. */
 export const TRAITS = {
-  golden: { breed: 'Golden retriever', name: 'Coccolone', does: 'Le coccole valgono di più, e viene spesso a chiedertele.', give: { coccole: 1.4 }, habit: 'beg', loves: 'polloverdure' },
-  bassotto: { breed: 'Bassotto', name: 'Dormiglione', does: 'Appena può schiaccia un pisolino, e si stanca poco di stare in casa.', rate: { gioco: 0.7 }, habit: 'nap', loves: 'polpettone' },
-  husky: { breed: 'Husky', name: 'Chiacchierone', does: 'Ulula quando gli va. Ha tanta energia: vuole giocare spesso.', rate: { gioco: 1.3 }, habit: 'howl', loves: 'salmoneriso' },
-  labrador: { breed: 'Labrador', name: 'Golosone', does: 'Ha fame prima degli altri e controlla di continuo la ciotola.', rate: { fame: 1.3 }, give: { fame: 1.15 }, habit: 'food', loves: 'spezzatino' },
-  shiba: { breed: 'Shiba inu', name: 'Indipendente', does: 'Sta bene anche da solo: vuole poche coccole e si sporca poco.', rate: { coccole: 0.6, pulito: 0.75 }, habit: 'pose', loves: 'salmonepatate' },
-  beagle: { breed: 'Beagle', name: 'Fiuto da record', does: 'Annusa ogni angolo e impara in fretta a fare la pipì fuori.', toilet: 1.4, habit: 'sniff', loves: 'umido' },
-  dalmata: { breed: 'Dalmata', name: 'Velocissimo', does: 'Corre più di tutti e ogni tanto parte a razzo per casa.', speed: 1.3, rate: { gioco: 1.2 }, habit: 'zoom', loves: 'pollo' },
-  carlino: { breed: 'Carlino', name: 'Russatore', does: 'Fa tanti pisolini e russa forte. Non si allontana mai molto da te.', rate: { gioco: 0.7 }, habit: 'snore', loves: 'dolcetto' },
-  corgi: { breed: 'Corgi', name: 'Sederino ballerino', does: 'Balla da solo in mezzo alla stanza. Giocare lo rende felicissimo.', give: { gioco: 1.35 }, habit: 'dance', loves: 'risocarne' },
-  border: { breed: 'Border collie', name: 'Genio', does: 'Impara i comandi molto più in fretta degli altri.', learn: 1.6, rate: { gioco: 1.2 }, habit: 'play', loves: 'frittata' },
-  barboncino: { breed: 'Barboncino', name: 'Elegantone', does: 'Resta pulito a lungo e si mette in posa per farsi ammirare.', rate: { pulito: 0.45 }, habit: 'pose', loves: 'vellutata' },
-  pastore: { breed: 'Pastore tedesco', name: 'Ubbidiente', does: 'Impara bene comandi e pipì fuori, e fa la guardia alla porta.', learn: 1.3, toilet: 1.3, habit: 'guard', loves: 'spezzatino' },
-  chihuahua: { breed: 'Chihuahua', name: 'Vocione', does: 'Abbaia a tutto, anche alla porta chiusa. Mangia pochissimo.', rate: { fame: 0.7 }, habit: 'bark', loves: 'verdure' },
-  bulldog: { breed: 'Bulldog francese', name: 'Pigrone', does: 'Vuole giocare poco e dormire molto. Le coccole gli bastano.', speed: 0.85, rate: { gioco: 0.55 }, habit: 'nap', loves: 'polpettone' },
-  samoiedo: { breed: 'Samoiedo', name: 'Nuvola di pelo', does: 'Perde ciuffi ovunque, ma spazzolarlo rende tantissimo.', rate: { pulito: 1.2 }, give: { pulito: 1.5 }, habit: 'shed', loves: 'salmonepatate' },
-  sanbernardo: { breed: 'San Bernardo', name: 'Gigante buono', does: 'Si sdraia vicino a te e resta lì. Mangia parecchio.', speed: 0.85, rate: { fame: 1.2 }, give: { coccole: 1.25 }, habit: 'lean', loves: 'risocarne' },
+  golden: { breed: 'Golden retriever', name: 'Coccolone', does: 'Le coccole valgono di più, e viene spesso a chiedertele.', give: { coccole: 1.4 }, habit: 'beg', yard: 'rotola', out: 'si rotola nell\'erba a pancia in su', loves: 'polloverdure' },
+  bassotto: { breed: 'Bassotto', name: 'Dormiglione', does: 'Appena può schiaccia un pisolino, e si stanca poco di stare in casa.', rate: { gioco: 0.7 }, habit: 'nap', yard: 'scava', out: 'scava buche come un matto', loves: 'polpettone' },
+  husky: { breed: 'Husky', name: 'Chiacchierone', does: 'Ulula quando gli va. Ha tanta energia: vuole giocare spesso.', rate: { gioco: 1.3 }, habit: 'howl', yard: 'ulula', out: 'ulula verso il cielo', loves: 'salmoneriso' },
+  labrador: { breed: 'Labrador', name: 'Golosone', does: 'Ha fame prima degli altri e controlla di continuo la ciotola.', rate: { fame: 1.3 }, give: { fame: 1.15 }, habit: 'food', yard: 'mela', out: 'fa la posta alle mele dell\'albero', loves: 'spezzatino' },
+  shiba: { breed: 'Shiba inu', name: 'Indipendente', does: 'Sta bene anche da solo: vuole poche coccole e si sporca poco.', rate: { coccole: 0.6, pulito: 0.75 }, habit: 'pose', yard: 'posa', out: 'si mette in posa e controlla tutto', loves: 'salmonepatate' },
+  beagle: { breed: 'Beagle', name: 'Fiuto da record', does: 'Annusa ogni angolo e impara in fretta a fare la pipì fuori.', toilet: 1.4, habit: 'sniff', yard: 'scova', out: 'segue le tracce fino all\'albero, e a volte scova lo scoiattolo', loves: 'umido' },
+  dalmata: { breed: 'Dalmata', name: 'Velocissimo', does: 'Corre più di tutti e ogni tanto parte a razzo per casa.', speed: 1.3, rate: { gioco: 1.2 }, habit: 'zoom', yard: 'corri', out: 'corre in tondo a tutta velocità', loves: 'pollo' },
+  carlino: { breed: 'Carlino', name: 'Russatore', does: 'Fa tanti pisolini e russa forte. Non si allontana mai molto da te.', rate: { gioco: 0.7 }, habit: 'snore', yard: 'sole', out: 'si schiaccia un pisolino al sole', loves: 'dolcetto' },
+  corgi: { breed: 'Corgi', name: 'Sederino ballerino', does: 'Balla da solo in mezzo alla stanza. Giocare lo rende felicissimo.', give: { gioco: 1.35 }, habit: 'dance', yard: 'balla', out: 'fa il suo balletto sull\'erba', loves: 'risocarne' },
+  border: { breed: 'Border collie', name: 'Genio', does: 'Impara i comandi molto più in fretta degli altri.', learn: 1.6, rate: { gioco: 1.2 }, habit: 'play', yard: 'corri', out: 'corre in tondo, come se avesse un gregge', loves: 'frittata' },
+  barboncino: { breed: 'Barboncino', name: 'Elegantone', does: 'Resta pulito a lungo e si mette in posa per farsi ammirare.', rate: { pulito: 0.45 }, habit: 'pose', yard: 'posa', out: 'si mette in posa tra i fiori', loves: 'vellutata' },
+  pastore: { breed: 'Pastore tedesco', name: 'Ubbidiente', does: 'Impara bene comandi e pipì fuori, e fa la guardia alla porta.', learn: 1.3, toilet: 1.3, habit: 'guard', yard: 'guardia', out: 'fa la guardia allo steccato', loves: 'spezzatino' },
+  chihuahua: { breed: 'Chihuahua', name: 'Vocione', does: 'Abbaia a tutto, anche alla porta chiusa. Mangia pochissimo.', rate: { fame: 0.7 }, habit: 'bark', yard: 'guardia', out: 'abbaia a tutto quello che passa oltre lo steccato', loves: 'verdure' },
+  bulldog: { breed: 'Bulldog francese', name: 'Pigrone', does: 'Vuole giocare poco e dormire molto. Le coccole gli bastano.', speed: 0.85, rate: { gioco: 0.55 }, habit: 'nap', yard: 'sole', out: 'si schiaccia un pisolino al sole', loves: 'polpettone' },
+  samoiedo: { breed: 'Samoiedo', name: 'Nuvola di pelo', does: 'Perde ciuffi ovunque, ma spazzolarlo rende tantissimo.', rate: { pulito: 1.2 }, give: { pulito: 1.5 }, habit: 'shed', yard: 'rotola', out: 'si rotola nell\'erba e lascia ciuffi', loves: 'salmonepatate' },
+  sanbernardo: { breed: 'San Bernardo', name: 'Gigante buono', does: 'Si sdraia vicino a te e resta lì. Mangia parecchio.', speed: 0.85, rate: { fame: 1.2 }, give: { coccole: 1.25 }, habit: 'lean', yard: 'sole', out: 'si sdraia al fresco e non si muove più', loves: 'risocarne' },
 };
 const oldXpFor = (level) => 50 * (level - 1) * (level + 2);
 /** I primi livelli volano, poi si allungano: il 14 arriva in due o tre settimane. */
@@ -92,7 +95,7 @@ export class Care {
     for (const k in SKILLS) this.skills[k] = Number.isFinite(this.skills[k]) ? clamp(this.skills[k]) : 0;
     this.moves = Object.keys(SPECIALS).filter((k) => (this.moves || []).includes(k)); this.groove = +this.groove || 0; if (!this.moves.includes(this.star)) this.star = this.star === FIRST ? FIRST : this.moves[this.moves.length - 1] || FIRST;
     this.stage = Math.max(0, Math.min(STAGES.length - 1, this.stage | 0));
-    for (const id in this.home.broken) if (!RUGS[id]) delete this.home.broken[id];
+    for (const id in this.home.broken) if (!BITTEN[id]) delete this.home.broken[id];
     // Educazione: i cani già cresciuti sanno più o meno come ci si comporta
     this.manners = Number.isFinite(this.manners) ? clamp(this.manners) : [0, 40, 100][this.stage];
     // Da cucciolo le scale sono troppo alte: si imparano da adolescente, in tre lezioni
@@ -128,7 +131,7 @@ export class Care {
     const h = this.home, s = h.shop, food = FOODS[id], price = (food || GOODS[id]).price;
     if (h.coins < price || !s) return false;
     if (food) { if (!(s.left[id] > 0) || (h.food[id] || 0) >= FOOD_MAX) return false; s.left[id]--; h.food[id] = (h.food[id] || 0) + 1; }
-    else { if (!s.goods.includes(id) || this.owns(id)) return false; h.owned.push(id); const [kind, k] = id.split(':'); if (kind === 'decor') h.decor[k] = 'sotto'; }
+    else { if (!s.goods.includes(id) || this.owns(id)) return false; h.owned.push(id); const [kind, k] = id.split(':'); if (kind === 'decor') h.decor[k] = 'sotto'; if (id === 'yard:casetta') h.kennel = 'corallo'; }
     h.coins -= price; return true;
   }
 
@@ -226,18 +229,18 @@ export class Care {
   /** Può andare in questa stanza? Serve il coraggio di fare le scale, e il bagno deve essere aperto. */
   reach(place, from = 'sotto') { return place === 'sotto' || ((this.stairs || from !== 'sotto') && this.open(place)); }
   open(place) { return place !== 'bagno' || this.level >= BATH_LEVEL; }
-  /** Quanto è tentato di combinare guai: da cucciolo spesso, da educato mai. */
-  get temptation() { return [0.065, 0.045, 0.025][this.stage] * (1 - this.manners / 100); }
+  /** Quanto è tentato di combinare guai: soprattutto da adolescente, da educato mai. */
+  get temptation() { return [0.022, 0.1, 0.012][this.stage] * (1 - this.manners / 100); }
   /** Beccato sul fatto: impara. Vero se da ora non lo fa più. */
   scold() { const was = this.manners; this.manners = clamp(was + 17 * (this.trait.learn || 1)); this.gain(10); return was < 100 && this.manners >= 100; }
   /** Rovina una cosa: 1 morsicata (si ricuce), 2 distrutta (si ricompra). */
   ruin(id, level) { this.home.broken[id] = Math.max(level, this.home.broken[id] || 0); }
   /** Aggiusta. Falso se non bastano le monete. */
-  mend(id) { const h = this.home; if (h.broken[id] === 2) { if (h.coins < RUGS[id].price) return false; h.coins -= RUGS[id].price; } delete h.broken[id]; this.earn(5); return true; }
+  mend(id) { const h = this.home; if (h.broken[id] === 2) { if (h.coins < BITTEN[id].price) return false; h.coins -= BITTEN[id].price; } delete h.broken[id]; this.earn(5); return true; }
   /** Che cosa ha combinato mentre il gioco era chiuso, se ha combinato qualcosa. Gli adulti solo dopo un giorno intero. */
   alone(hours, rnd = Math.random) {
-    const adult = this.stage === 2, list = Object.keys(RUGS).filter((id) => !this.home.broken[id] && this.reach(RUGS[id].place));
-    if (!list.length || rnd() >= (adult ? (hours >= 24 ? 0.6 : 0) : hours >= 5 ? 0.6 * (1 - this.manners / 100) : 0)) return null;
+    const adult = this.stage === 2, list = Object.keys(BITTEN).filter((id) => !this.home.broken[id] && this.reach(BITTEN[id].place));
+    if (!list.length || rnd() >= (adult ? (hours >= 24 ? 0.6 : 0) : hours >= 5 ? [0.3, 0.8][this.stage] * (1 - this.manners / 100) : 0)) return null;
     const id = list[rnd() * list.length | 0]; this.ruin(id, adult ? 2 : 1); return id;
   }
 
@@ -294,7 +297,7 @@ export class Care {
 export function trial(care, now) {
   const c = new Care(JSON.parse(JSON.stringify(care)));
   Object.assign(c, { stage: 2, growth: 0, xp: xpFor(TOP_LEVEL), last: now }); for (const k in SKILLS) c.skills[k] = 100;
-  c.moves = Object.keys(SPECIALS); Object.assign(c.home, { prova: true, decor: Object.keys(c.home.decor).length ? c.home.decor : { pianta: 'sotto', lucine: 'sotto', mensola: 'sotto' }, coins: 5000, owned: Object.keys(GOODS), food: Object.fromEntries(Object.keys(FOODS).map((k) => [k, FOOD_MAX])), ready: { ...c.home.ready, umido: 2, poltiglia: 1 }, tasty: { ...c.home.tasty, umido: 3 } });
+  c.moves = Object.keys(SPECIALS); Object.assign(c.home, { prova: true, decor: Object.keys(c.home.decor).length ? c.home.decor : { pianta: 'sotto', lucine: 'sotto', mensola: 'sotto' }, kennel: c.home.kennel ?? 'corallo', coins: 5000, owned: Object.keys(GOODS), food: Object.fromEntries(Object.keys(FOODS).map((k) => [k, FOOD_MAX])), ready: { ...c.home.ready, umido: 2, poltiglia: 1 }, tasty: { ...c.home.tasty, umido: 3 } });
   return c;
 }
 

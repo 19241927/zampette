@@ -5,6 +5,7 @@ import { FOODS, RECIPES, dishOf } from './kitchen.js';
 import { makeServe } from './serve.js';
 import { makeFeeder, makeFlap } from './decor.js';
 import { makeStain } from './stain.js';
+import { makeTree, makeHouse, TREE, HOUSE, FACE } from './garden.js';
 import { carve, bitOf, bitsFor, makePlating, SEG, yum } from './chef.js';
 
 // Misure della stanza: mezza larghezza, parete di fondo, altezza, e la portafinestra sulla parete destra.
@@ -15,7 +16,7 @@ export const AREA = { x0: -1.55, x1: 1.05, z0: -0.7, z1: 2.7 };
 export const YARD = { x0: WX + 0.9, x1: WX + 3.6, z0: DZ - 1.5, z1: DZ + 1.4 };
 export const SPOTS = { bowl: [-0.4, 0.02], bed: [0.32, 2.25], crate: [-2.09, 2.05], door: [WX, DZ], garden: [WX + 1.9, DZ + 0.2], front: [-0.4, 1.7] };
 /** Cose da aggirare: [x, z, raggio]. */
-export const SOLID = [[...SPOTS.crate, 0.4], [0.62, -0.5, 0.42], [1.2, -0.5, 0.42], [0.66, 0, 0.17], [1.24, 0, 0.17], [-0.4, 0.02, 0.15], [0.04, 0.02, 0.15], [-0.4, -0.31, 0.1], [WX + 3.3, DZ + 0.95, 0.4]];
+export const SOLID = [[...SPOTS.crate, 0.4], [0.62, -0.5, 0.42], [1.2, -0.5, 0.42], [0.66, 0, 0.17], [1.24, 0, 0.17], [-0.4, 0.02, 0.15], [0.04, 0.02, 0.15], [-0.4, -0.31, 0.1], [...TREE, 0.36]];
 /** Le stanze: dove si cammina, che cosa si aggira, da dove si entra. */
 export const PLACES = {
   sotto: { name: 'Soggiorno', where: 'in soggiorno', area: AREA, solid: SOLID, way: [-1.95, -0.3] },
@@ -24,7 +25,7 @@ export const PLACES = {
   camera: { name: 'Camera', where: 'in camera', area: { x0: -1.1, x1: 0.85, z0: -0.15, z1: 1.35 }, solid: [[1.35, 0.42, 0.42]], way: [-1.14, -2.05], bed: [0.72, -0.75, 0.5] },
   bagno: { name: 'Bagno', where: 'in bagno', area: { x0: -0.8, x1: 0.95, z0: -0.5, z1: 1.35 }, solid: [[1.25, 0.6, 0.35], [-1.4, 0.4, 0.35]], way: [-1.14, -2.05], tub: [0.45, -1.62] },
 };
-export const RUGS_AT = { zerbino: [-1.14, B + 0.34], scendiletto: [-0.3, 0.3], tappetino: [0.3, -0.72] };
+export const RUGS_AT = { scendiletto: [-0.3, 0.3], tappetino: [0.3, -0.72] };
 /** Altezza delle scale: salgono verso il fondo, uno scalino ogni venti centimetri. */
 export const rise = (z) => Math.max(0, Math.min(2.62, -0.48 - z));
 /** Il terreno sotto le zampe sulle scale: `line` segue i bordi degli scalini, `step` è lo scalino vero. */
@@ -55,7 +56,7 @@ export const ZOOM = {
 export const COLORS = { corallo: '#d98a70', sole: '#ecbd5a', bosco: '#7fa377', mare: '#7ba0b5', lavanda: '#a68fbd', sabbia: '#c4b199', menta: '#8fc7b0', rosa: '#e3a0b2', notte: '#56618a' };
 export const SHAPES = { ciambella: 'Ciambella', cuscino: 'Cuscino', cesta: 'Cesta' };
 /** Da dove guardi: in casa e affacciato sul giardino. */
-export const EYE = { sotto: [-0.45, 2.12, 4.8], corridoio: [-0.35, 1.72, 2.75], camera: [-0.2, 1.85, 3.75], bagno: [-0.2, 1.85, 3.75], yard: [WX + 0.05, 1.5, DZ] };
+export const EYE = { sotto: [-0.45, 2.12, 4.8], corridoio: [-0.35, 1.72, 2.75], camera: [-0.2, 1.85, 3.75], bagno: [-0.2, 1.85, 3.75], yard: [WX + 0.12, 1.62, DZ] };
 export const SUN = new THREE.Vector3(-1.7, 3.9, 4.2);
 
 // I colori di casa, un gruppo per ogni cosa: qui si aggancerà «Decora».
@@ -114,7 +115,9 @@ export function flooring(scene, areas, base) {
   set(null); return set;
 }
 
+const FIXED = SOLID.length;
 export function makeRoom(style = STYLE) {
+  SOLID.length = FIXED;
   const scene = new THREE.Scene(), l = lights(scene), parts = {};
   scene.background = new THREE.Color('#9ddcf0');
   const flatOn = (p, ...a) => { const m = box(p, ...a); m.castShadow = false; return m; }, flat = (...a) => flatOn(scene, ...a);
@@ -154,9 +157,8 @@ export function makeRoom(style = STYLE) {
     box(g, 0.02, 0.12, 0.09, '#c98f3f', s * (w - 0.035), 1.02, 0); return g;
   });
 
-  // Giardino recintato: prato libero e un albero
+  // Giardino recintato: prato libero, l'albero e lo spazio per la cuccia li mette garden.js
   const B0 = -2.6, g = group(door, -0.72, 0, 2.6), grass = flatOn(g, 22, 0.1, 11, new THREE.MeshStandardMaterial({ color: '#86c06b', roughness: 0.9 }), 0.7, -0.075, B0 - 5.6);
-  { const x = 1.67, z = B0 - 3.3; cyl(g, 0.12, 0.19, 1.5, 8, '#8a5c36', x, 0.7, z); ball(g, 0.85, '#6fb35f', x, 1.95, z); ball(g, 0.55, '#7fc06c', x - 0.65, 1.6, z + 0.2); ball(g, 0.5, '#64a856', x + 0.6, 1.7, z + 0.1); for (let i = 0; i < 6; i++) ball(g, 0.07, '#e8674f', x - 0.6 + (i % 3) * 0.5, 1.55 + (i % 2) * 0.5, z + 0.72, 0); }
   for (const [x, z, c] of [[-1.5, -6.9, 0], [-1.25, -7.1, 1], [-1.7, -7.2, 2], [3.1, -7.1, 1], [3.35, -6.9, 0]]) { cyl(g, 0.01, 0.01, 0.16, 4, '#4f8a4a', x, 0.05, z); ball(g, 0.05, ['#f4c04f', '#f58d9c', '#ffffff'][c], x, 0.15, z, 0); }
   const fence = (x, z, len, turn) => { const f = group(g, x, 0, z); f.rotation.y = turn; const n = Math.round(len / 0.42); for (let i = 0; i <= n; i++) box(f, 0.26, 0.95, 0.05, '#fffaf0', (i - n / 2) * 0.42, 0.42, 0); for (const y of [0.25, 0.68]) box(f, len, 0.09, 0.05, '#efe4cf', 0, y, 0.04); };
   fence(0.72, -7.9, 9.2, 0); fence(-3.9, -5.3, 5.2, Math.PI / 2); fence(5.34, -5.3, 5.2, -Math.PI / 2);
@@ -318,7 +320,7 @@ export function makeRoom(style = STYLE) {
     /** I segni ancora da tagliare, in coordinate del mondo. */
     marksX() { loaf.updateWorldMatrix(true, true); return marks.filter((m, j) => !this.done[j]).map((m) => m.getWorldPosition(new THREE.Vector3()).toArray()); },
     /** Punto del mondo → coordinate sul tagliere. */
-    local(v) { return bd.worldToLocal(v); }, top: 0.97,
+    local(v) { return bd.worldToLocal(v); }, world(x, z) { bd.updateWorldMatrix(true, false); return bd.localToWorld(new THREE.Vector3(x, 0.05, z)); }, top: 0.97,
   };
   prep.show(null);
   const potAt = new THREE.Vector3(-0.16 + PX, 1.03, B + 0.3 + PZ); for (const q of [-1, 1]) { const h = mesh(kt, new THREE.TorusGeometry(0.03, 0.0085, 10, 20, Math.PI), enamel, PX + q * 0.117, 1.012, PZ); h.rotation.set(-Math.PI / 2, 0, -q * Math.PI / 2); h.rotation.set(Math.PI / 2, 0, q > 0 ? -Math.PI / 2 : Math.PI / 2); }
@@ -422,9 +424,9 @@ export function makeRoom(style = STYLE) {
   for (const k in toy) { toy[k].visible = false; scene.add(toy[k]); }
 
   // Pozzanghera da pulire
-  const puddle = group(scene), damp = makeStain(scene, 0.012, 18); puddle.visible = false;
-  const wet = new THREE.MeshStandardMaterial({ color: '#ecc52e', roughness: 0.15, transparent: true, opacity: 0.85 });
-  for (const [x, z, r] of [[0, 0, 0.15], [0.13, 0.05, 0.09], [-0.11, 0.08, 0.1], [-0.03, -0.12, 0.08]]) { const m = cyl(puddle, r, r, 0.004, 20, wet, x, r * 0.02, z); m.castShadow = false; }
+  const puddle = group(scene), pee = group(puddle), damp = makeStain(scene, 0.012, 18); puddle.visible = false;
+  const wet = new THREE.MeshStandardMaterial({ color: '#f6e383', roughness: 0.15, transparent: true, opacity: 0.85 });
+  for (const [x, z, r] of [[0, 0, 0.15], [0.13, 0.05, 0.09], [-0.11, 0.08, 0.1], [-0.03, -0.12, 0.08]]) { const m = cyl(pee, r, r, 0.004, 20, wet, x, r * 0.02, z); m.castShadow = false; }
 
   const col = (a, b, u) => new THREE.Color(a).lerp(new THREE.Color(b), u);
   // Quello che non si muove mai diventa un pezzo unico
@@ -435,13 +437,19 @@ export function makeRoom(style = STYLE) {
     WB.scale.setScalar(own('up:ciotolona') ? 1.24 : 1); if (own('up:dispenser') && !feeder) { feeder = makeFeeder(); feeder.position.set(0, 0, -0.13); bowl.add(feeder); }
     if (own('up:porticina') && (!flap || flap.tall !== tall)) { if (flap) flap.g.removeFromParent(); const q = makeFlap(tall); q.position.set(-DW / 4 + 0.01 - (-(DW / 2 - 0.04)), 0, 0.004); leaves[0].add(q); flap = { g: q, f: q.userData.f, tall }; }
   }
+  makeTree(scene); let kennel = null, plot = null;
+  /** La cuccia sul prato: `color` è il tetto, o null se non c'è; `size` la taglia del cane. */
+  function setKennel(color, size) {
+    if (kennel) { kennel.removeFromParent(); kennel.traverse((o) => o.geometry && o.geometry.dispose()); kennel = null; SOLID.splice(SOLID.indexOf(plot), 1); } if (!color) return;
+    const k = 0.5 + 0.56 * size; kennel = makeHouse(color, k); kennel.position.set(HOUSE[0], 0, HOUSE[1]); kennel.rotation.y = FACE; melt(kennel, true); scene.add(kennel); plot = [...HOUSE, 0.42 * k]; SOLID.push(plot);
+  }
   let open = 0;
   return {
     /** Colori scelti da te: `wall` e `tint` sono colori o null, `floor` il nome di un pavimento. */
     look(wall, floor, tint) { paint(wall); setFloor(floor); seats.color.set(tint || style.stools.seat); }, upgrade,
     /** Quanto è spinta la porticina: 1 verso fuori, -1 verso dentro. */
     push(v) { swing = v; }, flapZ: DZ - DW / 4 + 0.01,
-    scene, power, toy, parts, serve, bowl: fillBowl, water: fillWater, bag: holdBag, setBed, setBowl, cooking, prep, potAt, puddle, damp, doorOpen: false,
+    scene, power, toy, parts, serve, bowl: fillBowl, water: fillWater, bag: holdBag, setBed, setBowl, cooking, prep, potAt, puddle, pee, damp, setKennel, get kennel() { return !!kennel; }, doorOpen: false,
     /** Porta e luce, secondo l'ora vera; `yard` porta le ombre in giardino. */
     light(hour, dt, yard) { damp.step(dt);
       open += ((this.doorOpen ? 1 : 0) - open) * Math.min(1, dt * 5);

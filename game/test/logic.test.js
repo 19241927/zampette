@@ -3,7 +3,7 @@ import { FINDS, pickFind } from '../src/treasures.js';
 import { Battle, BEAT, INTRO, PAUSE, ROUNDS, MOVES, chemistry } from '../src/battle.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Care, trial, swap, pupsOf, BREED_LEVEL, levelOf, isNight, TRAITS, STAGES, NEEDS, SKILLS, RUGS } from '../src/logic.js';
+import { Care, trial, swap, pupsOf, BREED_LEVEL, levelOf, isNight, TRAITS, STAGES, NEEDS, SKILLS, BITTEN } from '../src/logic.js';
 import { PORTRAITS } from '../src/portraits.js';
 import { FOODS, RECIPES, combine } from '../src/kitchen.js';
 import { stockFor, GOODS } from '../src/shop.js';
@@ -205,10 +205,10 @@ test('riconosce i segni anche se tremolanti, grandi o schiacciati', () => {
 
 test('le marachelle: beccato impara, da solo combina guai, e si aggiusta', () => {
   const c = Care.adopt('husky', 'A', 0); assert.deepEqual([c.stairs, c.manners, c.reach('sotto'), c.reach('camera')], [false, 0, true, false]);
-  assert.equal(c.alone(2, () => 0), null); const id = c.alone(6, () => 0); assert.equal(RUGS[id].place, 'sotto'); assert.equal(c.home.broken[id], 1); assert.ok(c.mend(id)); assert.deepEqual(c.home.broken, {});
+  assert.equal(c.alone(2, () => 0), null); const id = c.alone(6, () => 0); assert.equal(BITTEN[id].place, 'sotto'); assert.equal(c.home.broken[id], 1); assert.ok(c.mend(id)); assert.deepEqual(c.home.broken, {});
   for (let i = 0; i < 6; i++) c.scold(); assert.equal(c.manners, 100); assert.equal(c.temptation, 0); assert.equal(c.alone(20, () => 0), null);
   c.stairs = true; assert.ok(c.reach('camera')); assert.ok(!c.reach('bagno')); c.xp = 600; assert.ok(c.reach('bagno'));
-  c.stage = 2; assert.equal(c.alone(20, () => 0), null); const big = c.alone(30, () => 0); assert.equal(c.home.broken[big], 2); c.home.coins = 1; assert.equal(c.mend(big), false); c.home.coins = 100; assert.ok(c.mend(big)); assert.ok(c.home.coins < 100);
+  assert.deepEqual([0, 1, 2].map((stage) => new Care({ stage, manners: 0 }).temptation).map((v, i, l) => v < l[1] || i === 1), [true, true, true]); c.stage = 2; assert.equal(c.alone(20, () => 0), null); const big = c.alone(30, () => 0); assert.equal(c.home.broken[big], 2); c.home.coins = 1; assert.equal(c.mend(big), false); c.home.coins = 100; assert.ok(c.mend(big)); assert.ok(c.home.coins < 100);
   assert.deepEqual([0, 1, 2].map((stage) => new Care({ stage }).manners), [0, 40, 100]); const s = swap(c, Care.adopt('corgi', 'B', 0), 5); assert.equal(s.stairs, false); assert.equal(s.pension[0].stairs, true); assert.equal(new Care(s.pension[0]).stairs, true);
 });
 
@@ -216,7 +216,7 @@ test('i giocattoli: due di partenza, gli altri dal negozietto', () => {
   const c = Care.adopt('corgi', 'A', 0); assert.deepEqual(c.toys, ['palla', 'osso']); c.home.owned.push('toy:orsetto'); c.home.toys = { orsetto: ['camera', 0.1, 0.2, 1] };
   const d = new Care(JSON.parse(JSON.stringify(c))); assert.deepEqual(d.toys, ['palla', 'osso', 'orsetto']); assert.deepEqual(d.home.toys.orsetto, ['camera', 0.1, 0.2, 1]);
   assert.deepEqual(Object.keys(TOYS).filter((k) => !TOYS[k].own).sort(), Object.keys(GOODS).filter((k) => k.startsWith('toy:')).map((k) => k.slice(4)).sort()); assert.deepEqual(Object.keys(POSE).sort(), Object.keys(TOYS).sort());
-  assert.deepEqual(new Care({ stage: 0, home: { ...c.home, broken: { tappeto: 2, zerbino: 1 } } }).home.broken, { zerbino: 1 });
+  assert.deepEqual(new Care({ stage: 0, home: { ...c.home, broken: { zerbino: 2, letto: 1 } } }).home.broken, { letto: 1 });
 });
 
 test('la passeggiata: impara il guinzaglio e tiene i tesori', () => {
@@ -273,5 +273,5 @@ test('la casa: mobili, ciotola grande, distributore e porticina', () => {
   c.needs.fame = 80; c.away(1e9); assert.equal(c.needs.fame, 50); c.needs.fame = 20; c.away(2e9); assert.ok(c.needs.fame <= 20);
   c.home.owned.push('up:porticina'); assert.ok(!c.free && !c.canLearnFlap); c.stage = 2; assert.ok(c.canLearnFlap); c.flap = 3; assert.ok(c.free && !c.canLearnFlap);
   const old = new Care({ xp: 9000, home: { food: {} } }); assert.ok(!old.owns('decor:pianta') && !old.owns('up:porticina')); assert.deepEqual([old.flap, old.home.look, old.home.decor], [0, {}, {}]);
-  for (let d = 0; d < 60; d++) assert.ok(stockFor(d, 3, []).goods.some((k) => /^(floor|decor|up):/.test(k)));
+  for (let d = 0; d < 60; d++) assert.ok(stockFor(d, 3, []).goods.some((k) => /^(floor|decor|up|yard):/.test(k)));
 });

@@ -1,5 +1,6 @@
 // Il negozietto: bancone, cassette, scaffali, e il commesso dietro il banco (il tendone gli copre la faccia).
 import * as THREE from 'three';
+import { makeHouse } from './garden.js';
 import { TOYS, makeToy } from './toys.js';
 import { mat, mesh, group, box, cyl, ball } from './shapes.js';
 import { lights, paw, COLORS, FLOORS } from './room.js';
@@ -36,10 +37,10 @@ function goods(g, id, dog) {
     else { const basket = k === 'cesta'; cyl(s, 0.48, 0.52, 0.1, 20, basket ? '#b9824c' : '#a3937f', 0, 0.05, 0); cyl(s, 0.42, 0.42, 0.05, 20, basket ? '#c4b199' : '#fff3dd', 0, 0.105, 0); for (const y of basket ? [0.1, 0.17, 0.24] : [0.14]) { const t = mesh(s, new THREE.TorusGeometry(0.47, basket ? 0.04 : 0.1, 7, 26, Math.PI * 1.6), smoothMat(basket ? wood : '#c4b199'), 0, y, 0); t.rotation.set(-Math.PI / 2, 0, -Math.PI * 0.7); } }
     s.rotation.x = 0.28; s.position.y = 0.03;
   } else if (kind === 'floor') { for (let i = 0; i < 4; i++) { const b = box(g, 0.24, 0.02, 0.06, FLOORS[k][i], (i % 2) * 0.02 - 0.01, 0.012 + i * 0.021, (i % 2) * 0.02 - 0.01); b.rotation.y = 0.35 + (i % 2) * 0.12; }
-  } else if (kind === 'decor' || kind === 'up') { // un modellino, a misura di bancone
-    const m = kind === 'decor' ? makeDecor(k, { finds: { tennis: 1, pigna: 1, gnomo: 1 }, breed: dog.breed }, 0.5) : k === 'dispenser' ? makeFeeder() : k === 'porticina' ? makeFlap(0.5) : new THREE.Group();
+  } else if (kind === 'decor' || kind === 'up' || kind === 'yard') { // un modellino, a misura di bancone
+    const m = kind === 'yard' ? makeHouse() : kind === 'decor' ? makeDecor(k, { finds: { tennis: 1, pigna: 1, gnomo: 1 }, breed: dog.breed }, 0.5) : k === 'dispenser' ? makeFeeder() : k === 'porticina' ? makeFlap(0.5) : new THREE.Group();
     if (k === 'ciotolona') { cyl(m, 0.15, 0.19, 0.11, 24, smoothMat('#7ba0b5'), 0, 0.055, 0); cyl(m, 0.136, 0.136, 0.012, 24, smoothMat('#8fd6ea'), 0, 0.106, 0); mesh(m, new THREE.TorusGeometry(0.143, 0.017, 6, 24), '#7ba0b5', 0, 0.11, 0).rotation.x = Math.PI / 2; }
-    if (k === 'tappeto') m.rotation.x = 1; const q = new THREE.Box3().setFromObject(m), s = Math.min(0.27 / (q.max.x - q.min.x), 0.25 / (q.max.y - q.min.y)); m.scale.setScalar(s); m.position.set(-(q.max.x + q.min.x) / 2 * s, -q.min.y * s, 0); g.add(m);
+    if (k === 'casetta') m.rotation.y = 0.45; if (k === 'tappeto') m.rotation.x = 1; const q = new THREE.Box3().setFromObject(m), s = Math.min(0.27 / (q.max.x - q.min.x), 0.25 / (q.max.y - q.min.y)); m.scale.setScalar(s); m.position.set(-(q.max.x + q.min.x) / 2 * s, -q.min.y * s, 0); g.add(m);
   } else if (kind === 'towel') { const t = foldedTowel(k, 0.19); t.rotation.set(0.32, -0.35, 0); t.position.y = 0.02; g.add(t);
   } else if (kind === 'sponge') { const t = makeSponge(k).root; t.rotation.set(-0.35, 0.35, 0); t.position.y = 0.085; g.add(t); cyl(g, 0.075, 0.08, 0.014, 20, '#fffdf8', 0, 0.007, 0);
   } else if (kind === 'toy') { const s = group(g, 0, TOYS[k].y * 1.25 + (k === 'frisbee' ? 0.1 : 0), 0); s.scale.setScalar(1.25); s.add(makeToy(k)); s.rotation.set(k === 'frisbee' ? 1.1 : 0, ['papera', 'riccio'].includes(k) ? -0.7 : 0.15, 0);

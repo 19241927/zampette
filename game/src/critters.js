@@ -13,6 +13,7 @@ export const WORDS = {
   rana: ['Una rana! Era la sua pozzanghera.', 'Cra! La rana non ha gradito.'],
   farfalla: ['Una farfalla! Forse vuole posarsi...', 'Ecco la farfalla.'],
   riccio: ['Un riccio! Faceva un pisolino sotto le foglie.', 'Il riccio cambia mucchio di foglie.'],
+  scoiattolo: ['Uno scoiattolo! Scende, controlla e scappa via.', 'Rieccolo, lo scoiattolo. Sempre di corsa.'],
   uccellini: ['Tre uccellini! Volati via.', 'Gli uccellini se ne vanno offesi.'],
 };
 
@@ -36,6 +37,12 @@ const MAKE = {
     const spike = new THREE.ConeGeometry(0.009, 0.045, 5), up = new THREE.Vector3(0, 1, 0), one = new THREE.InstancedMesh(spike, soft('#5b4030'), 70), m = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(); one.frustumCulled = false;
     for (let i = 0; i < 70; i++) { const y = 1 - i / 70 * 1.15, a = i * 2.4, r = Math.sqrt(1 - y * y); v.set(Math.cos(a) * r, y, Math.sin(a) * r - 0.25).normalize(); q.setFromUnitVectors(up, v); m.compose(new THREE.Vector3(v.x * 0.085, 0.07 + v.y * 0.073, v.z * 0.095 - 0.01), q, new THREE.Vector3(1, 1, 1)); one.setMatrixAt(i, m); } g.add(one); return { h };
   },
+  scoiattolo(g) {
+    const c = soft('#cf5f2c'), l = soft('#f6e2c6'), a = group(g), b = pearl(a, 0.06, c, 0, 0.075, 0); b.scale.set(0.82, 1.05, 1.1); pearl(a, 0.045, l, 0, 0.07, 0.022).scale.set(0.8, 1.05, 1.05); const h = group(a, 0, 0.15, 0.05); pearl(h, 0.043, c, 0, 0, 0).scale.z = 1.12; pearl(h, 0.026, l, 0, -0.012, 0.027); pearl(h, 0.008, soft('#43302b'), 0, -0.002, 0.052);
+    for (const s of [-1, 1]) { const e = pearl(h, 0.017, c, s * 0.024, 0.042, -0.006); e.scale.set(0.6, 1.5, 0.5); eye(h, s * 0.026, 0.01, 0.032, 0.009); const q = pearl(a, 0.032, c, s * 0.045, 0.035, -0.012); q.scale.set(0.65, 0.95, 1.2); pearl(a, 0.013, c, s * 0.035, 0.012, 0.045).scale.z = 1.7; const p = pearl(a, 0.013, c, s * 0.024, 0.09, 0.06); p.scale.z = 1.6; }
+    const nut = group(a, 0, 0.095, 0.088); pearl(nut, 0.015, soft('#c98a4a'), 0, 0, 0).scale.y = 1.2; pearl(nut, 0.013, soft('#6b4630'), 0, 0.012, 0).scale.y = 0.6; const t = group(a, 0, 0.05, -0.055);
+    [[0, 0.01, -0.02, 0.028], [0, 0.05, -0.045, 0.037], [0, 0.1, -0.05, 0.044], [0, 0.15, -0.035, 0.043], [0, 0.185, -0.005, 0.032]].forEach(([x, y, z, r], i) => pearl(t, r, i > 2 ? soft('#ea8f56') : c, x, y, z)); a.scale.setScalar(1.35); return { a, t, h };
+  },
   uccellini(g) {
     return { birds: [0, 1, 2].map((i) => {
       const o = group(g, rnd(-0.12, 0.12), 0.3, rnd(-0.12, 0.12)), c = soft(['#8a6a52', '#6f8fa8', '#c98a5a'][i]), b = pearl(o, 0.036, c, 0, 0, 0); b.scale.z = 1.35; pearl(o, 0.027, soft('#f3e2c8'), 0, -0.012, 0.01).scale.z = 1.3; pearl(o, 0.024, c, 0, 0.026, 0.04); const k = cyl(o, 0.0015, 0.007, 0.018, 5, '#f08a3c', 0, 0.023, 0.068); k.rotation.x = Math.PI / 2; for (const s of [-1, 1]) eye(o, s * 0.014, 0.032, 0.054, 0.005);
@@ -48,8 +55,8 @@ const MAKE = {
  * Fa sbucare un animaletto da qui. `step(dt, cane)` lo muove e dice falso quando se n'è andato;
  * `on` riceve 'nose' quando la farfalla si posa sul naso.
  */
-export function spawn(scene, kind, x, z, on) {
-  const g = group(scene, x, 0, z), k = MAKE[kind](g), home = Math.sign(x) || 1; let t = 0, done = false, sat = 0; g.traverse((o) => { if (o.isMesh) o.castShadow = kind !== 'farfalla'; });
+export function spawn(scene, kind, x, z, on, yard) {
+  const g = group(scene, x, 0, z), k = MAKE[kind](g), home = Math.sign(x) || 1; if (yard) g.scale.setScalar(1.7); let t = 0, done = false, sat = 0; g.traverse((o) => { if (o.isMesh) o.castShadow = kind !== 'farfalla'; });
   const go = {
     topo(dt) { // attraversa di corsa la strada, si ferma un attimo sul bordo del marciapiede
       const stop = t > 0.55 && t < 1.15, v = stop ? 0 : 1.9; g.rotation.y = Math.PI / 2 + (stop ? Math.sin(t * 16) * 0.5 : Math.sin(t * 9) * 0.12); g.position.x += v * dt; g.position.y = (g.position.x > 1.36 ? -0.11 : 0) + (stop ? 0 : Math.abs(Math.sin(t * 30)) * 0.012); return g.position.x < 5.5;
@@ -65,14 +72,24 @@ export function spawn(scene, kind, x, z, on) {
     riccio(dt) { // se ne va piano piano verso il prato, con le sue gambette
       const shy = t < 1; k.h.position.z = 0.075 - (shy ? 0.05 * (1 - t) : 0); g.rotation.y = -Math.PI / 2 + Math.sin(t * 2) * 0.12; if (!shy) g.position.x -= dt * 0.2; g.position.y = shy ? 0 : Math.abs(Math.sin(t * 9)) * 0.006; g.rotation.z = shy ? 0 : Math.sin(t * 9) * 0.05; g.scale.setScalar(1.25); return g.position.x > -2;
     },
+    scoiattolo(dt, dog) { // giù dal tronco a testa in giù, uno sguardo in giro, poi via: in giardino torna sull'albero, per strada attraversa
+      const down = 0.9, side = yard ? -0.24 : 0.2, far = yard ? 0.85 : 0.5, look = down + 0.7, { a } = k; k.t.rotation.x = Math.sin(t * 7) * 0.12;
+      if (t < down) { const u = t / down; g.position.set(x + side, 1.25 * (1 - u), z); g.rotation.y = side < 0 ? -Math.PI / 2 : Math.PI / 2; a.rotation.x = Math.PI / 2 * (1 - Math.max(0, u - 0.85) / 0.15); return true; } a.rotation.x = 0;
+      const hop = (v) => { g.position.y = Math.abs(Math.sin(t * 11)) * 0.075; a.rotation.x = Math.cos(t * 11) * 0.22; return v * dt; };
+      if (t < look) { g.position.x += Math.sign(side) * hop(far / 0.7); if (yard) { g.position.z -= dt; g.rotation.y = -Math.PI * 0.75; } return true; }
+      const near = Math.hypot(dog.root.position.x - g.position.x, dog.root.position.z - g.position.z); if (!k.go && (t > look + (yard ? 4.5 : 1.3) || (near < 0.75 && t > look + 0.6))) k.go = t;
+      if (!k.go) { g.position.y = 0; k.h.rotation.y = Math.sin(t * 3) * 0.7; g.rotation.y += Math.sin(t * 1.3) * dt; return true; } k.h.rotation.y = 0;
+      if (!yard) { g.rotation.y = Math.PI / 2; g.position.x += hop(1.7); return g.position.x < 5.5; }
+      const dx = x + side - g.position.x, dz = z - g.position.z, d = Math.hypot(dx, dz); if (d > 0.04 && !k.up) { const m = Math.min(hop(2), d); g.rotation.y = Math.atan2(dx, dz); g.position.x += dx / d * m; g.position.z += dz / d * m; return true; } k.up = 1; g.position.y += dt * 1.7; g.rotation.y = Math.PI / 2; a.rotation.x = -Math.PI / 2; return g.position.y < 1.6;
+    },
     uccellini(dt) { for (const b of k.birds) { if (t < b.wait) continue; b.o.position.y += dt * b.v * 1.3; b.o.position.x += dt * (b.a - home * 0.5); b.o.position.z -= dt * b.v; b.o.rotation.y = Math.PI + b.a; const f = Math.sin(t * 34 + b.a * 9); b.wings[0].rotation.z = -f; b.wings[1].rotation.z = f; } return t < 3.2; },
   }[kind];
   return { kind, g, step(dt, dog) { t += dt; if (!done && !go(dt, dog)) { done = true; g.removeFromParent(); g.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); }); } return !done; } };
 }
 
 /** Gli schizzi delle pozzanghere: gocce che saltano e ricadono. */
-export function makeSplash(scene) {
-  const N = 46, one = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.016, 1), new THREE.MeshStandardMaterial({ roughness: 0.3 }), N), bits = Array.from({ length: N }, () => ({ t: 0, p: new THREE.Vector3(0, -9, 0), v: new THREE.Vector3(), s: 1 })), m = new THREE.Matrix4(), c = new THREE.Color(); one.frustumCulled = false; one.visible = false; scene.add(one); for (let i = 0; i < N; i++) one.setColorAt(i, c.set(i % 3 ? '#8a6a4e' : '#9fcadb')); let live = false;
+export function makeSplash(scene, [one1, two] = ['#8a6a4e', '#9fcadb']) {
+  const N = 46, one = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.016, 1), new THREE.MeshStandardMaterial({ roughness: 0.3 }), N), bits = Array.from({ length: N }, () => ({ t: 0, p: new THREE.Vector3(0, -9, 0), v: new THREE.Vector3(), s: 1 })), m = new THREE.Matrix4(), c = new THREE.Color(); one.frustumCulled = false; one.visible = false; scene.add(one); for (let i = 0; i < N; i++) one.setColorAt(i, c.set(i % 3 ? one1 : two)); let live = false;
   return {
     burst(x, z, n = 22, k = 1) { live = one.visible = true; for (const b of bits) { if (b.t > 0) continue; if (n-- <= 0) return; const a = Math.random() * 6.3, r = rnd(0.35, 1.1) * k; b.t = 1; b.s = rnd(0.5, 1.5); b.p.set(x + Math.cos(a) * 0.08, 0.03, z + Math.sin(a) * 0.08); b.v.set(Math.cos(a) * r, rnd(1, 2.3) * Math.sqrt(k), Math.sin(a) * r); } },
     step(dt) { if (!live) return; live = false; bits.forEach((b, i) => { if (b.t > 0) { live = true; b.v.y -= 7 * dt; b.p.addScaledVector(b.v, dt); if (b.p.y < 0.01) b.t = 0; } m.makeScale(b.s, b.s, b.s).setPosition(b.p); if (b.t <= 0) m.makeScale(0, 0, 0); one.setMatrixAt(i, m); }); one.instanceMatrix.needsUpdate = true; if (!live) one.visible = false; },
