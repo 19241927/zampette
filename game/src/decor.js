@@ -48,8 +48,8 @@ export function makeFeeder() {
 }
 /** La porticina: pannello con lo sportellino che dondola. `h` è l'altezza del passaggio. */
 export function makeFlap(h = 0.6, w = 0.44) {
-  const g = new THREE.Group(), T = '#fffaf0'; for (const s of [-1, 1]) box(g, 0.05, h + 0.05, 0.07, T, s * (w / 2 + 0.015), h / 2 + 0.025, 0); box(g, w + 0.08, 0.06, 0.07, T, 0, h + 0.03, 0); box(g, w + 0.06, 0.03, 0.08, '#c99a66', 0, 0.015, 0);
-  const f = group(g, 0, h, 0); box(f, w - 0.02, h - 0.04, 0.022, smooth('#d98a70'), 0, -(h - 0.04) / 2, 0); for (const s of [-1, 1]) paw(f, T, 0, -h * 0.45, s * 0.013, Math.min(1.3, h * 1.7)).rotation.y = s < 0 ? Math.PI : 0; g.userData.f = f; return g;
+  const g = new THREE.Group(), T = '#fffaf0', full = 0.485, side = (full - w) / 2, top = h > 0.72 ? 1 - h : 0.08; for (const s of [-1, 1]) box(g, side, h, 0.05, T, s * (w / 2 + side / 2), h / 2, 0); box(g, full, top, 0.05, T, 0, h + top / 2, 0); box(g, full, 0.03, 0.07, '#c99a66', 0, 0.02, 0);
+  const f = group(g, 0, h, 0), H = h - 0.045; box(f, w - 0.016, H, 0.022, smooth('#d98a70'), 0, -H / 2 - 0.004, 0); for (const s of [-1, 1]) paw(f, T, 0, -H * 0.53, s * 0.0125, Math.min(0.72, h * 1.15)).rotation.y = s < 0 ? Math.PI : 0; g.userData.f = f; return g;
 }
 
 /** Mette i mobili scelti in una stanza. Restituisce il gruppo, da togliere quando si cambia. */

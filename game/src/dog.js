@@ -77,9 +77,10 @@ const POSES = {
   paw: { r: 0.34, f: 1.14, rz: 0.6, fz: -0.04, head: 0.12, paw: 1, arch: 1 },
   pee: { arch: 0.8, r: 0.55, f: 1.08, rz: 0.12, fz: 0, head: 0.1 },
   su: { r: 0.95, f: 1, rz: 0.3, fz: 0.45, head: 0.1, neck: 0.15, up: 1, arch: 0.25 },
+  duck: { r: 0.94, f: 0.8, rz: 0, fz: 0.05, head: -0.1, neck: 0.85, tuck: 1 }, // testa e coda basse, per passare dalla porticina
   belly: { r: 0.62, f: 0.62, rz: 0.2, fz: 0.25, head: 0.1, neck: 0.95, roll: 1 },
 };
-const KEYS = ['arch', 'up', 'r', 'f', 'rz', 'fz', 'head', 'neck', 'paw', 'roll'];
+const KEYS = ['arch', 'up', 'r', 'f', 'rz', 'fz', 'head', 'neck', 'paw', 'roll', 'tuck'];
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 export const angle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -123,7 +124,7 @@ export class Dog {
   constructor(breed, stage, coat = null) {
     this.root = new THREE.Group();
     this.pose = 'stand';
-    this.k = { arch: 0, up: 0, r: 1, f: 1, rz: 0, fz: 0, head: 0, neck: 0, paw: 0, roll: 0 };
+    this.k = { arch: 0, up: 0, r: 1, f: 1, rz: 0, fz: 0, head: 0, neck: 0, paw: 0, roll: 0, tuck: 0 };
     this.look = null; this.joy = 0.4; this.shut = 0; this.gait = 0; this.speed = 0;
     this.pant = 0; this.jaw = 0; this.tilt = 0; this.t = Math.random() * 9; this.blink = 2; this.yap = 0; this.flip = 0; this.hop = 0; this.bend = 0; this.worm = null; this.wormK = 0; this.land = null; this.lean = 0; this.wagP = Math.random() * 6; this.wagA = 0.2; this.puff = 0; this.arms = null; this.armK = 0; this.armAt = [[0, 0, 0], [0, 0, 0]]; this.dirtU = { value: 0 }; this.gapeU = { value: 0 }; this.outfit = {};
     this.build(breed, stage, coat);
@@ -342,6 +343,7 @@ put(er, eyeball(er, F.ir, icy), 0, 0.62);
     const muzzle = () => { lowest('eat'); return this.mouth.getWorldPosition(new THREE.Vector3()).y; };
     while (this.eatNeck > -0.4 && muzzle() < 0.17) this.eatNeck -= 0.1;
     for (const p in POSES) { this.up = 0; this.lift[p] = 0; const m = lowest(p); this.lift[p] = Math.max(0, 0.002 - m) / this.size; }
+    { this.up = 0; lowest('duck'); const v = new THREE.Vector3(); let top = 0; this.tiltG.traverse((o) => { if (!o.isMesh || !o.visible) return; const n = o.geometry.attributes.position.count; for (let i = 0; i < n; i += 5) top = Math.max(top, o.getVertexPosition(i, v).applyMatrix4(o.matrixWorld).y); }); this.duckTop = top + this.lift.duck * this.size; }
     Object.assign(this, keep); this.up = 0; this.root.position.copy(pos); this.root.rotation.y = rot;
   }
 
@@ -350,7 +352,7 @@ put(er, eyeball(er, F.ir, icy), 0, 0.62);
 
   update(dt) {
     this.t += dt;
-    const p = POSES[this.pose], k = this.k, { L, R, leg, t } = this;
+    const p = POSES[this.low && this.pose === 'stand' ? 'duck' : this.pose], k = this.k, { L, R, leg, t } = this;
     for (const q of KEYS) k[q] = damp(k[q], q === 'neck' && this.pose === 'eat' ? this.eatNeck : p[q] || 0, q === 'roll' ? 6 : 8, dt);
     this.up = damp(this.up, this.lift[this.pose], 8, dt);
 
@@ -369,7 +371,7 @@ put(er, eyeball(er, F.ir, icy), 0, 0.62);
     this.body.position.set(0, cy + breathe, cz);
     this.body.rotation.x = -pitch;
     this.wagP += dt * (4 + this.joy * 7.5); this.wagA = damp(this.wagA, this.pose === 'sleep' ? 0.04 : 0.12 + this.joy * 0.55, 5, dt); const wag = Math.sin(this.wagP) * this.wagA;
-    this.body.rotation.y = wag * 0.07 * this.joy;
+    this.body.rotation.y = wag * 0.07 * this.joy * (1 - k.tuck);
     // La schiena: seduto fa la curva, camminando ondeggia appena, nel verme l'onda la attraversa tutta
     const step = Math.sin(this.gait * 2) * 0.05 * Math.min(1, this.speed), side = Math.sin(this.gait) * 0.07 * Math.min(1, this.speed); let ah = -0.5 * k.arch + step, ac = -0.16 * k.arch - step;
     this.wormK = damp(this.wormK, this.worm === null ? 0 : 1, 10, dt); const wk = this.wormK; let roll0 = null;
@@ -385,7 +387,7 @@ put(er, eyeball(er, F.ir, icy), 0, 0.62);
     const bend = (hind) => { const d = L * 0.4 - this.pv, a = hind ? ah : ac, y = hind ? d * Math.sin(a) : -d * Math.sin(a), z = (hind ? -1 : 1) * (this.pv + d * Math.cos(a)), X = this.body.rotation.x, c = Math.cos(X), n = Math.sin(X); return [this.body.position.y + y * c - z * n, this.body.position.z + y * n + z * c]; }, atH = bend(true), atC = bend(false);
 
     // Pancia all'aria
-    this.tiltG.rotation.z = k.roll * Math.PI * 0.93;
+    this.tiltG.rotation.z = k.roll * Math.PI * 0.93; this.tiltG.scale.x = 1 - k.tuck * Math.max(0, 1 - 0.38 / (R * 2.12 * size)); // i più grossi si stringono un po'
     this.tiltG.position.y = k.roll * (cy + R) + Math.sin(k.roll * Math.PI) * R * 0.4 + this.up;
     // Capriola all'indietro: gira attorno alla pancia. `flip` va da 0 a 1, `hop` è l'altezza del salto
     const turn = this.bend - this.flip * Math.PI * 2, mid = leg * 1.05; this.tiltG.rotation.x = turn; this.tiltG.position.y += this.hop / this.size + mid * (1 - Math.cos(turn)); this.tiltG.position.z = -mid * Math.sin(turn);
@@ -463,6 +465,7 @@ put(er, eyeball(er, F.ir, icy), 0, 0.62);
       g.rotation.y = wag * (i ? 0.45 : 0.9);
       g.rotation.x = i ? this.tailBend : (this.tail.length > 1 ? 0.45 + this.joy * 0.35 : 0.3) + pitch * 0.6;
       if (!i) g.rotation.x -= ah * 0.8; if (roll0) g.rotation.x += (Math.sin(roll0.f - 3.6 - i * 0.5) * 0.3 - g.rotation.x) * wk;
+      if (k.tuck > 0.01 && this.tail.length > 1) { g.rotation.x += ((i ? this.tailBend * 0.25 : -0.55) - g.rotation.x) * k.tuck; g.rotation.y *= 1 - k.tuck * 0.75; }
       if (sleepy) g.rotation.x *= i ? 0.6 : -0.6;
       g.rotation.x += ((i ? 0 : -0.35) - g.rotation.x) * k.roll;
     });

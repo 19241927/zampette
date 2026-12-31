@@ -6,6 +6,8 @@ import { Care, NEEDS, SKILLS, STAGES, MENUS, BREED_LEVEL, TRAITS, TOP_LEVEL, BAT
 import { Dog, BREEDS } from './dog.js';
 import { SIGNS, HOW, read } from './gestures.js';
 import { PORTRAITS } from './portraits.js';
+import { gifts, confetti, prizes } from './progress.js';
+import { titleOf, giftOf } from './goals.js';
 import { FOODS, RECIPES, combine, dishOf } from './kitchen.js';
 import { GOODS } from './shop.js';
 import { PERCH, makeBedroom, makeBath, makeHall } from './upstairs.js';
@@ -89,15 +91,6 @@ function flyStars(n, from, to) {
   }, i * 170);
 }
 
-/** Tutto quello che si sblocca, livello per livello. */
-function unlocks() {
-  const m = {}, put = (l, t) => { if (l > 1) (m[l] ||= []).push(t); };
-  for (const b in BREED_LEVEL) put(BREED_LEVEL[b], `Razza: ${TRAITS[b].breed}`);
-  put(BATH_LEVEL, 'Il bagno di sopra, per fare il bagnetto');
-  const goods = {}; for (const k in GOODS) if (GOODS[k].level > 1) (goods[GOODS[k].level] ||= []).push(GOODS[k].name.toLowerCase());
-  for (const l in goods) put(l, `Al negozietto: ${goods[l].join(', ')}`);
-  return Object.entries(m).sort((a, b) => a[0] - b[0]);
-}
 /** Che cosa dice il commesso delle cose per la casa. */
 const ABOUT = {
   'decor:pianta': 'Resiste a tutto. Anche ai cani che la annusano dieci volte al giorno.', 'decor:tappeto': 'Bello rotondo, con la zampa in mezzo.', 'decor:mensola': 'Ci metti in mostra i tesori che trovate in passeggiata!', 'decor:lucine': 'Le accendi e sembra festa tutti i giorni.', 'decor:ritratto': 'Il ritratto lo faccio io. Stai fermo un attimo, bello!',
@@ -543,15 +536,16 @@ function openHome(care, first, greet) {
   function leave() { if (close) { close = brain.close = false; if (!brain.outside) brain.start('idle', brain.idle()); } endTask(); }
   function endTask() { task = null; if (tool === 'comandi') drawTricks(); }
 
-  /** Sei salito di livello: che cosa puoi fare di nuovo. */
+  /** Sei salito di livello: una festa, e che cosa puoi fare di nuovo. */
   function levelUp() {
-    const got = unlocks().find(([l]) => +l === level); play('grow'); hearts(4);
-    const c = modal(`<div class="stars"><span class="on">${ICON.stella}</span></div><h2>Allenatore di livello ${level}!</h2>${got ? `<p>Hai sbloccato:</p><div class="gift">${got[1].map((t) => `<div>${t}</div>`).join('')}</div>` : '<p>Continua così!</p>'}<button class="main">Evviva!</button>`); c.querySelector('.main').onclick = closeModal;
+    play('grow'); hearts(6); confetti(); dog.joy = 1; const coins = giftOf(level); care.home.coins += coins; save();
+    const c = modal(`<div class="stars"><span class="on">${ICON.stella}</span></div><h2>Livello ${level}!</h2><p class="titolo">Adesso sei: <b>${titleOf(level)}</b></p>${gifts(level, shoot, shot)}<p class="regalo">${ICON.moneta}In regalo ${coins} monete</p><button class="main">Evviva!</button>`);
+    c.querySelector('.main').onclick = () => { closeModal(); play('bark'); if (!brain.busy && !brain.outside && !zone && !brain.pour) brain.start('festa', brain.festa()); };
   }
-  /** Il riquadro dell'allenatore nel menu. */
+  /** Il riquadro dell'allenatore: quanto manca e che cosa arriva. */
   function coach() {
-    const left = care.starsLeft, soon = unlocks().find(([l]) => +l === care.level + 1);
-    return `<div class="coach"><b><span>${ICON.stella}</span>Allenatore di livello ${care.level}</b><i style="--v:${care.levelProgress * 100}"></i><p>${purse(care)}</p><p>${left === 1 ? 'Manca una stellina' : `Mancano ${left} stelline`} al livello ${care.level + 1}.${soon ? ` Sblocchi: ${soon[1].map((t) => t[0].toLowerCase() + t.slice(1)).join(', ')}.` : ''}</p><p>Stelline e monete arrivano insegnandogli i comandi, cucinando e curandolo.</p></div>`;
+    const left = care.starsLeft, soon = care.level < TOP_LEVEL ? prizes(care.level + 1) : [];
+    return `<div class="coach"><b><span>${ICON.stella}</span>Livello ${care.level}: ${titleOf(care.level)}</b><i style="--v:${care.levelProgress * 100}"></i><p>${left === 1 ? 'Ancora una stellina' : `Ancora ${left} stelline`} al livello ${care.level + 1}.${soon.length ? ` Arriva: <b class="arriva">${soon.join(', ')}</b>.` : ''}</p></div>`;
   }
 
   /** L'armadio della camera: ci si cambia lì davanti. */
@@ -566,7 +560,7 @@ function openHome(care, first, greet) {
     const mine = (slot, items) => Object.keys(items).filter((k) => care.owns(`${slot}:${k}`)), row = (slot, items) => `<div class="shelf">${['', ...mine(slot, items), ...Object.keys(items).filter((k) => !care.owns(`${slot}:${k}`))].map((k) => { const no = k && !care.owns(`${slot}:${k}`); return `<button data-slot="${slot}" data-k="${k}" aria-pressed="${(care.outfit[slot] || '') === k}" aria-disabled="${!!no}">${k ? items[k] : 'Niente'}${no ? '<small>Negozietto</small>' : ''}</button>`; }).join('')}</div>`;
     const w = $('wardrobe'), scroll = [...w.querySelectorAll('.shelf')].map((e) => e.scrollLeft);
     w.innerHTML = dyes(care.outfit.collar) + row('neck', NECK) + row('head', HEAD); w.querySelectorAll('.shelf').forEach((e, i) => { e.scrollLeft = scroll[i] || 0; });
-    const put = (slot, k) => { care.outfit = { ...care.outfit, [slot]: k || undefined }; dog.wear(care.outfit); play('heart'); dog.joy = 1; save(); drawCloset(); };
+    const put = (slot, k) => { care.outfit = { ...care.outfit, [slot]: k || undefined }; dog.wear(care.outfit); furnish(); play('heart'); dog.joy = 1; save(); drawCloset(); };
     for (const b of w.querySelectorAll('[data-c]')) b.onclick = () => put('collar', b.dataset.c);
     for (const b of w.querySelectorAll('[data-slot]')) b.onclick = () => { const { slot, k } = b.dataset; if (b.getAttribute('aria-disabled') === 'true') shopOnly(`${slot}:${k}`); else put(slot, k); };
   }
@@ -1022,10 +1016,10 @@ function openHome(care, first, greet) {
     // Ogni scelta: [chiave, nome, disegno, cosa serve per averla, è quella di adesso?]
     const ink = (now2, free, shade = (k) => COLORS[k]) => [...(free ? [['', 'Come prima', '<b>×</b>', null, !now2]] : []), ...Object.keys(COLORS).map((k) => [k, k[0].toUpperCase() + k.slice(1), `<i style="--c:${shade(k)}"></i>`, k === now2 ? null : `color:${k}`, now2 === k])];
     const wood = (k) => { const [a, b, c] = k ? FLOORS[k] : ['#dcb98d', '#e0be93', '#d8b487']; return `<i style="--c:linear-gradient(90deg,${a} 32%,${b} 32% 65%,${c} 65%)"></i>`; }, linen = (all, what) => (shoot(Object.keys(all).map((k) => `${what}:${k}`)), Object.keys(all)).map((k) => [k, all[k][0], `<img alt="" src="${shot(`${what}:${k}`)}">`, k === 'azzurro' || k === 'classica' ? null : `${what}:${k}`, h[what] === k]);
-    let list, set, extra = null;
+    let list, set, extra = null, pick2 = (k) => { h.shape = k; };
     if (part === 'floor') { list = ['', 'noce', 'grigio', 'ciliegio'].map((k) => [k, k ? k[0].toUpperCase() + k.slice(1) : 'Chiaro', wood(k), k ? `floor:${k}` : null, (L.floor || '') === k]); set = (k) => { L.floor = k || undefined; }; }
     else if (part === 'towel') { list = linen(TOWELS, 'towel'); set = (k) => { h.towel = k; }; } else if (part === 'sponge') { list = linen(SPONGES, 'sponge'); set = (k) => { h.sponge = k; }; }
-    else if (part === 'ciotola') { list = ink(h.bowl); set = (k) => { h.bowl = k; }; }
+    else if (part === 'ciotola') { list = ink(h.bowl); set = (k) => { h.bowl = k; }; extra = [['', 'Solo ciotola', '<b>×</b>', null, !care.feeds], ['si', 'Con il distributore', `<b class="icona">${ICON.crocchette}</b>`, 'up:dispenser', care.feeds]]; pick2 = (k) => { h.feeder = !!k; }; }
     else if (part === 'yard') { const have = has('yard:casetta'), k = h.kennel ?? 'corallo'; list = have ? [['', 'Niente', '<b>×</b>', null, !k], ...ink(k)] : [['corallo', 'Cuccia di legno', `<img alt="" src="${shot('yard:casetta')}">`, 'yard:casetta', false]]; set = (q) => { h.kennel = q; }; }
     else if (part === 'cuccia') { list = ink(h.bed); set = (k) => { h.bed = k; }; extra = Object.entries(SHAPES).map(([k, n]) => [k, n, `<b class="bed ${k}"></b>`, k === h.shape ? null : `shape:${k}`, h.shape === k]); }
     else if (part.startsWith('decor:')) {
@@ -1036,7 +1030,7 @@ function openHome(care, first, greet) {
     const keep = [...w.querySelectorAll('.tiles')].map((e) => e.scrollLeft); w.innerHTML = `<h3>${part === 'yard' ? 'Cuccia in giardino' : name}</h3>${extra ? tiles(extra, 's') : ''}${tiles(list, 'k')}`; w.querySelectorAll('.tiles').forEach((e, i) => { e.scrollLeft = keep[i] || 0; });
     const done = () => { furnish(); paintRoom(here, at(here)); if (here !== 'corridoio' && rooms.corridoio) paintRoom('corridoio', rooms.corridoio); play('heart'); save(); drawHome(); };
     const wire = (all, at, f) => { for (const b of w.querySelectorAll(`[data-${at}]`)) b.onclick = () => { const o = all.find(([k]) => k === b.dataset[at]); if (o[3] && !has(o[3])) { shopOnly(o[3]); return; } f(o[0]); done(); }; };
-    wire(list, 'k', set); if (extra) wire(extra, 's', (k) => { h.shape = k; });
+    wire(list, 'k', set); if (extra) wire(extra, 's', pick2);
   }
   /** La ciotola: i colori. La cuccia si cambia solo da «Decora la casa». */
   function drawDecor() {
@@ -1045,7 +1039,7 @@ function openHome(care, first, greet) {
     for (const b of w.querySelectorAll('[data-c]')) b.onclick = () => { if (lock(b.dataset.c)) { shopOnly(`color:${b.dataset.c}`); return; } h.bowl = b.dataset.c; furnish(); play('heart'); save(); drawDecor(); };
     w.querySelector('.main').onclick = () => openFood();
   }
-  const furnish = () => { room.upgrade((k) => care.owns(k), Math.round(Math.min(0.88, Math.max(0.42, (dog.leg + dog.H * 1.7) * dog.size + 0.06)) * 50) / 50); room.setBed(care.home.shape, care.home.bed); room.parts.bed.scale.setScalar(Math.max(0.74, Math.min(1.14, 0.36 + 0.78 * dog.size))); room.setBowl(care.home.bowl); room.setKennel(care.owns('yard:casetta') ? COLORS[care.home.kennel ?? 'corallo'] || null : null, dog.size); if (rooms.bagno) { rooms.bagno.setTowel(care.home.towel); rooms.bagno.setSponge(care.home.sponge); } };
+  const furnish = () => { room.upgrade((k) => (k === 'up:dispenser' ? care.feeds : care.owns(k)), Math.round(Math.min(0.88, Math.max(0.42, dog.duckTop + (care.outfit.head ? 0.21 : 0.11))) * 50) / 50); room.setBed(care.home.shape, care.home.bed); room.parts.bed.scale.setScalar(Math.max(0.74, Math.min(1.14, 0.36 + 0.78 * dog.size))); room.setBowl(care.home.bowl); room.setKennel(care.owns('yard:casetta') ? COLORS[care.home.kennel ?? 'corallo'] || null : null, dog.size); if (rooms.bagno) { rooms.bagno.setTowel(care.home.towel); rooms.bagno.setSponge(care.home.sponge); } };
   /** Dalla porta di casa: dove andiamo? */
   function leaveHome() {
     if (!free()) { closeModal(); leaveZone(); ui(); return; }
@@ -1078,7 +1072,7 @@ const to = b.dataset.to, tell = (h, t) => { const k = modal('<h2></h2><p></p><bu
   function menu() {
     unlock(); play('tap');
     const prova = !!care.home.prova, finta = !!care.home.finta && !!keep.get();
-    const c = modal(`${coach()}<button class="main" id="decora">Decora la casa</button><button class="pill" id="breeds">Le razze: ${Object.values(BREED_LEVEL).filter((l) => l <= care.level).length} su ${Object.keys(BREED_LEVEL).length}</button><button class="pill" id="finds">Tesori: ${Object.keys(care.home.finds).length} su ${Object.keys(FINDS).length}</button><div class="row"><button class="pill">Suoni: ${sound.on ? 'sì' : 'no'}</button><button class="pill" id="music">Musica: ${music.on ? 'sì' : 'no'}</button></div><button class="pill" id="help">Rivedi la guida</button><div class="row"><button class="pill" id="all" aria-pressed="${prova || finta}">${finta ? 'Torna alla mia partita' : `Sblocca tutto: ${prova ? 'sì' : 'no'}`}</button>${prova || finta ? '' : '<button class="pill" id="anew">Prova da capo</button>'}</div>${finta ? '<p>Questa è una prova: la tua partita vera è al sicuro.</p>' : ''}${prova ? '<p>Stai provando su una copia: quando spegni «Sblocca tutto» torni a com\'eri prima.</p>' : ''}${prova ? '<div class="row"><button class="pill" id="tools-prova">Strumenti di prova</button></div>' : ''}<button class="main">Continua</button><small>Versione 1.${VERSION}</small>`);
+    const c = modal(`${coach()}<p>${purse(care)}</p><button class="main" id="decora">Decora la casa</button><button class="pill" id="breeds">Le razze: ${Object.values(BREED_LEVEL).filter((l) => l <= care.level).length} su ${Object.keys(BREED_LEVEL).length}</button><button class="pill" id="finds">Tesori: ${Object.keys(care.home.finds).length} su ${Object.keys(FINDS).length}</button><div class="row"><button class="pill">Suoni: ${sound.on ? 'sì' : 'no'}</button><button class="pill" id="music">Musica: ${music.on ? 'sì' : 'no'}</button></div><button class="pill" id="help">Rivedi la guida</button><div class="row"><button class="pill" id="all" aria-pressed="${prova || finta}">${finta ? 'Torna alla mia partita' : `Sblocca tutto: ${prova ? 'sì' : 'no'}`}</button>${prova || finta ? '' : '<button class="pill" id="anew">Prova da capo</button>'}</div>${finta ? '<p>Questa è una prova: la tua partita vera è al sicuro.</p>' : ''}${prova ? '<p>Stai provando su una copia: quando spegni «Sblocca tutto» torni a com\'eri prima.</p>' : ''}${prova ? '<div class="row"><button class="pill" id="tools-prova">Strumenti di prova</button></div>' : ''}<button class="main">Continua</button><small>Versione 1.${VERSION}</small>`);
     const [album, , snd, mus] = c.querySelectorAll('.pill'), all = c.querySelector('#all'); c.querySelector('#help').onclick = () => { play('tap'); closeModal(); startGuide(); }; if (c.querySelector('#anew')) c.querySelector('#anew').onclick = askAnew; c.querySelector('#decora').onclick = () => { play('tap'); openDecora(); }; c.querySelector('#finds').onclick = () => openFinds(care); album.onclick = openAlbum; c.querySelector('.main:not(#decora)').onclick = closeModal; all.onclick = finta ? () => { play('tap'); backToReal(); } : prova ? lockAgain : unlockAll;
     snd.onclick = () => { sound.on = !sound.on; care.mute = !sound.on; snd.textContent = `Suoni: ${sound.on ? 'sì' : 'no'}`; save(); };
     mus.onclick = () => { setMusic(!music.on); mus.textContent = `Musica: ${music.on ? 'sì' : 'no'}`; };
@@ -1137,7 +1131,7 @@ const to = b.dataset.to, tell = (h, t) => { const k = modal('<h2></h2><p></p><bu
   function growUp() {
     growing = true; tool = open = null; leave(); endTask(); brain.wake(); close = brain.close = true;
     brain.start('grow', (function* () { dog.look = camera.position; yield* brain.go(0, 0.5, 1.2); yield* brain.turn(camera.position.x, camera.position.z); dog.pose = 'sit'; dog.joy = 1; dog.pant = 1; yield* brain.wait(1); play('grow'); hearts(10);
-      const from = dog.size; care.grow(); dog.build(care.breed, care.stage, care.coat); const to = dog.size;
+      const from = dog.size; care.grow(); dog.build(care.breed, care.stage, care.coat); const to = dog.size; furnish();
       for (let t = 0; t < 0.9; t += brain.dt) { const u = t / 0.9; dog.root.scale.setScalar(from + (to - from) * u + Math.sin(u * Math.PI * 4) * 0.06 * (1 - u)); yield; }
       dog.root.scale.setScalar(to); buildTools(); ui(); 
       let ok = false; ageCard(`${care.name} è ora ${care.stage === 1 ? 'un adolescente' : 'un cane adulto'}!`, () => { ok = true; });

@@ -120,6 +120,9 @@ export class Care {
   /** Dice se è un giorno nuovo dall'ultima volta. */
   newDay(day) { const h = this.home, first = h.day === null, same = h.day === day; h.day = day; return !first && !same; }
 
+  /** Il distributore c'è solo se l'hai comprato e lo vuoi in casa. */
+  get feeds() { return this.owns('up:dispenser') && this.home.feeder === true; }
+
   // ——— negozietto ———
   /** Quello che si vende oggi: resta uguale fino a domani, anche se compri o sali di livello. */
   shop(day) { const h = this.home; if (!h.shop || h.shop.day !== day) h.shop = stockFor(day, this.level, h.owned); return h.shop; }
@@ -131,7 +134,7 @@ export class Care {
     const h = this.home, s = h.shop, food = FOODS[id], price = (food || GOODS[id]).price;
     if (h.coins < price || !s) return false;
     if (food) { if (!(s.left[id] > 0) || (h.food[id] || 0) >= FOOD_MAX) return false; s.left[id]--; h.food[id] = (h.food[id] || 0) + 1; }
-    else { if (!s.goods.includes(id) || this.owns(id)) return false; h.owned.push(id); const [kind, k] = id.split(':'); if (kind === 'decor') h.decor[k] = 'sotto'; if (id === 'yard:casetta') h.kennel = 'corallo'; }
+    else { if (!s.goods.includes(id) || this.owns(id)) return false; h.owned.push(id); const [kind, k] = id.split(':'); if (kind === 'decor') h.decor[k] = 'sotto'; if (id === 'yard:casetta') h.kennel = 'corallo'; if (id === 'up:dispenser') h.feeder = true; }
     h.coins -= price; return true;
   }
 
@@ -185,7 +188,7 @@ export class Care {
     for (let t = from; t < now; t += step) if (!isNight(new Date(t).getHours(), this.stage)) awake += Math.min(step, now - t) / 1000;
     for (const k in NEEDS) this.needs[k] = Math.min(this.needs[k], Math.max(FLOOR, this.needs[k] - CLOSED * awake * this.rate(k)));
     this.home.water = Math.max(Math.min(this.home.water, 10), this.home.water - awake / 3600 * 6 * this.thrift); // qualche sorso anche quando non ci sei
-    if (this.owns('up:dispenser')) this.needs.fame = Math.max(this.needs.fame, Math.min(fed, 50)); // ci pensa il distributore
+    if (this.feeds) this.needs.fame = Math.max(this.needs.fame, Math.min(fed, 50)); // ci pensa il distributore
     this.news = this.alone((now - this.last) / 36e5);
     this.bladder = Math.min(this.bladder, 50); // mentre non ci sei si arrangia
     this.last = now;

@@ -115,7 +115,7 @@ test('con i livelli più lunghi chi giocava già resta dov\'era', () => {
 test('il livello sale con la cura e resta cambiando cane', () => {
   assert.deepEqual([0, 199, 200, 500, 908, 2000].map(levelOf), [1, 1, 2, 3, 4, 5]);
   const c = Care.adopt('husky', 'A', 0);
-  c.needs.fame = 0; c.give('fame', 100); c.earn(120);
+  c.needs.fame = 0; c.give('fame', 100); assert.deepEqual([c.growth, c.xp], [100, 100]); c.earn(120);
   assert.equal(c.level, 2); assert.ok(c.levelProgress > 0 && c.levelProgress < 1);
   assert.equal(Care.adopt('golden', 'B', 0, c.xp).level, 2);
   assert.equal(new Care({ stage: 1, growth: 200 }).xp, 950); // salvataggio di prima dei livelli
@@ -280,4 +280,9 @@ test('chi comincia ha solo il collare; chi giocava già tiene i suoi accessori',
   const worn = (c) => c.home.owned.filter((k) => /^(neck|head):/.test(k)), c = Care.adopt('golden', 'A', 0);
   assert.deepEqual(worn(c), []); assert.deepEqual(worn(new Care(JSON.parse(JSON.stringify(c)))), []); assert.ok(worn(new Care({ xp: 9000, home: { food: {} } })).length > 3);
   const mine = new Care({ xp: 9000, home: { food: {}, owned: ['neck:bandana', 'head:corona'] } }); assert.deepEqual(worn(mine), ['neck:bandana', 'head:corona']); assert.deepEqual(worn(swap(mine, Care.adopt('corgi', 'B', 0), 5)), ['neck:bandana', 'head:corona']);
+});
+
+test('il distributore c\'è solo se lo vuoi', () => {
+  const c = new Care({ xp: 9000, last: 0, home: { food: {}, owned: ['up:dispenser'] } }); assert.ok(!c.feeds); c.home.feeder = true; assert.ok(c.feeds);
+  assert.ok(!trial(Care.adopt('golden', 'A', 0), 0).feeds);
 });

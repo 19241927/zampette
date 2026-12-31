@@ -152,8 +152,8 @@ export function makeRoom(style = STYLE) {
   const leaves = [1, -1].map((s) => {
     const g = group(door, -s * (DW / 2 - 0.04), 0, -0.04), w = DW / 2 - 0.045, h = DH - 0.06;
     for (const x of [0.03, w - 0.03]) box(g, 0.06, h, 0.045, style.trim, s * x, h / 2 + 0.02, 0);
-    for (const [y, t] of [[0.12, 0.22], [1.02, 0.045], [h, 0.06]]) box(g, w, t, 0.045, style.trim, s * w / 2, y, 0);
-    const p = mesh(g, new THREE.PlaneGeometry(w - 0.1, h - 0.24), glass, s * w / 2, h / 2 + 0.1, 0); p.castShadow = p.receiveShadow = false;
+    for (const [y, t] of [[1.02, 0.045], [h, 0.06]]) box(g, w, t, 0.045, style.trim, s * w / 2, y, 0); g.userData.foot = box(g, w, 0.22, 0.045, style.trim, s * w / 2, 0.12, 0); // lo zoccolo si toglie per la porticina
+    const p = g.userData.pane = mesh(g, new THREE.PlaneGeometry(w - 0.1, 1), glass, s * w / 2, 0, 0); p.castShadow = p.receiveShadow = false; g.userData.from = (y) => { p.scale.y = h - y; p.position.y = (h + y) / 2; }; g.userData.from(0.23);
     box(g, 0.02, 0.12, 0.09, '#c98f3f', s * (w - 0.035), 1.02, 0); return g;
   });
 
@@ -430,12 +430,12 @@ export function makeRoom(style = STYLE) {
 
   const col = (a, b, u) => new THREE.Color(a).lerp(new THREE.Color(b), u);
   // Quello che non si muove mai diventa un pezzo unico
-  melt(scene); melt(door); melt(g, true); for (const o of [...leaves, cn, fr, ...parts.stools]) melt(o, true); melt(crate);
+  melt(scene); melt(door); melt(g, true); for (const o of [cn, fr, ...parts.stools]) melt(o, true); for (const o of leaves) melt(o, true, [o.userData.foot]); melt(crate);
   // Miglioramenti: ciotola grande, distributore, porticina nell'anta di sinistra
   let feeder = null, flap = null, swing = 0;
   function upgrade(own, tall) {
-    WB.scale.setScalar(own('up:ciotolona') ? 1.24 : 1); if (own('up:dispenser') && !feeder) { feeder = makeFeeder(); feeder.position.set(0, 0, -0.13); bowl.add(feeder); }
-    if (own('up:porticina') && (!flap || flap.tall !== tall)) { if (flap) flap.g.removeFromParent(); const q = makeFlap(tall); q.position.set(-DW / 4 + 0.01 - (-(DW / 2 - 0.04)), 0, 0.004); leaves[0].add(q); flap = { g: q, f: q.userData.f, tall }; }
+    WB.scale.setScalar(own('up:ciotolona') ? 1.24 : 1); if (feeder && !own('up:dispenser')) { feeder.removeFromParent(); feeder = null; } if (own('up:dispenser') && !feeder) { feeder = makeFeeder(); feeder.position.set(0, 0, -0.13); bowl.add(feeder); }
+    if (own('up:porticina') && (!flap || flap.tall !== tall)) { if (flap) flap.g.removeFromParent(); const q = makeFlap(tall); q.position.set((DW / 2 - 0.045) / 2, 0, 0); leaves[0].add(q); leaves[0].userData.foot.visible = false; leaves[0].userData.from(tall + 0.08); flap = { g: q, f: q.userData.f, tall }; }
   }
   makeTree(scene); let kennel = null, plot = null;
   /** La cuccia sul prato: `color` è il tetto, o null se non c'è; `size` la taglia del cane. */
@@ -448,13 +448,13 @@ export function makeRoom(style = STYLE) {
     /** Colori scelti da te: `wall` e `tint` sono colori o null, `floor` il nome di un pavimento. */
     look(wall, floor, tint) { paint(wall); setFloor(floor); seats.color.set(tint || style.stools.seat); }, upgrade,
     /** Quanto è spinta la porticina: 1 verso fuori, -1 verso dentro. */
-    push(v) { swing = v; }, flapZ: DZ - DW / 4 + 0.01,
+    push(v) { swing = v; }, get flap() { return flap; }, flapZ: DZ - (DW / 2 - 0.04) + (DW / 2 - 0.045) / 2,
     scene, power, toy, parts, serve, bowl: fillBowl, water: fillWater, bag: holdBag, setBed, setBowl, cooking, prep, potAt, puddle, pee, damp, setKennel, get kennel() { return !!kennel; }, doorOpen: false,
     /** Porta e luce, secondo l'ora vera; `yard` porta le ombre in giardino. */
     light(hour, dt, yard) { damp.step(dt);
       open += ((this.doorOpen ? 1 : 0) - open) * Math.min(1, dt * 5);
       leaves[0].rotation.y = open * 1.75; leaves[1].rotation.y = -open * 1.75;
-      if (flap) { const f = flap.f; f.v = ((f.v || 0) + (swing * 1.35 - f.rotation.x) * dt * 90) * Math.exp(-dt * 6); f.rotation.x += f.v * Math.min(dt, 0.04); }
+      if (flap) { const f = flap.f; f.v = ((f.v || 0) + (swing * 1.55 - f.rotation.x) * dt * 90) * Math.exp(-dt * (swing ? 15 : 6)); f.rotation.x += f.v * Math.min(dt, 0.04); }
       l.sun.target.position.set(yard ? WX + 2 : 0, 0, yard ? DZ : 0); l.sun.position.copy(SUN).add(l.sun.target.position);
       const day = Math.max(0, Math.min(1, Math.min((hour - 6) / 2, (20.5 - hour) / 2.5)));
       const dusk = Math.max(0, 1 - Math.abs(hour - 19) / 1.6);

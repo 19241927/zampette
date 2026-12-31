@@ -23,7 +23,7 @@ export class Brain {
 
   start(name, script, busy = false) {
     this.atTop = false;
-    this.putDown(); if (this.slip) { this.slip = this.flap = false; this.io.room.push(0); this.pos.set(DOOR.x - 0.8, 0, SPOTS.door[1]); } if (this.snack) { this.snack = false; this.io.room.bowl(null, 0); }
+    this.putDown(); this.dog.low = false; if (this.slip) { this.slip = this.flap = false; this.io.room.push(0); this.pos.set(DOOR.x - 0.8, 0, SPOTS.door[1]); } if (this.snack) { this.snack = false; this.io.room.bowl(null, 0); }
     if (this.climbing) { this.climbing = false; if (this.room === 'sotto') this.pos.set(-1.9, 0, -0.2); }
     Object.assign(this, { name, script, busy, naughty: null, lift: null }); this.dog.root.visible = true;
     Object.assign(relax(this.dog), { pose: 'stand', jaw: 0, shut: 0 });
@@ -162,9 +162,9 @@ export class Brain {
     dog.joy = 0.25 + care.mood / 160;
     if (io.night() && this.awake <= 0) return yield* this.sleep();
     if (this.needy && !this.trapped) return yield* this.askOut();
-    if (this.trapped && (this.needy || this.wish || this.thirst < 0 || (care.owns('up:dispenser') && care.needs.fame < 45))) return yield* this.stuck();
+    if (this.trapped && (this.needy || this.wish || this.thirst < 0 || (care.feeds && care.needs.fame < 45))) return yield* this.stuck();
     if (care.free && !this.trapped && (care.needsOut || (care.wantsOut && !io.night()))) return yield* this.slipOut();
-    if (care.owns('up:dispenser') && care.needs.fame < 45) return yield* this.munch();
+    if (care.feeds && care.needs.fame < 45) return yield* this.munch();
     if (this.wish) return yield* this.askYard();
     if (this.asked !== want && want) { this.asked = want; yield* this.ask(want); return; }
     this.asked = want;
@@ -312,8 +312,18 @@ export class Brain {
   *pee() { const { dog, io } = this, { damp } = io.room; dog.pose = 'pee'; yield* this.wait(0.4); io.sound('pee'); damp.under(dog); for (let t = 0; t < 2.1; t += this.dt) { damp.grow(t / 1.9); yield; } yield* this.wait(0.2); }
   /** Passa dalla porticina: `dir` 1 esce, -1 rientra. */
   *through(dir) {
-    const { dog, io } = this, z = io.room.flapZ, r = 0.5 + dog.L * dog.size * 0.6; yield* this.go(DOOR.x - dir * r, z, 1.2, 0.06, true); yield* this.turn(DOOR.x + dir * 2, z, 0.05); io.room.push(dir); io.sound('flutter');
-    yield* this.go(DOOR.x + dir * r, z, 1.5, 0.08, true); io.room.push(0); io.sound('hop');
+    const { dog, io } = this, z = io.room.flapZ, r = 0.5 + dog.L * dog.size * 0.6; yield* this.go(DOOR.x - dir * r, z, 1.2, 0.03, true); yield* this.turn(DOOR.x + dir * 2, z, 0.03); yield* this.under(dir);
+  }
+  /** Abbassa testa e coda, lo sportellino resta alzato e si richiude solo quando la coda è lontana. */
+  /** Sei salito di livello: salta, gira su se stesso e abbaia. */
+  *festa() {
+    const { dog, io } = this; dog.look = null; dog.joy = 1; dog.pant = 1; yield* this.turn(this.eye().x, this.eye().z);
+    for (let i = 0; i < 3; i++) { const y = dog.root.rotation.y; io.sound(i === 1 ? 'bark' : 'hop'); for (let t = 0; t < 0.62; t += this.dt) { const u = t / 0.62; dog.hop = Math.sin(u * Math.PI) * 0.28 * dog.size; if (i === 1) dog.root.rotation.y = y + u * Math.PI * 2; yield; } dog.hop = 0; dog.root.rotation.y = y; yield* this.wait(0.16); }
+    dog.pose = 'sit'; io.hearts(3); yield* this.wait(1.6); dog.pose = 'stand';
+  }
+  *under(dir) {
+    const { dog, io } = this, room = io.room; dog.look = null; dog.low = true; room.push(dir); io.sound('flutter'); yield* this.wait(0.45);
+    yield* this.go(DOOR.x + dir * (room.flap.tall + dog.L * dog.size * 0.8 + 0.1), room.flapZ, 1.3, 0.05, true); room.push(0); io.sound('hop'); yield* this.wait(0.35); dog.low = false;
   }
   /** Sa già come si fa: esce, fa quello che deve e torna. Tu non devi fare niente. */
   *slipOut() {
@@ -324,17 +334,21 @@ export class Brain {
     yield* this.through(-1); this.slip = false; this.busy = false; io.changed(); if ((care.home.alone = (care.home.alone || 0) + 1) < 4) io.tell(`${care.name} è uscito e rientrato da solo dalla porticina. Che grande!`);
     yield* this.go(rnd(-0.5, 0.3), 1, 1.1); dog.joy = 1; yield* this.wait(1);
   }
+  nose(room) {
+    const { dog } = this, v = this.tip = this.tip || dog.headAt(), need = (r) => { const x = v.x - DOOR.x, y = room.flap.tall - v.y, d = Math.hypot(x, y); return d <= r ? 1.55 : Math.atan2(x, y) + Math.asin(r / d); };
+    const a = need((dog.mouth.getWorldPosition(v), 0.05 + 0.05 * dog.size)), b = need((dog.headAt(v), dog.H * dog.size * 1.2)); return Math.max(0, Math.min(1, Math.max(a, b) / 1.55));
+  }
   /** Lezione della porticina: tu lo incoraggi con il dito, lui prende coraggio. `flap` è vero finché ci prova. */
-  *learnFlap() {
+  *learnFlap() { // il muso spinge lo sportellino: `nose` dice di quanto
     const { dog, io } = this, { care, room } = io, me = care.name, z = room.flapZ, r = 0.42 + dog.L * dog.size * 0.55; yield* this.to('sotto'); this.asks = 0; this.courage = 0; this.slip = this.flap = true; dog.look = null; io.changed();
     yield* this.go(DOOR.x - r - 0.12, z, 1.2, 0.06, true); yield* this.turn(DOOR.x + 1, z, 0.05); io.say(['Che cos\'è questa porticina? Accarezza lo schermo verso destra per fargli coraggio.', `${me} la annusa ancora un po'. Dagli una spintarella con il dito.`, `Ultima lezione: ${me} ci crede quasi!`][care.flap]);
-    let bonk = care.flap < 2, idle = 0; dog.pose = 'stand'; const x0 = DOOR.x - r - 0.12, reach = r * 0.62;
+    let bonk = care.flap < 2, idle = 0; dog.pose = 'stand'; const x0 = DOOR.x - r - 0.12, reach = 0.12 + r - dog.L * dog.size * 0.62 - 0.04;
     while (this.courage < 1) {
-      idle += this.dt; if (idle > 12) this.courage += this.dt * 0.06; const c = this.courage, x = x0 + c * reach; this.pos.x += (x - this.pos.x) * Math.min(1, this.dt * 6); dog.gait += Math.abs(x - this.pos.x) * this.dt * 60; room.push(Math.max(0, c - 0.35) * 0.9); dog.joy = 0.3 + c * 0.5; dog.look = c < 0.3 && Math.sin(idle * 1.3) > 0.3 ? this.eye() : null;
+      idle += this.dt; if (idle > 12) this.courage += this.dt * 0.06; const c = this.courage, x = x0 + c * reach; this.pos.x += (x - this.pos.x) * Math.min(1, this.dt * 6); dog.gait += Math.abs(x - this.pos.x) * this.dt * 60; dog.low = c > 0.25; room.push(dog.low ? this.nose(room) : 0); dog.joy = 0.3 + c * 0.5; dog.look = c < 0.3 && Math.sin(idle * 1.3) > 0.3 ? this.eye() : null;
       if (bonk && c > 0.55) { bonk = false; room.push(-0.35); io.sound('squeak'); io.sound('yip'); this.courage = 0.15; for (let t = 0; t < 0.6; t += this.dt) { this.pos.x += (x0 - 0.12 - this.pos.x) * Math.min(1, this.dt * 9); dog.shut = t < 0.25 ? 1 : 0; dog.tilt = 0.3; yield; } dog.tilt = 0; dog.shut = 0; io.tell('Lo sportellino gli ha fatto il solletico sul naso! Riprova.'); }
       yield;
     }
-    this.flap = false; dog.look = null; room.push(1); io.hearts(3); yield* this.go(DOOR.x + r + 0.2, z, 1.7, 0.08, true); room.push(0); this.outside = true; this.recall = false; this.slip = false;
+    this.flap = false; io.hearts(3); yield* this.under(1); this.outside = true; this.recall = false; this.slip = false;
     yield* this.go(SPOTS.garden[0], SPOTS.garden[1], 1.7, 0.12); yield* this.turn(SPOTS.garden[0], SPOTS.garden[1] + 3, 0.2); if (care.relieve(true)) yield* this.pee(); dog.pose = 'bow'; dog.joy = 1; io.sound('bark'); yield* this.wait(0.8); dog.pose = 'stand'; care.outing = 0;
     care.flap++; care.gain(care.flap >= 3 ? 60 : 20); io.say(care.flap >= 3 ? `${me} ha imparato! Da ora esce e rientra da solo quando gli scappa.` : `Bravissimo! ${care.flap === 1 ? 'Ancora due lezioni' : 'Ancora una lezione'} e farà tutto da solo.`); io.hearts(5);
     this.outside = false; this.slip = true; yield* this.through(-1); this.slip = false; this.busy = false; io.changed(); yield* this.go(rnd(-0.5, 0), 0.8, 1.2); yield* this.turn(this.eye().x, this.eye().z); dog.pose = 'sit'; yield* this.wait(1.5);

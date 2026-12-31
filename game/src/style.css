@@ -262,3 +262,11 @@ body.guida #hand { display: none; }
 .can { list-style: none; padding: 0; margin: 0; display: grid; gap: 7px; text-align: left; font-size: 17px; line-height: 1.25; } .can li { background: #fff; border-radius: 14px; padding: 8px 12px; }
 #home.yard.guiding #guide { bottom: auto; top: calc(var(--t) + 84px); }
 #arrow { position: absolute; left: 0; top: 0; pointer-events: none; } #arrow svg { display: block; width: 100%; height: 100%; overflow: visible; }
+
+/* La festa quando sali di livello */
+.coriandolo { position: fixed; left: 0; top: 0; width: 9px; height: 15px; border-radius: 2px; z-index: 70; }
+.titolo { font-size: 18px; } .gifts { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .gifts.one { grid-template-columns: minmax(0, 200px); justify-content: center; } .gifts div { position: relative; background: #f4e8d3; border-radius: 18px; padding: 8px 6px 11px; font-weight: 700; line-height: 1.15; font-size: 15px; } .gifts img, .gifts span { display: grid; place-items: center; width: 84px; height: 84px; margin: 0 auto 4px; } .gifts span svg { width: 54px; height: 54px; color: var(--deep); } .gifts small { display: block; font-size: 13px; font-weight: 500; }
+.gifts .shut img { filter: brightness(0); opacity: .24; } .gifts .shut::after { content: '?'; position: absolute; left: 0; right: 0; top: 26px; font-size: 42px; font-weight: 800; color: var(--paper); text-shadow: 0 2px 0 #43302b66; }
+.card .regalo { width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; background: #fbe0a0; border-radius: 16px; padding: 8px; font-weight: 800; } .regalo svg { width: 28px; height: 28px; }
+.arriva { display: inline !important; font-size: inherit !important; }
+.tiles .icona { background: #fffaf0; } .tiles .icona svg { width: 32px; height: 32px; }
