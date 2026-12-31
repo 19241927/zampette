@@ -75,9 +75,9 @@ export function makeTowel(scene, k, size) {
           // La mano lo tiene aperto: ferma al centro, sempre più libera verso i bordi
           if (hand) for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) { const x = (i - ci) * dx, z = (j - cj) * dy, f = rest ? 0.3 * Math.exp(-(z * z) / (0.0022 * size * size)) * Math.exp(-(x * x) / (0.03 * size * size)) : Math.max(0.004, 0.38 * Math.exp(-(x * x + z * z) / (0.006 * size * size))); d.copy(hand).addScaledVector(out, T * 1.6).addScaledVector(t1, x).addScaledVector(t2, z); at[id(i, j)].lerp(d, f); }
           for (const [a, b, L, s] of links) { const p = at[a], q = at[b]; d.subVectors(q, p); const l = d.length() || 1e-6, f = (l - L) / l * 0.5 * (l > L ? Math.max(s, 0.6) : s * 0.8); p.addScaledVector(d, f); q.addScaledVector(d, -f); }
-          if (it % 2) for (let a = 0; a < n; a++) { const p = at[a]; let on = false; for (const c of pads) { const e = depth(p, c) - T * 1.7 - 0.01; if (e < 0) { p.addScaledVector(exit, -e); on = true; } } { // il bordo della vasca, l'acqua dentro e il pavimento fuori
+          if (it % 2) for (let a = 0; a < n; a++) { const p = at[a]; let on = false; for (const c of pads) { const e = depth(p, c) - T * 1.7 - 0.01; if (e < 0) { p.addScaledVector(exit, -e); on = true; } } if (tub) { // il bordo della vasca, l'acqua dentro e il pavimento fuori
               const X = p.x - tub[0], Z = p.z - tub[1], e = Math.hypot(X / 0.76, Z / 0.41) || 1; if (e > 0.86 && e < 1.05 && p.y < 0.572) { if (p.y > 0.5) p.y = 0.572; else { const f = (e > 0.95 ? 1.05 : 0.86) / e; p.x = tub[0] + X * f; p.z = tub[1] + Z * f; } on = true; } const low = e < 0.95 ? 0.455 : 0.015; if (p.y < low) { p.y = low; on = true; }
-            } if (on) old[a].lerp(p, 0.4); }
+            } else if (p.y < 0.015) { p.y = 0.015; on = true; } if (on) old[a].lerp(p, 0.4); }
         }
       }
       draw();

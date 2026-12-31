@@ -257,6 +257,8 @@ export class Care {
   get patience() { return this.toilet >= 100 ? Infinity : (this.stage ? 45 : 24) + this.toilet * 1.5; }
   /** Da piccolo a volte non se ne accorge nemmeno: la fa e basta. */
   get oops() { return this.stage || this.toilet >= 60 ? 0 : 0.45 * (1 - this.toilet / 60); }
+  /** Si sporca: pozzanghere, fango. */
+  soil(n) { this.needs.pulito = clamp(this.needs.pulito - n); }
   /** L'ha fatta. In giardino impara; in casa no. */
   relieve(outside) {
     const needed = this.bladder >= 30;

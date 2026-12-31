@@ -10,6 +10,7 @@ import { perform, strike, relax } from './moves.js';
 import { makeOwner } from './people.js';
 import { makeFind } from './finds.js';
 import { pickFind } from './treasures.js';
+import { LIVES, WORDS, spawn, makeSplash } from './critters.js';
 import { Battle, BEAT, RIVALS, chemistry } from './battle.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a), any = (l) => l[Math.random() * l.length | 0], V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -40,7 +41,7 @@ export class Walk {
     // La prima volta succede tutto una volta sola, in ordine: così si impara
     this.plan = care.home.walks ? [] : ['guarda', 'tira', 'fermo'];
     const tint = COLLARS[care.outfit.collar] || COLLARS.rosso; this.hand = V(0.2, 0.9, 0.5); this.rope = makeRope(this.scene, tint); this.handle = makeHandle(this.scene, tint); this.tense = 0; this.lately = 0; this.coolT = 0;
-    this.floor = this.makeFloor(); this.script = this.stroll(); street.update(0, hour); this.lead(); d.update(0.01);
+    this.wild = []; this.drops = makeSplash(this.scene); this.floor = this.makeFloor(); this.script = this.stroll(); street.update(0, hour); this.lead(); d.update(0.01);
   }
   get pos() { return this.dog.root.position; }
   get skill() { return this.care.leash / 100; }
@@ -87,6 +88,7 @@ export class Walk {
       if (this.rival) this.other(dt);
       if ((this.chat -= dt) < 0) { this.chat = rnd(10, 22); if (!this.held && dog.pose === 'stand') this.io.sound(any(['yip', 'wuf'])); }
     }
+    this.drops.step(dt); this.wild = this.wild.filter((w) => w.step(dt, dog)); const dirt = Math.max(0, (68 - this.care.needs.pulito) / 68); dog.dirtU.value += (dirt - dog.dirtU.value) * Math.min(1, dt * 5);
     this.disco = (this.disco || 0) + ((this.show ? 1 : 0) - (this.disco || 0)) * Math.min(1, dt * 3); this.street.update(this.far, this.hour, this.disco); this.lead();
   }
   /** I guinzagli: molli quando il cane è vicino, tesi quando tira. `hand` è la tua mano, sullo schermo. */
@@ -125,7 +127,8 @@ export class Walk {
       }
       if (still) { still = 0; seen = false; dog.look = null; dog.pose = 'stand'; dog.tilt = 0; }
       if (this.dist > this.nextMeet) { this.name = 'incontro'; return yield* this.meet(); }
-      for (const s of this.street.spots) if (!s.used && !known.has(s) && s.z > this.pos.z - 2.1 && s.z < this.pos.z - 0.8) { known.add(s); if (Math.random() < luck || (!this.sniffs && this.dist > 3)) { this.name = 'annusa'; return yield* this.sniff(s); } }
+      const wet = this.street.spots.find((s) => s.kind === 'pozzanghera' && !s.wet && Math.abs(s.z - this.pos.z) < 0.2 && Math.abs(s.x - this.pos.x) < 0.34); if (wet) { wet.wet = wet.used = true; this.splash(wet, 1); this.rouse(wet, 0.3); }
+      for (const s of this.street.spots) if (!s.used && !known.has(s) && s.z > this.pos.z - 2.1 && s.z < this.pos.z - 0.8) { known.add(s); if (s.kind !== 'pozzanghera' && Math.random() < 0.1 && this.rouse(s, 1)) { s.used = true; this.name = 'guarda'; return yield* this.watch(); } if (Math.random() < luck || (!this.sniffs && this.dist > 3)) { this.name = 'annusa'; return yield* this.sniff(s); } }
       if (this.dist - from > far) {
         const s = this.skill, bag = [['tira', 0.62 * (1 - s) + 0.05], ['fermo', 0.2 * (1 - s * 0.8)], ['guarda', 0.25 + s * 0.5]]; let r = Math.random() * bag.reduce((a, b) => a + b[1], 0), k = this.plan.shift(); if (!k) for (const [q, w] of bag) if ((r -= w) < 0) { k = q; break; } this.name = k || 'guarda';
         return yield* this[{ tira: 'pull', fermo: 'stuck', guarda: 'glance' }[this.name]]();
@@ -162,14 +165,41 @@ export class Walk {
     for (let g = 0; g < 12; g += this.dt) {
       const dx = x - this.pos.x, dz = z - this.pos.z, d = Math.hypot(dx, dz); if (d < 0.07) break; if (g > 0.35 && this.me.z - this.pos.z < 2.3) { const m = Math.min(d, 1.15 * this.dt * Math.min(1, 0.3 + d * 2)); this.face(Math.atan2(dx, dz), 5); this.pos.x += dx / d * m; this.pos.z += dz / d * m; this.pace(m); } if (bored()) break; yield;
     }
+    if (s.kind === 'pozzanghera' && push <= 0.75) return yield* this.paddle(s);
     if (push <= 0.75) { yield* this.turn(Math.atan2(s.x - this.pos.x, s.z - this.pos.z)); dog.look = null; dog.pose = 'eat'; }
     while (t < 2.8) {
       if (bored()) { io.ring(null); dog.pose = 'stand'; dog.look = null; dog.joy = 0.2; io.sound('whine'); if (!this.hinted) { this.hinted = 1; io.say(`${care.name} voleva annusare. Se ti fermi, è più contento.`); } return; }
       if (Math.abs(this.v) < 0.12) t += this.dt; io.ring(top, t / 2.8); if (t > n * 0.55) { n++; io.sound('sniff'); } yield;
     }
     io.ring(null); this.sniffs++; care.gain(3); care.give('gioco', 9); io.changed();
-    if (s.pee && care.bladder >= 35) { dog.pose = 'stand'; yield* this.turn(AHEAD); dog.pose = 'pee'; yield* this.wait(0.4); io.sound('pee'); yield* this.wait(2); care.relieve(true); io.changed(); dog.pose = 'stand'; }
+    if (this.rouse(s, 0.4)) { yield* this.watch(); if (care.lucky()) return yield* this.bring(); return; }
+    if (s.pee && (care.bladder >= 35 || (s.kind === 'idrante' && Math.random() < 0.6))) { dog.pose = 'stand'; yield* this.turn(AHEAD); dog.pose = 'pee'; yield* this.wait(0.4); io.sound('pee'); yield* this.wait(2); care.relieve(true); io.changed(); dog.pose = 'stand'; }
     if (care.lucky()) return yield* this.bring(); io.hearts(1); dog.pose = 'stand'; yield* this.turn(AHEAD);
+  }
+  /** Schizza e si infanga: `k` 1 passandoci sopra, di più se ci salta. */
+  splash(s, k = 1) { const { care, io } = this; this.drops.burst(this.pos.x, this.pos.z - 0.1, 14 + 8 * k, 0.8 + 0.2 * k); io.sound('splash'); care.soil(3 + 2 * k); io.changed(); }
+  /** Una pozzanghera! Ci salta dentro due o tre volte, felicissimo. */
+  *paddle(s) {
+    const { dog, io, care } = this; s.wet = true; dog.look = null; yield* this.go(s.x, s.z + 0.05, 1, 0.08); yield* this.turn(this.back()); dog.pose = 'bow'; dog.joy = 1; io.sound('yip'); yield* this.wait(0.55); const n = 2 + (Math.random() * 2 | 0), a = dog.root.rotation.y;
+    for (let i = 0; i < n; i++) { dog.pose = 'stand'; this.cheer = 0.333; for (let t = 0; t < 0.33; t += this.dt) { dog.root.rotation.y = a + Math.sin(t * 9) * 0.35; dog.joy = 1; yield; } this.splash(s, 2); yield* this.wait(0.2); }
+    this.sniffs++; care.give('gioco', 12); if (!care.home.puddled) { care.home.puddled = 1; io.say(`${care.name} adora le pozzanghere. Il fango un po' meno tu: a casa ci vuole un bagnetto!`); } io.changed();
+    if (this.rouse(s, 0.4)) yield* this.watch(); if (care.lucky()) return yield* this.bring(); dog.pose = 'stand'; yield* this.turn(AHEAD);
+  }
+  /** Forse da lì sbuca qualcuno. Mai due insieme. */
+  rouse(s, odds) {
+    const kind = LIVES[s.kind]; if (!kind || this.wild.length || Math.random() > odds) return false; const { io, care } = this, met = care.home.met ??= {}, new1 = !met[kind]; met[kind] = (met[kind] || 0) + 1;
+    this.wild.push(spawn(this.scene, kind, s.x, s.z + (kind === 'uccellini' ? 0 : 0.05), () => { io.sound('flutter'); io.hearts(1); care.gain(12); io.changed(); io.say(`Si è posata sul naso di ${care.name}!`); this.landed = 1.9; })); if (kind === 'uccellini') this.wild[0].g.position.y = s.kind === 'albero' ? 1.1 : 0.55; if (kind === 'farfalla') this.wild[0].g.position.y = 0.4;
+    io.sound({ topo: 'mouse', rana: 'croak', uccellini: 'tweet', farfalla: 'flutter', riccio: 'sniff' }[kind]); if (new1 || Math.random() < 0.4) io.say(WORDS[kind][new1 ? 0 : 1]); if (new1 && kind !== 'rana') care.gain(6); return true;
+  }
+  /** Il cane si stupisce: un saltello indietro, poi lo segue con gli occhi. */
+  *watch() {
+    const { dog, io } = this, w = this.wild[0]; if (!w) return; dog.pose = 'stand'; dog.tilt = 0; this.landed = 0; const calm = w.kind === 'farfalla', p = w.g.position; let t = 0, bark = calm ? 9 : 0.45, still = 0;
+    if (!calm) { this.cheer = 0.333; for (let q = 0; q < 0.3; q += this.dt) { this.pos.z += Math.min(this.dt * 0.6, Math.max(0, this.me.z - 0.9 - this.pos.z)); this.run = 0.6; yield; } }
+    while (w.g.parent && t < 5.5) {
+      t += this.dt; dog.look = calm && this.landed > 0 ? null : p.clone(); if (!(this.landed > 0)) this.face(Math.atan2(p.x - this.pos.x, p.z - this.pos.z), 3.4); else { this.landed -= this.dt; dog.tilt = 0.12; dog.joy = 0.3; } if (t > bark) { bark += 1.6; if (w.kind !== 'riccio') io.sound(any(['bark', 'wuf'])); else dog.tilt = dog.tilt > 0 ? -0.35 : 0.35; }
+      if (this.onward && !this.room) still += this.dt; if (still > 1.4) break; if (Math.abs(p.x - this.pos.x) > 3.6) break; yield;
+    }
+    dog.look = null; dog.tilt = 0; yield* this.turn(AHEAD);
   }
   /** Ha trovato qualcosa: te lo porta. */
   *bring() {

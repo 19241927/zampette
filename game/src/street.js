@@ -18,7 +18,7 @@ const PROPS = {
   scatola: { x: -0.78, make(g) { g.rotation.y = rnd(-0.4, 0.4); box(g, 0.4, 0.3, 0.34, '#c99a62', 0, 0.15, 0); box(g, 0.07, 0.302, 0.342, '#e6c792', 0, 0.151, 0); const f = box(g, 0.2, 0.012, 0.34, '#b9854f', 0.28, 0.33, 0); f.rotation.z = 0.5; } },
   vaso: { x: -0.84, make(g) { cyl(g, 0.17, 0.12, 0.26, 9, '#cf7550', 0, 0.13, 0); for (let i = 0; i < 7; i++) { const a = i * 0.9; ball(g, 0.055, i % 2 ? '#f4c04f' : '#fffaf0', Math.cos(a) * 0.1, 0.34 + (i % 3) * 0.05, Math.sin(a) * 0.1, 0); } ball(g, 0.14, '#5c9f5e', 0, 0.29, 0); } },
   posta: { x: -0.86, pee: 1, make(g) { cyl(g, 0.04, 0.05, 0.6, 7, '#7b6a5e', 0, 0.3, 0); box(g, 0.24, 0.24, 0.34, '#e2503c', 0, 0.7, 0); box(g, 0.012, 0.03, 0.2, '#43302b', 0.122, 0.74, 0); } },
-  pozzanghera: { x: 0.45, make(g) { for (const [x, z, r] of [[0, 0, 0.24], [0.16, 0.14, 0.15], [-0.12, -0.16, 0.13]]) { const m = mesh(g, new THREE.CircleGeometry(r, 20), mat('#8fc3d8', { roughness: 0.15 }), x, 0.008 + r * 0.004, z); m.rotation.x = -Math.PI / 2; m.castShadow = false; } } },
+  pozzanghera: { get x() { return any([0.45, 0.2, -0.1, -0.35]); }, make(g) { for (const [x, z, r] of [[0, 0, 0.24], [0.16, 0.14, 0.15], [-0.12, -0.16, 0.13]]) for (const [k, c, y] of [[1.22, '#a08468', 0.004], [1, '#8fb9c6', 0.008]]) { const m = mesh(g, new THREE.CircleGeometry(r * k, 22), mat(c, { roughness: k > 1 ? 0.8 : 0.12 }), x, y + r * 0.004, z); m.rotation.x = -Math.PI / 2; m.castShadow = false; } } },
 };
 const SIDE = {
   case(g) { const c = any(['#fffaf0', '#cfe0d2', '#f0d9a8']); for (let z = 0.15; z < LEN; z += 0.3) { box(g, 0.035, 0.72, 0.17, c, -1.12, 0.38, -z); } for (const y of [0.25, 0.55]) box(g, 0.03, 0.05, LEN, c, -1.15, y, -LEN / 2); grass(g); for (let i = 0; i < 4; i++) ball(g, 0.05, any(['#ef8fa8', '#f4c04f', '#fffaf0']), rnd(-1.9, -1.35), 0.08, -rnd(0, LEN), 0); },
@@ -43,7 +43,7 @@ export function makeStreet() {
     if (n % 5 === 3) for (let i = 0; i < 6; i++) flat(1.9, 0.01, 0.34, '#f3ead6', 2.35, -0.106, -1.2 - i * 0.62); else if (Math.random() < 0.45) car(g, -rnd(1.6, 4.4));
     SIDE[theme](g);
     if (n > 1) for (const z of [rnd(0.7, 2), rnd(3.6, 5.1)]) {
-      let k; do k = any(Object.keys(PROPS)); while (k === last || (theme === 'siepe' && k === 'cespuglio')); last = k; const p = PROPS[k], o = new THREE.Group(); o.position.set(p.x, 0, -z); p.make(o); melt(o, true); loose.push(o); spots.push({ kind: k, o, x: p.x, z: g.position.z - z, pee: !!p.pee });
+      let k; do k = any(Object.keys(PROPS)); while (k === last || (theme === 'siepe' && k === 'cespuglio')); last = k; const p = PROPS[k], x = p.x, o = new THREE.Group(); o.position.set(x, 0, -z); p.make(o); melt(o, true); loose.push(o); spots.push({ kind: k, o, x, z: g.position.z - z, pee: !!p.pee });
     }
     melt(g, true); for (const o of loose) g.add(o); chunks.push({ g, spots, end: g.position.z - LEN });
   }

@@ -63,7 +63,17 @@ function float(kind, x, y, text) {
   const e = document.createElement('div'); e.className = kind; e.style.left = `${x}px`; e.style.top = `${y}px`;
   e.style.setProperty('--dx', `${(Math.random() - 0.5) * 70}px`);
   if (text) e.textContent = text; else e.innerHTML = ICON[kind];
-  $('fx').append(e); setTimeout(() => e.remove(), kind === 'z' || kind === 'huh' ? 2300 : 1300);
+  $('fx').append(e); setTimeout(() => e.remove(), kind === 'z' || kind === 'huh' ? 2300 : 1300); return e;
+}
+
+/** Le stelline guadagnate volano verso l'icona in alto e ci entrano dentro, una alla volta. */
+function flyStars(n, from, to) {
+  for (let i = 0; i < Math.min(4, n); i++) setTimeout(() => {
+    const box = to.getBoundingClientRect(); if (!box.width) return; const [x, y] = from(), sx = x + (Math.random() - 0.5) * 70, sy = y - 20 - Math.random() * 20, tx = box.left + box.width / 2, ty = box.top + box.height / 2, e = document.createElement('div'); e.className = 'volo'; e.innerHTML = ICON.stella; $('fx').append(e);
+    const at = (a, b, k) => `translate(${a}px,${b}px) scale(${k})`, side = (Math.random() - 0.5) * 90, path = Array.from({ length: 9 }, (_, j) => { const u = j / 8, w = u * u * (3 - 2 * u); return { offset: 0.34 + u * 0.66, transform: at(sx + (tx - sx) * w + Math.sin(u * Math.PI) * side, sy - 26 + (ty - sy + 26) * u * u, 1 - 0.55 * u) }; });
+    const a = e.animate([{ offset: 0, transform: at(sx, sy, 0.2), opacity: 0 }, { offset: 0.16, transform: at(sx, sy - 26, 1.15), opacity: 1 }, ...path], { duration: 1150, easing: 'linear', fill: 'both' });
+    a.onfinish = () => { e.remove(); play('pling', i); to.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.13)' }, { transform: 'scale(1)' }], { duration: 240, easing: 'ease-out' }); };
+  }, i * 170);
 }
 
 /** Tutto quello che si sblocca, livello per livello. */
@@ -268,7 +278,7 @@ function openWalk(care) {
   const tell = (t) => { const e = $('wsay'); e.textContent = t; e.classList.add('on'); clearTimeout(sayT); sayT = setTimeout(() => e.classList.remove('on'), 4400); };
   const above = (p, dy) => { const [x, y] = onScreen(p); return [x, y + dy]; };
   const io = {
-    say: tell, changed: save, beat,
+    say: tell, beat, changed() { save(); const st = starsOf(care.xp), more = st - starsSeen; starsSeen = st; if (more > 0) flyStars(more, () => above(walk.dog.headAt(), -20), $('wfar')); },
     hearts: (n) => { for (let i = 0; i < n; i++) setTimeout(() => { const [x, y] = above(walk.dog.headAt(), -20); float('heart', x + (Math.random() - 0.5) * 60, y); play('heart'); }, i * 140); },
     sound: (n) => { if (['bark', 'yip', 'wuf'].includes(n)) walk.dog.yap = n === 'bark' ? 0.4 : 0.16; play(n, pitch(care.stage, care.breed)); },
     their: (n) => { const q = walk.rival; if (!q) return; q.dog.yap = n === 'bark' ? 0.4 : 0.16; play(n, pitch(care.stage === 0 ? 1 : 2, q.breed)); },
@@ -300,6 +310,7 @@ function openWalk(care) {
       c.querySelector('.main').onclick = () => { closeModal(); el.classList.remove('dancing'); $('dance').hidden = true; walk.endDance(); save(); };
     },
   };
+  let starsSeen = starsOf(care.xp); $('wfar').innerHTML = `${ICON.stella}<b></b>`;
   const walk = new Walk(care, io, hourNow()); care.outing = 0; el.hidden = false; $('home').hidden = $('kennel').hidden = $('shop').hidden = true; $('wsay').classList.remove('on'); el.classList.remove('dancing'); $('dance').hidden = true; io.ring(null);
   $('wbravo').onpointerdown = (e) => { e.preventDefault(); e.stopPropagation(); unlock(); praise(); }; $('versus').hidden = $('burst').hidden = true;
   // Il guinzaglio: si trascina da qualunque punto dello schermo, e se lo lasci torna a riposo
@@ -337,7 +348,7 @@ function openWalk(care) {
     frame(dt) {
       const open = !$('modal').hidden; handle(dt); walk.update(open && !walk.show && walk.name !== 'porta' && !walk.rival ? 0 : dt); if (!open) care.tick(dt * 0.4); look(dt); renderer.render(walk.scene, camera);
       const g = walk.good, b = $('wbravo'), al = $('walert'); b.hidden = !g; if (g) { const [x, y] = onScreen(walk.dog.headAt()); b.style.setProperty('--v', (g.t / g.all).toFixed(2)); b.style.left = `${Math.max(8, Math.min(innerWidth - 124, x - 58))}px`; b.style.top = `${Math.max(150, y - 128)}px`; } al.hidden = !walk.notice; if (walk.notice) { const [x, y] = onScreen(walk.dog.headAt()); al.style.transform = `translate(${Math.max(6, Math.min(innerWidth - 52, x - 23))}px,${y - 96 - Math.abs(Math.sin(walk.notice * 7)) * 9}px)`; }
-      if ((view0 -= dt) < 0) { view0 = 0.3; $('wfar').textContent = `${Math.round(walk.dist)} metri`; }
+      if ((view0 -= dt) < 0) { view0 = 0.3; $('wfar').lastElementChild.textContent = `${Math.round(walk.dist)} metri`; }
     },
     mood: () => (walk.show ? '' : 'fuori'), save, back() { if (walk.show || walk.lock) return true; if (!$('modal').hidden) closeModal(); else home(); return true; },
   };
@@ -388,7 +399,7 @@ function openHome(care, first, greet) {
     const f = care.face; if ($('face').dataset.f !== String(f)) { $('face').dataset.f = f; $('face').innerHTML = ICON[`face${f}`]; }
     $('face').style.setProperty('--v', Math.round(care.mood)); $('face').style.setProperty('--c', ['#e8674f', '#f4c04f', '#6fb85c'][f]);
     const stars = starsOf(care.xp), more = Math.min(6, stars - starsSeen); starsSeen = stars;
-    for (let i = 0; i < more; i++) setTimeout(() => { const [x, y] = brain.outside || zone ? [innerWidth / 2, innerHeight * 0.4] : onScreen(dog.headAt()); float('stella', x + (Math.random() - 0.5) * 90, y - 40); }, i * 130);
+    if (more > 0) flyStars(more, () => (brain.outside || !sees() || zone ? [innerWidth / 2, innerHeight * 0.42] : onScreen(dog.headAt())), $('menu').hidden ? $('back').hidden ? $('face') : $('back') : $('menu'));
     if (care.level > level && $('modal').hidden && !growing && !brain.pour && !pot && !press && !task) { if (!cheerIn) cheerIn = now + 2.2; else if (now >= cheerIn) { cheerIn = 0; level = care.level; levelUp(); } }
     const dressing = tool === 'vesti'; $('wardrobe').hidden = !dressing; $('tools').hidden = !close || dressing || growing;
     const decor = (zone === 'cuccia' || zone === 'ciotola') && !filling; if (decor) $('wardrobe').hidden = false;
@@ -544,7 +555,7 @@ function openHome(care, first, greet) {
     return best;
   }
   let gear = null;
-  function leaveZone() { if (pot) { pot = null; room.cooking(null); room.prep.show(null); } if (wash) { wash = null; at('bagno').dry(); brain.washed = true; } if (lesson) { lesson = false; brain.start('idle', brain.idle()); } zone = null; }
+  function leaveZone() { if (pot) { pot = null; room.cooking(null); room.prep.show(null); } if (wash) { wash = null; at('bagno').dry(); at('bagno').cloud(0); if (dog.dirtU.value > 0.1) dog.rinsed(0); brain.washed = true; } if (lesson) { lesson = false; brain.start('idle', brain.idle()); } zone = null; }
 
   // ——— di sopra e di sotto ———
   /** Cambi stanza. `dog`: viene anche il cane; `then`: che cosa fare appena arrivati. */
@@ -586,7 +597,7 @@ function openHome(care, first, greet) {
     brain.wake(); brain.start('gioca', brain.playToy(t.id), true); say(`${care.name} arriva a prenderlo!`); ui();
   }
   $('water').innerHTML = ICON.acqua; $('water').onclick = () => { unlock(); play('tap'); const go = () => { zone = 'ciotola'; openFood(true); ui(); }; if (here === 'sotto') go(); else visit('sotto', { then: go }); };
-  $('whistle').innerHTML = ICON.fischietto; $('hold').firstElementChild.innerHTML = ICON.palla;
+  $('down').innerHTML = ICON.hand; $('whistle').innerHTML = ICON.fischietto; $('hold').firstElementChild.innerHTML = ICON.palla;
   $('hold').onclick = () => { unlock(); play('tap'); say(here === 'sotto' ? 'Tocca la scatola dei giochi per rimetterli dentro.' : 'La scatola dei giochi è in soggiorno, contro il muro a sinistra.'); };
   $('where').onclick = () => { unlock(); play('tap'); if (brain.room !== here) visit(brain.room); };
   /** Il fischietto: il cane lascia quello che sta facendo e viene da te. */
@@ -629,13 +640,18 @@ function openHome(care, first, greet) {
 
   // ——— bagnetto ———
   const WASH = [['sponge', 'Insaponalo tutto con la spugna', 'Che schiuma!'], ['doccia', 'Sciacqua via la schiuma', 'Tutto sciacquato!'], ['towel', 'Asciugalo con l\'asciugamano', 'Asciutto e morbido!']];
+  let wash0 = 0;
+  /** Sciacquato: ora tocca a te farlo scendere. Una manina fa vedere come. */
+  function askDown() {
+    putAway(); $('picks').hidden = true; wash = { step: 1, out: 1, pull: 0, v: 0, total: 1 }; $('stir').firstElementChild.textContent = 'Ora fallo scendere: trascina il dito in giù'; bar(0); const mine = wash; setTimeout(() => { if (wash === mine && !wash.wait) { $('down').hidden = false; care.home.taughtDown = 1; } }, care.home.taughtDown ? 5000 : 500);
+  }
   function startBath() {
     leaveZone(); if (!care.open('bagno')) { say(`Per il bagnetto serve il bagno di sopra: si apre al livello allenatore ${BATH_LEVEL}.`); ui(); return; }
     if (!care.stairs && care.stage && brain.room === 'sotto') { say(`Il bagno è di sopra, e ${care.name} ha ancora paura delle scale. Prima fagli coraggio!`); ui(); return; }
     if (here !== 'bagno') { visit('bagno', { dog: true, then: startBath }); return; } if (!free()) return; tool = open = null; leave(); if (brain.room !== 'bagno') brain.place('bagno', -0.4, 0.3); brain.wake();
     zone = 'vasca'; brain.start('bagnetto', brain.bathe(), true); washStep(0);
   }
-  function washStep(step) { wash = { step, v: 0, total: Math.max(1, at('bagno').foam.children.length) }; $('stir').firstElementChild.textContent = `${step + 1} di 3. ${WASH[step][1]}`; bar(0); tackle(); picks(); ui(); }
+  function washStep(step) { $('down').hidden = true; if (!step) { wash0 = dog.dirtU.value; dog.rinsed(0); at('bagno').cloud(0); } wash = { step, v: 0, total: Math.max(1, at('bagno').foam.children.length) }; $('stir').firstElementChild.textContent = `${step + 1} di 3. ${WASH[step][1]}`; bar(0); tackle(); picks(); ui(); }
   /** Le cose da bagno in mano: spugna, doccetta, asciugamano. */
   function tackle() {
     putAway(); const step = wash.step, sc = at('bagno').scene, [x, z] = PLACES.bagno.tub; if (step === 2) { gear = makeTowel(sc, care.home.towel, 0.62 + 0.62 * dog.size); gear.drop(dog.neck.getWorldPosition(new THREE.Vector3()).lerp(dog.body.getWorldPosition(new THREE.Vector3()), 0.75).setY(dog.headAt().y + 0.16), dog.root.rotation.y); }
@@ -645,13 +661,13 @@ function openHome(care, first, greet) {
   function putAway() { if (!gear) return; if (gear.drop0) gear.drop0(); else { gear.root.removeFromParent(); gear.root.traverse((o) => o.geometry && o.geometry.dispose()); } gear = null; }
   /** Fotogramma per fotogramma: segue il dito, si schiaccia, si posa. */
   function soak(dt) {
-    if (!gear) return; if (!wash) { putAway(); return; } if (!brain.inTub) return; const held = press && press.wash && !wash.wait, w = gear.want ??= new THREE.Vector3(), n = gear.wn ??= new THREE.Vector3(), [x, z] = PLACES.bagno.tub;
+    if (!wash) { $('down').hidden = true; if (gear) putAway(); return; } if (wash.out && brain.onMat) washStep(2); if (!gear || !(brain.inTub || brain.onMat)) return; const held = press && press.wash && !wash.wait, w = gear.want ??= new THREE.Vector3(), n = gear.wn ??= new THREE.Vector3(), [x, z] = brain.onMat ? [brain.pos.x, brain.pos.z + 0.1] : PLACES.bagno.tub;
     if (held) {
       cast({ clientX: press.lx, clientY: press.ly }); const hit = ray.intersectObjects(dog.parts, false)[0], mid = dog.neck.getWorldPosition(new THREE.Vector3()); if (hit) w.copy(hit.point); else ray.ray.closestPointToPoint(mid, w);
       let best = 9; for (const c of solids(dog, gear.pads ??= [])) { const d = depth(w, c); if (d < best) { best = d; n.copy(exit); } } n.lerp(ray.ray.direction, gear.step === 2 ? -0.35 : -0.75).normalize(); gear.hit = !!hit;
     } else { w.set(x + 0.34, 0.6, z + 0.42); n.set(0.1, 0.55, 0.83).normalize(); gear.hit = false; }
     const k = Math.min(1, dt * 18), was = gear.p.clone(); gear.p.lerp(w, k); gear.n.lerp(n, k).normalize(); gear.v += (Math.min(1, was.distanceTo(gear.p) / (dt || 1) / 1.5) - gear.v) * Math.min(1, dt * 10);
-    if (gear.step === 2) { gear.update(dt, dog, held ? gear.p : null, gear.n, PLACES.bagno.tub); return; }
+    if (gear.step === 2) { gear.update(dt, dog, held ? gear.p : null, gear.n, null); return; }
     const g = gear.root; if (gear.step === 1) { g.position.copy(gear.p); g.position.y += held ? 0.3 : 0.02; g.position.addScaledVector(ray.ray.direction, held ? -0.06 : 0); g.rotation.set(held ? 0.25 : 1.4, 0, held ? Math.sin(now * 3) * 0.06 : 0.4); gear.flow(now, 0.27); g.children[g.children.length - 1].visible = !!held; return; }
     g.position.copy(gear.p).addScaledVector(gear.n, 0.022); g.up.set(0, 1, 0); g.lookAt(gear.look ??= new THREE.Vector3()); gear.look.copy(g.position).add(gear.n); g.lookAt(gear.look); const s = gear.hit ? 0.35 + gear.v * 0.65 : 0; gear.sq = (gear.sq || 0) + (s - (gear.sq || 0)) * Math.min(1, dt * 14); gear.squash(gear.sq, Math.sin(now * 9) * 0.12 * gear.v);
   }
@@ -661,15 +677,17 @@ function openHome(care, first, greet) {
     box.innerHTML = Object.entries(set).map(([k, [name]]) => `<button data-k="${k}" aria-label="${kind === 'towel' ? 'Asciugamano' : 'Spugna'} ${name}" aria-pressed="${care.home[kind] === k}" aria-disabled="${!has(k)}"><img src="${shot(`${kind}:${k}`)}" alt=""></button>`).join(''); box.scrollLeft = left;
     for (const b of box.children) b.onclick = () => { if (!wash || wash.wait) return; const { k } = b.dataset; if (!has(k)) { shopOnly(`${kind}:${k}`); return; } if (care.home[kind] === k) return; care.home[kind] = k; play('tap'); save(); furnish(); tackle(); picks(); };
   }
-  function washIn(e, d) {
-    if (!brain.inTub || wash.wait) return; cast(e); const bath = at('bagno'), hit = ray.intersectObjects(dog.parts, false)[0], slow = now - lastBrush > 0.17; d = Math.min(d, 60);
-    if (wash.step === 1) { const left = bath.rinse(ray.ray, 0.09 + 0.07 * dog.size); brain.wet = 0.35; wash.v = left < 2 ? 1 : 1 - left / wash.total; if (slow) { lastBrush = now; play('drops'); float('goccia', e.clientX + (Math.random() - 0.5) * 60, e.clientY + 50); } }
-    else if (hit) { if (wash.step) wash.v += d * 0.0006; else wash.v += (bath.lather(hit.point, 0.04 + 0.045 * dog.size) ? 0.03 : 0) + d * 0.00008; if (slow) { lastBrush = now; play('brush'); } }
+  function washIn(e, d, dy) {
+    if (wash.wait || !(brain.inTub || brain.onMat)) return;
+    if (wash.out) { wash.pull = Math.max(0, wash.pull - dy); bar(Math.min(1, wash.pull / 130)); if (wash.pull > 130) { wash.wait = 1; $('down').hidden = true; brain.getOut = true; play('yip', pitch()); } return; }
+     cast(e); const bath = at('bagno'), hit = ray.intersectObjects(dog.parts, false)[0], slow = now - lastBrush > 0.17; d = Math.min(d, 60);
+    if (wash.step === 1) { const left = bath.rinse(ray.ray, 0.09 + 0.07 * dog.size); brain.wet = 0.35; wash.v = left < 2 ? 1 : 1 - left / wash.total; if (hit) dog.wipe(hit, 0.17 + 0.1 * dog.size, 1); bath.cloud(wash0 * Math.min(1, 0.4 + wash.v * 0.6)); if (slow) { lastBrush = now; play('drops'); const g = float('goccia', e.clientX + (Math.random() - 0.5) * 60, e.clientY + 50); if (wash0 > 0.15 && Math.random() < 1.1 - wash.v) g.classList.add('mud'); } }
+    else if (hit) { if (wash.step) wash.v += d * 0.0006; else wash.v += (bath.lather(hit.point, 0.04 + 0.045 * dog.size, wash0 > 0.15 && Math.random() < 0.15 + wash0 * 0.6) ? 0.03 : 0) + d * 0.00008; if (!wash.step) dog.wipe(hit, 0.15 + 0.09 * dog.size, 0.5); if (slow) { lastBrush = now; play('brush'); } }
     bar(Math.min(1, wash.v)); if (wash.v < 1) return;
-    play('heart'); cheerAt(innerWidth / 2 - 30, innerHeight * 0.3, WASH[wash.step][2]); const mine = wash; wash.wait = 1; if (wash.step === 1) bath.dry();
+    play('heart'); cheerAt(innerWidth / 2 - 30, innerHeight * 0.3, WASH[wash.step][2]); const mine = wash; wash.wait = 1; if (wash.step === 1) { bath.dry(); care.give('pulito', 100); save(); }
     setTimeout(() => {
-      if (wash !== mine) return; if (wash.step < 2) { washStep(wash.step + 1); return; }
-      wash = null; press = null; zone = null; brain.washed = true; setHand(); putAway(); care.give('pulito', 100); care.give('coccole', 12); say(`${care.name} profuma di pulito!`); setTimeout(() => hearts(6), 2600); save(); ui();
+      if (wash !== mine) return; if (wash.step < 2) { if (wash.step) askDown(); else washStep(1); return; }
+      wash = null; press = null; zone = null; brain.washed = true; setHand(); putAway(); care.give('coccole', 12); say(`${care.name} profuma di pulito!`); setTimeout(() => hearts(6), 2600); save(); ui();
     }, 800);
   }
 
@@ -957,7 +975,7 @@ function openHome(care, first, greet) {
     },
     move(e) {
       if (press && press.wash) {
-        const dy = press.ly - e.clientY, d = Math.hypot(e.clientX - press.lx, dy); press.lx = e.clientX; press.ly = e.clientY; if (wash) { washIn(e, d); return; }
+        const dy = press.ly - e.clientY, d = Math.hypot(e.clientX - press.lx, dy); press.lx = e.clientX; press.ly = e.clientY; if (wash) { washIn(e, d, dy); return; }
         if (lesson && dy > 0 && brain.scared) { brain.courage = Math.max(0, brain.courage - Math.min(50, dy) * 0.0004); if ((heartIn -= dy) < 0) { heartIn = 260; float('good', e.clientX - 40, e.clientY - 40, 'Aspetta!'); } return; }
         if (lesson && dy > 0) { brain.push = 0.8; brain.courage = Math.min(1, brain.courage + Math.min(50, dy) * 0.00042); if ((heartIn -= dy) < 0) { heartIn = 170; float('heart', e.clientX, e.clientY - 30); play('heart'); } } return;
       }
@@ -1010,7 +1028,7 @@ function openHome(care, first, greet) {
       else if (brain.name === 'pappa' && here === 'sotto') { if (brain.pour) aim(new THREE.Vector3(fx + 0.32, 1.05, fz + 1.55), new THREE.Vector3(fx - 0.1, 0.4, fz), 30, dt); else aim(new THREE.Vector3(fx + 0.32, 1.0, fz + 1.6), new THREE.Vector3(fx - 0.26, 0.2, fz + 0.1), 40, dt); }
       else if (brain.outside && (brain.recall || p.x < DOOR.x + 0.4)) aim(new THREE.Vector3(0.3, 1.45, SPOTS.door[1] + 0.35), new THREE.Vector3(DOOR.x + 0.4, 0.55, SPOTS.door[1]), 40, dt, 3);
       else if (brain.outside) aim(new THREE.Vector3(...EYE.yard), new THREE.Vector3(Math.max(p.x, DOOR.x + 1.4), 0.4, SPOTS.door[1] + (p.z - SPOTS.door[1]) * 0.95), 42, dt, 2.2);
-      else if (wash && brain.inTub) { const c = dog.neck.getWorldPosition(new THREE.Vector3()), q = dog.root.position, k = 0.72 + dog.size * 0.62; aim(new THREE.Vector3(q.x + 0.05, c.y + 0.42 * k, q.z + 1.75 * k), new THREE.Vector3(q.x * 0.6 + c.x * 0.4, q.y + dog.leg * dog.size - 0.12 * k, q.z), 34, dt, 2.6, 80); }
+      else if (wash && (brain.inTub || brain.onMat || brain.getOut)) { const c = dog.neck.getWorldPosition(new THREE.Vector3()), q = dog.root.position, k = 0.72 + dog.size * 0.62; aim(new THREE.Vector3(q.x + 0.05, c.y + 0.42 * k, q.z + 1.75 * k), new THREE.Vector3(q.x * 0.6 + c.x * 0.4, q.y + dog.leg * dog.size - 0.12 * k, q.z), 34, dt, 2.6, 80); }
       else if (zone && !close) { const [a, b, w] = ZOOM[pot ? ({ pot: 'pentola', sweep: 'tuffo', plate: 'piatto' }[pot.work] || 'tagliere') : zone]; { const up = zone === 'scale' && lesson ? brain.lift || 0 : 0; aim(new THREE.Vector3(...a).add({ x: 0, y: up * 0.08, z: -up * 0.5 }), new THREE.Vector3(...b).add({ x: 0, y: up * 0.62, z: -up * 0.6 }), w, dt, 3.6, 80); } if (pot && pot.work === 'chop') { pot.chop = Math.max(0, pot.chop - dt * 6); room.prep.knife(pot.x, pot.chop); room.prep.tick(dt); } if (pot && pot.work === 'sweep') { const n = room.prep.slide.step(Math.min(dt, 0.04), Math.max(-0.02, Math.min(0.02, pot.dz))); pot.dz *= 0.3; if (n && now - lastBrush > 0.05) { lastBrush = now; play('plop'); } bar(room.prep.slide.done); if (room.prep.slide.done >= 1 && !pot.wait) { pot.wait = 1; const mine = pot; setTimeout(() => { if (pot === mine) stepTo(pot.at + 1); }, 450); } } if (pot && pot.work === 'plate') { const { plating } = room.prep; plating.step(Math.min(dt, 0.05), pot.wait ? null : pot.spot); bar(plating.done); if (plating.settled && !pot.wait) snap(); } if (pot && pot.work === 'pot' && (pot.puff -= dt) < 0) { pot.puff = 0.6; const [x, y] = onScreen(room.potAt); float('vapore', x + (Math.random() - 0.5) * 50, y - 30); } }
       else if (close) {
         const dir = base.clone().sub(p).setY(0).normalize(), far = 0.62 + s * 0.95 + (dog.pose === 'belly' ? 0.95 * s : tool === 'comandi' ? 0.75 * s : tool === 'vesti' ? 0.5 * s : growing ? 0.35 * s : 0);
@@ -1024,7 +1042,7 @@ function openHome(care, first, greet) {
         aim(base, new THREE.Vector3(base.x + Math.sin(a) * 3.7, 0.7, base.z - Math.cos(a) * 3.7), 44, dt, 3.2, 80);
         if (!press) panTo *= Math.exp(-dt * 0.25);
       }
-      dog.dirtU.value = Math.max(0, (68 - care.needs.pulito) / 68);
+      { const to = Math.max(0, (68 - care.needs.pulito) / 68), was = dog.dirtU.value; dog.dirtU.value = to > was ? to : Math.max(to, was - dt * 0.7); if (was && !dog.dirtU.value) { dog.rinsed(0); } }
       const bub = $('bubble'), bad = (!!brain.naughty || brain.scared) && sees(), thirsty = bad || ((brain.needy || brain.wish) && !brain.busy && !growing && sees()), kind = bad ? 'bad' : String(brain.needy); if (thirsty && bub.dataset.k !== kind) { bub.dataset.k = kind; bub.classList.toggle('alert', bad); bub.innerHTML = bad ? '!' : brain.needy ? ICON.goccia : ICON.albero; } bub.hidden = !thirsty;
       if (thirsty) { const [x, y] = onScreen(dog.headAt()); bub.style.transform = `translate(${Math.max(0, Math.min(innerWidth - 80, x))}px,${Math.max(150, y)}px)`; }
       room.serve.step(dt); flow(dt); soak(Math.min(dt, 0.05)); renderer.render(at(here).scene, camera);

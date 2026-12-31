@@ -91,7 +91,7 @@ const flatIn = (p, w, h, d, c, x, y, z) => { const m = box(p, w, h, d, c, x, y, 
 function tubAt(scene, x, z) {
   const t = group(scene, x, 0, z), c = '#fffdf8', shape = [[0.42, 0.1], [0.5, 0.16], [0.545, 0.3], [0.575, 0.5], [0.625, 0.52], [0.625, 0.55], [0.555, 0.55], [0.52, 0.3], [0.46, 0.17], [0.001, 0.15]].map(([a, b]) => new THREE.Vector2(a, b)), tub = mesh(t, new THREE.LatheGeometry(shape, 40), soft(c, { side: THREE.DoubleSide, roughness: 0.35 })); tub.scale.set(1.22, 1, 0.66);
   for (const a of [-1, 1]) for (const b of [-1, 1]) sph(t, c, a * 0.42, 0.06, b * 0.2);
-  const water = mesh(t, new THREE.CircleGeometry(0.545, 40), new THREE.MeshStandardMaterial({ color: '#8fd6ea', transparent: true, opacity: 0.72, roughness: 0.15 }), 0, 0.44, 0); water.rotation.x = -Math.PI / 2; water.scale.set(1.2, 0.64, 1); water.castShadow = false; return t;
+  const water = mesh(t, new THREE.CircleGeometry(0.545, 40), new THREE.MeshStandardMaterial({ color: '#8fd6ea', transparent: true, opacity: 0.72, roughness: 0.15 }), 0, 0.44, 0); water.rotation.x = -Math.PI / 2; water.scale.set(1.2, 0.64, 1); water.castShadow = false; t.userData.water = water; return t;
 }
 const sph = (p, c, x, y, z) => mesh(p, new THREE.SphereGeometry(0.05, 14, 10), soft(c), x, y, z);
 
@@ -127,13 +127,15 @@ export function makeBath(towel = 'azzurro') {
   const setTowel = (k) => { if (hung) hung.removeFromParent(); rail.add(hung = hungTowel(k)); }; setTowel(towel);
 
   // Schiuma del bagnetto
-  const foam = group(scene), ballGeo = new THREE.IcosahedronGeometry(1, 1), white = new THREE.MeshStandardMaterial({ color: '#ffffff', flatShading: false, roughness: 0.6, emissive: '#cfe6ee', emissiveIntensity: 0.25 });
+  const foam = group(scene), ballGeo = new THREE.IcosahedronGeometry(1, 1), white = new THREE.MeshStandardMaterial({ color: '#ffffff', flatShading: false, roughness: 0.6, emissive: '#cfe6ee', emissiveIntensity: 0.25 }), brown = new THREE.MeshStandardMaterial({ color: '#f1e4cf', roughness: 0.6, emissive: '#e8d6b8', emissiveIntensity: 0.22 }), fresh = new THREE.Color('#8fd6ea'), murky = new THREE.Color('#a68a66');
   return {
     scene, light, rugs: [makeRug(scene, 'tappetino')], foam, setTowel,
     /** Aggiunge schiuma in un punto, se non ce n'è già. */
-    lather(p, size) { if (foam.children.some((o) => o.position.distanceTo(p) < size * 0.9)) return false; const o = new THREE.Mesh(ballGeo, white); o.position.copy(p); o.scale.setScalar(size * (0.75 + Math.random() * 0.5)); foam.add(o); return true; },
+    lather(p, size, dirty) { if (foam.children.some((o) => o.position.distanceTo(p) < size * 0.9)) return false; const o = new THREE.Mesh(ballGeo, dirty ? brown : white); o.position.copy(p); o.scale.setScalar(size * (0.75 + Math.random() * 0.5)); foam.add(o); return true; },
     /** Sciacqua vicino al raggio; dice quante bolle restano. */
     rinse(ray, r) { for (const o of [...foam.children]) if (ray.distanceToPoint(o.position) < r) { o.scale.multiplyScalar(0.72); if (o.scale.x < 0.012) foam.remove(o); } return foam.children.length; },
+    /** Quanto è torbida l'acqua, da 0 a 1. */
+    cloud(v) { t.userData.water.material.color.copy(fresh).lerp(murky, v); },
     dry() { foam.clear(); },
   };
 }

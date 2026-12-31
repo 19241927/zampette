@@ -51,6 +51,11 @@ export function play(name, pitch = 1) {
   else if (name === 'whine') tone('triangle', [[0, 700 * pitch], [0.4, 980 * pitch], [1, 620 * pitch]], 0.55, 0.16);
   else if (name === 'whistle') { tone('sine', [[0, 1750], [0.5, 2350], [1, 2300]], 0.22, 0.16); tone('sine', [[0, 1900], [0.35, 2750], [1, 1500]], 0.42, 0.18, 0.27); noise(0.6, 0.03, 2600, 0, 3); }
   else if (name === 'squeak') { tone('triangle', [[0, 900], [0.3, 1700], [1, 1250]], 0.16, 0.12); tone('triangle', [[0, 1300], [1, 800]], 0.1, 0.09, 0.17); }
+  else if (name === 'mouse') for (let i = 0; i < 4; i++) tone('sine', [[0, 2500], [0.4, 3300], [1, 2700]], 0.07, 0.06, i * 0.11);
+  else if (name === 'croak') for (const at of [0, 0.24]) tone('sawtooth', [[0, 190], [0.5, 260], [1, 170]], 0.17, 0.16, at, 900);
+  else if (name === 'tweet') for (let i = 0; i < 5; i++) tone('sine', [[0, 2300 + i * 130], [0.5, 3200], [1, 2500]], 0.08, 0.06, i * 0.1);
+  else if (name === 'flutter') for (let i = 0; i < 6; i++) noise(0.04, 0.05, 1800, i * 0.07, 1.5);
+  else if (name === 'pling') { const f = 1319 * [1, 1.122, 1.26, 1.498][pitch % 4 | 0]; tone('sine', [[0, f], [1, f]], 0.3, 0.075); tone('sine', [[0, f * 2], [1, f * 2]], 0.18, 0.025, 0.02); }
   else if (name === 'splash') { noise(0.35, 0.3, 900, 0, 0.8); noise(0.25, 0.2, 2200, 0.05, 1); }
   else if (name === 'drops') for (let i = 0; i < 3; i++) noise(0.05, 0.13, 2400 + Math.random() * 1500, i * 0.05, 3);
   else if (name === 'rip') { noise(0.16, 0.22, 1500, 0, 1.2); noise(0.08, 0.16, 2600, 0.1, 2); }

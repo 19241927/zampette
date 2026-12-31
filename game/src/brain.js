@@ -402,10 +402,13 @@ export class Brain {
   }
   /** Sta nella vasca finché non hai finito. */
   *bathe() {
-    const { dog, io } = this, [x, z] = PLACES.bagno.tub; this.washed = false; this.wet = 0; dog.look = null; yield* this.go(x - 0.2, -0.6, 1.2, 0.1, true); yield* this.hop(x, z, Math.max(0.17, 0.47 - dog.leg * dog.size)); io.sound('splash');
-    while (Math.abs(angle(1.05 - dog.root.rotation.y)) > 0.05) { dog.root.rotation.y += angle(1.05 - dog.root.rotation.y) * Math.min(1, this.dt * 6); yield; } this.inTub = true;
-    while (!this.washed) { this.wet = Math.max(0, this.wet - this.dt); dog.look = this.eye(); dog.shut = this.wet ? 1 : 0; dog.joy = 0.6; if (Math.random() < this.dt * 0.12) dog.tilt = rnd(-0.3, 0.3); yield; }
-    this.inTub = false; dog.shut = 0; dog.tilt = 0; dog.look = null; yield* this.hop(0.05, 0.1, 0); yield* this.turn(this.eye().x, this.eye().z); const y0 = dog.root.rotation.y; for (let t = 0, n = 0; t < 1.4; t += this.dt) { dog.root.rotation.y = y0 + Math.sin(t * 27) * 0.17; if (t > n) { n += 0.14; io.drop(); } yield; } dog.root.rotation.y = y0;
+    const { dog, io } = this, [x, z] = PLACES.bagno.tub, side = dog.L * dog.size > 0.64 ? 1.38 : 1.05; this.washed = this.getOut = this.onMat = false; this.wet = 0; dog.look = null; yield* this.go(x - 0.2, -0.6, 1.2, 0.1, true); yield* this.hop(x, z, Math.max(0.17 + 0.16 * Math.max(0, dog.size - 0.9), 0.47 - dog.leg * dog.size)); io.sound('splash');
+    while (Math.abs(angle(side - dog.root.rotation.y)) > 0.05) { dog.root.rotation.y += angle(side - dog.root.rotation.y) * Math.min(1, this.dt * 6); yield; } this.inTub = true;
+    while (!this.washed && !this.getOut) { this.wet = Math.max(0, this.wet - this.dt); dog.look = this.eye(); dog.shut = this.wet ? 1 : 0; dog.joy = 0.6; if (Math.random() < this.dt * 0.12) dog.tilt = rnd(-0.3, 0.3); yield; }
+    this.inTub = false; io.sound('hop'); dog.shut = 0; dog.tilt = 0; dog.look = null; yield* this.hop(0.3, -0.68, 0); yield* this.turn(this.eye().x, this.eye().z); const y0 = dog.root.rotation.y; for (let t = 0, n = 0; t < 1.4; t += this.dt) { dog.root.rotation.y = y0 + Math.sin(t * 27) * 0.17; if (t > n) { n += 0.14; io.drop(); } yield; } dog.root.rotation.y = y0;
+    if (!this.washed) { // sul tappetino, di fianco, aspetta l'asciugamano
+      io.sound('drops'); yield* this.turn(this.pos.x + Math.sin(1.05), this.pos.z + Math.cos(1.05)); dog.pose = 'stand'; this.onMat = true; while (!this.washed) { dog.look = this.eye(); dog.joy = 0.8; if (Math.random() < this.dt * 0.12) dog.tilt = rnd(-0.3, 0.3); yield; } this.onMat = false; dog.tilt = 0; yield* this.turn(this.eye().x, this.eye().z);
+    }
     dog.pose = 'sit'; dog.look = this.eye(); dog.joy = 1; dog.pant = 1; io.sound('bark'); this.busy = false; yield* this.wait(3);
   }
 

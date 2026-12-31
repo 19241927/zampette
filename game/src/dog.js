@@ -152,7 +152,7 @@ export class Dog {
     }
     const look = { base: b.main, light: b.light, dark: b.dark }, sock0 = -Math.max(R * 0.95, up * 0.85), skinM = bodyCoat({
       ...look, R, L, up, lo, saddle: +!!b.saddle, mask: +!!b.mask, socks: +!!b.socks, sock0, sock1: sock0 - lo * 0.4, tailStep: tl, tailN: TN, tip: +!!b.socks, spots: b.spots || 0 }, this.dirtU);
-    const hide = new THREE.SkinnedMesh(carved(`${breed}${stage}`, () => sculpt(S, R * 0.1, R * 0.13)), skinM);
+    const hide = this.hide = new THREE.SkinnedMesh(carved(`${breed}${stage}`, () => sculpt(S, R * 0.1, R * 0.13)), skinM);
     hide.bind(new THREE.Skeleton(bones, rest.map(([x, y, z]) => new THREE.Matrix4().makeTranslation(-x, -y, -z))), new THREE.Matrix4());
     hide.castShadow = hide.receiveShadow = true; hide.frustumCulled = false; top.add(hide);
     this.shape = field(S.slice(0, 5)); this.neckRest = rest[1]; this.nl = nl;
@@ -160,10 +160,10 @@ export class Dog {
     const touch = mesh(body, new THREE.CapsuleGeometry(R * 0.98, L * 0.75, 4, 10), '#ffffff'); touch.rotation.x = Math.PI / 2; touch.visible = false; touch.userData.part = 'body';
 
     const M = H * (0.78 + muz * 0.75);
-    skin(head, [[-H * 0.7, H * 0.4, H * 0.4, 0], [-H * 0.5, H * 0.76, H * 0.72, H * 0.02], [-H * 0.12, H * 1.04, H * 0.98, H * 0.04],
+    this.mug = skin(head, [[-H * 0.7, H * 0.4, H * 0.4, 0], [-H * 0.5, H * 0.76, H * 0.72, H * 0.02], [-H * 0.12, H * 1.04, H * 0.98, H * 0.04],
       [H * 0.36, H * 0.96, H * 0.88, 0], [H * 0.66, H * 0.7, H * 0.68, -H * 0.1], [H * 0.84, H * 0.49, H * 0.44, -H * 0.2],
       [H * 0.84 + (M - H * 0.84) * 0.55, H * 0.4, H * 0.33, -H * 0.24], [M * 0.97, H * 0.32, H * 0.25, -H * 0.24]], 12,
-    faceCoat({ base: b.mask ? b.dark : b.main, light: b.snout || b.light, dark: b.dark, spots: b.spots || 0, H, cheek: b.cheek || (b.mask ? 0.3 : b.blaze ? 0.68 : 0.78), blaze: +!!b.blaze, tipZ: M / H }, this.dirtU, this.gapeU)).userData.part = 'head';
+    faceCoat({ base: b.mask ? b.dark : b.main, light: b.snout || b.light, dark: b.dark, spots: b.spots || 0, H, cheek: b.cheek || (b.mask ? 0.3 : b.blaze ? 0.68 : 0.78), blaze: +!!b.blaze, tipZ: M / H }, this.dirtU, this.gapeU)); this.mug.userData.part = 'head';
     // Naso: poggia sulla punta del muso, tutto fuori
     const nose = ball(head, H * 0.165, mat('#2b2024', { roughness: 0.3, flatShading: false }), 0, -H * 0.02, M + H * 0.075);
     nose.scale.set(1.25, 0.85, 0.75); nose.userData.part = 'head';
@@ -234,8 +234,18 @@ export class Dog {
 
     this.parts = [];
     top.traverse((o) => { if (o.userData.part) this.parts.push(o); });
-    this.fit(); this.wear(this.outfit);
+    this.rinsed(0); this.fit(); this.wear(this.outfit);
   }
+
+  /** Lava il punto toccato: `hit` è il tocco sul cane, `r` quanto è largo, `k` fin dove si pulisce (1 del tutto). */
+  wipe(hit, r, k) {
+    const face = hit.object !== this.hide && this.head.getObjectById(hit.object.id), m = face ? this.mug : this.hide, p = (face ? this.head : this.body).worldToLocal(hit.point.clone()), at = m.geometry.attributes.position; r /= this.size;
+    const w = m.geometry.attributes.wiped || (m.geometry.setAttribute('wiped', new THREE.BufferAttribute(new Float32Array(at.count), 1).setUsage(THREE.DynamicDrawUsage)), m.geometry.attributes.wiped);
+    // In verticale arriva più lontano: così l'acqua e il sapone colano anche lungo le zampe
+    for (let i = 0; i < at.count; i++) { const x = (at.getX(i) - p.x) * 0.45, y = (at.getY(i) - p.y) * (at.getY(i) < p.y ? 0.35 : 0.9), z = at.getZ(i) - p.z, d = Math.sqrt(x * x + y * y + z * z) / r; if (d < 1) { const v = k * Math.min(1, (1 - d) * 2.2); if (v > w.array[i]) w.array[i] = v; } } w.needsUpdate = true;
+  }
+  /** Porta tutto il pelo verso il pulito (1) o azzera il conto (0). */
+  rinsed(v) { for (const m of [this.hide, this.mug]) { const w = m.geometry.attributes.wiped; if (!w) { if (v) this.wipe({ object: m, point: new THREE.Vector3(0, -99, 0) }, 0.01, 0); continue; } for (let i = 0; i < w.count; i++) w.array[i] = v ? Math.max(v, w.array[i]) : 0; w.needsUpdate = true; } }
 
   /** Collare e accessori: { collar, neck, head }. */
   wear(outfit) {

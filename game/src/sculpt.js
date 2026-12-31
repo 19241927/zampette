@@ -72,14 +72,28 @@ function coat(uniforms, body, dirt, gape = { value: 0 }) {
   const u = { ...Object.fromEntries(Object.entries(uniforms).map(([k, v]) => [k, { value: typeof v === 'string' ? new THREE.Color(v) : v }])), dirt, gape };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = position;');
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest; attribute float wiped; varying float vWiped;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = position; vWiped = wiped;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vRest; uniform float dirt; uniform float gape;
+      varying vec3 vRest; varying float vWiped; uniform float dirt; uniform float gape;
       ${Object.entries(uniforms).map(([k, v]) => `uniform ${typeof v === 'string' ? 'vec3' : 'float'} ${k};`).join('\n')}
       float edge(float f, float e) { return smoothstep(-e, e, f); }
-      vec3 mud(vec3 c, vec3 q) {
-        float n = sin(q.x * 3.7 + 1.3) * sin(q.y * 3.1 + q.x) * sin(q.z * 3.9 + 0.7) + 0.35 * sin(q.x * 7.1 + q.z * 5.3) * sin(q.y * 6.7 + 2.0);
-        return mix(c, vec3(0.16, 0.085, 0.04), 0.85 * step(0.02, dirt) * smoothstep(0.0, 0.05, n - 1.05 + dirt * 0.85));
+      float mudMask = 0.0;
+      float hash1(vec3 p) { p = fract(p * vec3(0.1031, 0.1130, 0.1370)); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
+      float haze(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(mix(hash1(i), hash1(i + vec3(1, 0, 0)), f.x), mix(hash1(i + vec3(0, 1, 0)), hash1(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(hash1(i + vec3(0, 0, 1)), hash1(i + vec3(1, 0, 1)), f.x), mix(hash1(i + vec3(0, 1, 1)), hash1(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
+      // Fango: sale dalle zampe con un bordo irregolare, poi schizzi e un velo di polvere. low: 1 a terra, 0 sulla schiena
+      vec3 mud(vec3 c, vec3 q, float low) {
+        float d = dirt * (1.0 - clamp(vWiped, 0.0, 1.0)); if (d < 0.015) return c;
+        float n = haze(q * 3.1 + 7.0) * 0.65 + haze(q * 7.3) * 0.35, deep = haze(q * 5.0 + 3.0);
+        float coat = low * 1.1 + (n - 0.5) * 0.75 - mix(1.3, 0.34, d), m = smoothstep(0.0, 0.05, coat), wet = smoothstep(0.02, 0.2, coat);
+        vec3 g = q * 2.7, b = floor(g - 0.5);
+        for (int i = 0; i < 2; i++) for (int j = 0; j < 2; j++) for (int k = 0; k < 2; k++) {
+          vec3 e = b + vec3(float(i), float(j), float(k)), o = vec3(hash1(e + 1.7), hash1(e + 9.2), hash1(e + 17.1)); float on = step(hash1(e + 41.0), d * (0.25 + 0.6 * low)), r = (0.09 + 0.26 * o.x * o.y) * (0.6 + 0.5 * d);
+          float s = on * smoothstep(0.035, -0.02, length(g - e - 0.25 - 0.5 * o) - r + (haze(q * 11.0) - 0.45) * 0.3); m = max(m, s); wet = max(wet, s * 0.6);
+        }
+        vec3 soil = mix(vec3(0.27, 0.165, 0.092), vec3(0.115, 0.06, 0.03), wet * (0.55 + 0.6 * deep));
+        c = mix(c, c * vec3(0.78, 0.67, 0.53), smoothstep(0.0, 0.7, d) * (0.35 + 0.65 * n) * (0.55 + 0.45 * low));
+        mudMask = m * wet; return mix(c, soil, m * 0.94);
       }
       // Macchie tonde sparse, una per cella
       float dots(vec3 q) {
@@ -91,7 +105,10 @@ function coat(uniforms, body, dirt, gape = { value: 0 }) {
         return smoothstep(0.03, -0.03, m);
       }
       vec3 fur(vec3 p) { ${body} }`)
-      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = fur(vRest);');
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = fur(vRest);')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.42, mudMask);')
+      // Un filo di luce sui bordi: il pelo sembra morbido
+      .replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * pow(1.0 - saturate(dot(normalize(vViewPosition), normal)), 2.6) * 0.5 * (1.0 - mudMask);\n#include <opaque_fragment>');
   };
   m.customProgramCacheKey = () => body;
   m.userData.own = true;
@@ -113,7 +130,9 @@ export const bodyCoat = (u, dirt) => coat(u, `
   pale = max(pale * step(-0.5 * L, p.z), leg);
   pale = max(pale, tip * smoothstep(tailN - 1.5, tailN - 1.25, t));
   c = mix(c, light, pale); if (spots > 0.5) c = mix(light, dark, dots(p / R * 2.3));
-  return mud(c, p / R);`, dirt);
+  // Ciocche appena accennate, più lunghe lungo la schiena
+  c *= 0.93 + 0.14 * haze(vec3(p.x, p.y + p.z * 0.25, p.z * 0.22) / R * 13.0);
+  return mud(c, p / R, clamp(0.12 - p.y / (up + lo), 0.0, 1.0));`, dirt);
 
 export const faceCoat = (u, dirt, gape) => coat(u, `
   vec3 q = p / H; float u = abs(q.x);
@@ -121,7 +140,8 @@ export const faceCoat = (u, dirt, gape) => coat(u, `
   float w = (0.05 + 0.2 * smoothstep(-0.1, 0.85, q.z)) * smoothstep(-0.3, 0.1, q.z);
   if (blaze > 0.5 && q.y > -0.2 && q.z > -0.3) pale = max(pale, edge(w - u, 0.018) * smoothstep(-0.3, -0.2, q.z));
   vec3 c = mix(base, light, pale); if (spots > 0.5) c = mix(light, dark, dots(q * 2.4 + 5.0) * smoothstep(0.95, 0.6, q.z));
-  c = mud(c, q * 1.1 + 2.0);
+  c *= 0.94 + 0.12 * haze(vec3(q.x, q.y, q.z * 0.35) * 12.0);
+  c = mud(c, q * 1.1 + 2.0, 0.42 * smoothstep(0.5, -0.8, q.y) + 0.2 * smoothstep(0.7, 1.4, q.z));
   // Bocca: una linea scende dal naso e si apre in un sorriso
   if (q.z > tipZ - 0.35) {
     float mouthY = -0.335;
