@@ -7,6 +7,8 @@ import { faceOf, head as skullOf, seek } from './face.js';
 
 // `size` taglia, `es` orecchie, `mane` collo peloso, `spots` macchie, `snout` muso scuro, `curly` pompon.
 // L lunghezza, R torace, leg zampe, H testa, muz muso; `spot` è il punto preferito per le carezze.
+import { COATS } from './coats.js';
+
 export const BREEDS = {
   corgi: { wool: 0.35, earF: { l: 1.12, w: 0.98, tip: 0.13, out: 0.3 }, size: 0.72, L: 0.62, R: 0.165, leg: 0.2, H: 0.165, muz: 0.62, ear: 'up', tail: 'stub', spot: 'body', name: 'Biscotto', fav: 'pollo',
     main: '#e0893f', light: '#fff4e3', dark: '#c26f2c', eye: '#2a1c18', blaze: true, socks: true,
@@ -99,6 +101,17 @@ const shade = (() => {
   const map = new THREE.DataTexture(px, n, n); map.magFilter = map.minFilter = THREE.LinearFilter; map.needsUpdate = true;
   return new THREE.MeshBasicMaterial({ map, color: '#4a2c1a', transparent: true, opacity: 0.42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
 })();
+/** L'occhio è una pallina sola: iride e pupilla sono cerchi disegnati dalla scheda grafica, tondi a ogni distanza. */
+const eyeball = (r, iris, icy) => {
+  const m = new THREE.MeshStandardMaterial({ roughness: 0.15 }), u = { eyeR: { value: r }, irisC: { value: new THREE.Color(iris) }, ring: { value: new THREE.Vector2(icy ? 0.27 : 0.4, 0.59) } }; m.userData.own = true;
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, u); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vEye;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvEye = position;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vEye; uniform float eyeR; uniform vec3 irisC; uniform vec2 ring;').replace('#include <color_fragment>', `#include <color_fragment>
+      { float r = vEye.z > 0.0 ? length(vEye.xy) / eyeR : 1.0, e = fwidth(r) * 0.75 + 0.012;
+        diffuseColor.rgb = mix(vec3(0.0061, 0.0033, 0.0030), irisC, smoothstep(ring.x - e, ring.x + e, r)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.0116, 0.0060, 0.0052), smoothstep(ring.y - e, ring.y + e, r)); }`);
+  };
+  m.customProgramCacheKey = () => 'occhio'; return m;
+};
 const furry = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
 /** Scolpire un cane è lento: le ultime forme restano in memoria. */
 const carvings = new Map();
@@ -107,17 +120,17 @@ function mirror(g) { const m = g.clone(); for (const k of ['position', 'normal']
 function carved(key, make) { const g = carvings.get(key) || make(); carvings.delete(key); carvings.set(key, g); if (carvings.size > 24) carvings.delete(carvings.keys().next().value); return g; }
 
 export class Dog {
-  constructor(breed, stage) {
+  constructor(breed, stage, coat = null) {
     this.root = new THREE.Group();
     this.pose = 'stand';
     this.k = { arch: 0, up: 0, r: 1, f: 1, rz: 0, fz: 0, head: 0, neck: 0, paw: 0, roll: 0 };
     this.look = null; this.joy = 0.4; this.shut = 0; this.gait = 0; this.speed = 0;
     this.pant = 0; this.jaw = 0; this.tilt = 0; this.t = Math.random() * 9; this.blink = 2; this.yap = 0; this.flip = 0; this.hop = 0; this.bend = 0; this.worm = null; this.wormK = 0; this.land = null; this.lean = 0; this.wagP = Math.random() * 6; this.wagA = 0.2; this.puff = 0; this.arms = null; this.armK = 0; this.armAt = [[0, 0, 0], [0, 0, 0]]; this.dirtU = { value: 0 }; this.gapeU = { value: 0 }; this.outfit = {};
-    this.build(breed, stage);
+    this.build(breed, stage, coat);
   }
 
-  build(breed, stage) {
-    const b = BREEDS[breed], a = AGES[stage], F = this.F = faceOf(breed);
+  build(breed, stage, coat = null) {
+    const dye = (COATS[breed] || {})[coat] || {}, b = { ...BREEDS[breed], ...dye }, a = AGES[stage], F = this.F = { ...faceOf(breed), ...(dye.ir ? { ir: dye.ir } : {}) };
     if (this.tiltG) { this.root.remove(this.tiltG);
       this.tiltG.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.skeleton) o.skeleton.dispose(); if (o.material && o.material.userData.own) { o.material.dispose(); } });
     }
@@ -211,12 +224,12 @@ export class Dog {
     this.mouth = group(head, 0, -H * 0.42, M * 0.92); const nosy = b.spots ? b.light : tint;
 
     // Occhi
-    const er = H * 0.17 * a.eye * F.ez, gloss = (c, r2 = 0.15) => mat(c, { roughness: r2, flatShading: false }), icy = F.ir === '#4aa3df';
+    const er = H * 0.17 * a.eye * F.ez, icy = F.ir === '#4aa3df';
     this.eyes = [-1, 1].map((s) => {
       const [p, n] = front(s * F.ex, F.ey), e = group(head, p[0], p[1], p[2] - er * 0.12);
       e.rotation.set(Math.max(-0.3, -n[1] * 0.4), Math.atan2(n[0], n[2]) * 0.72, 0);
       const open = group(e), put = (r2, c, z, flat = 0.6) => { const o = mesh(open, new THREE.SphereGeometry(r2, 20, 14), c, 0, 0, z); o.scale.z = flat; o.castShadow = false; return o; };
-      put(er, gloss('#1c1210'), 0, 0.62); put(er * 0.84, gloss(F.ir, 0.25), er * 0.14, 0.6); put(er * (icy ? 0.42 : 0.6), gloss('#120b0a', 0.1), er * (icy ? 0.42 : 0.31), 0.6);
+put(er, eyeball(er, F.ir, icy), 0, 0.62);
       const shine = new THREE.MeshBasicMaterial({ color: '#ffffff' });
       mesh(open, new THREE.SphereGeometry(er * 0.25, 10, 8), shine, -er * 0.28, er * 0.32, er * 0.56).castShadow = false;
       mesh(open, new THREE.SphereGeometry(er * 0.12, 8, 6), shine, er * 0.3, -er * 0.28, er * 0.58).castShadow = false;
@@ -267,7 +280,7 @@ export class Dog {
           flat.push([[0, y * es * l, Zc(y * es * l) + z * es * w], [0, y2 * es * l, Zc(y2 * es * l) + z2 * es * w], r * es, es * 0.055, 0, es * 0.09]);
         // Una foglia sola: si disegna piatta e poi si piega sulla testa
         const leaf = field(flat), xs = [Math.min(...Xs) - es * 0.3, Math.max(...Xs)].map((v) => v * s), y1 = -es * l * 1.25, Q = [Object.assign([[Math.min(...xs), y1, -0.6 * es * w], [Math.max(...xs), Y[0] + es * 0.12, (0.6 * w + Math.max(0, f)) * es], es * 0.12, es * 0.12, 0, es * 0.02], { shape: (x, y, z) => { const e = es * 0.004, t = thin * (0.6 + 0.4 * smooth(0.1, -0.4, y / (es * l))), X0 = (x - s * X(y, z)) / t, d = leaf(X0, y, z), a = Math.min(1, Math.abs(leaf(X0 + e, y, z) - d) / e); return Math.max(d / Math.sqrt(a * a / t / t + 1 - a * a), H * 0.3 - s * (x + at[0])); } })]; // mai oltre la cima della testa
-        const g = carved(`orecchio ${breed}${stage}${s}`, () => { const twin = carvings.get(`orecchio ${breed}${stage}${-s}`); if (twin) return mirror(twin); // in cima è del colore della testa, poi sfuma nel suo
+        const g = carved(`orecchio ${breed}${stage}${coat}${s}`, () => { const twin = carvings.get(`orecchio ${breed}${stage}${coat}${-s}`); if (twin) return mirror(twin); // in cima è del colore della testa, poi sfuma nel suo
           const q = sculpt(Q, es * (E.bulge ? 0.048 : 0.055), es * 0.1), pp = q.attributes.position, A = new THREE.Color(nosy), B = new THREE.Color(earC), c = new THREE.Color(), col = []; for (let k = 0; k < pp.count; k++) { c.copy(A).lerp(B, b.spots ? 1 : smooth(-0.02, -0.42, pp.getY(k) / (es * l))); col.push(c.r, c.g, c.b); }
           q.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); q.deleteAttribute('skinIndex'); q.deleteAttribute('skinWeight'); return q; });
         mesh(inner, g, furry).userData.part = 'ear'; e.userData.rest = 0;

@@ -21,21 +21,8 @@ function noise(len, vol, freq, at = 0, q = 1) {
   const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
   s.buffer = b; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q; g.gain.value = vol; s.connect(f).connect(g).connect(out); s.start(t);
 }
-const hz = (n) => 440 * 2 ** ((n - 69) / 12);
-// Due accordi per quattro battute ciascuno, con basso, accordi in levare e una melodia che si alterna tra lui e noi
-const CHORDS = [[57, 60, 64, 67], [53, 57, 60, 64], [55, 59, 62, 65], [52, 56, 59, 62]], BASS = [1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0, 0, 2];
-const TUNE = { lui: [69, 0, 0, 72, 0, 0, 69, 0, 67, 0, 69, 0, 64, 0, 0, 0], sua: [69, 0, 67, 0, 69, 0, 72, 0, 71, 0, 69, 0, 72, 0, 76, 0], noi: [76, 0, 0, 74, 0, 0, 72, 0, 74, 0, 76, 0, 79, 0, 76, 0], super: [81, 0, 79, 0, 81, 0, 84, 0, 83, 0, 81, 0, 84, 0, 88, 0] };
-/** Un sedicesimo di musica; `at`: tra quanti secondi deve suonare, così resta sempre a tempo. */
-export function beat(n, turn, at = 0) {
-  if (!sound.on || !ctx || ctx.state !== 'running') return; const s = n % 16, ch = CHORDS[Math.floor(n / 16) % 4], soft = turn === 'fine' ? 0.6 : 1;
-  if (s === 0 || s === 8 || s === 10) { tone('sine', [[0, 135], [0.3, 60], [1, 45]], 0.2, 0.62, at, 900); noise(0.012, 0.1, 2500, at); }
-  if (s === 4 || s === 12) { noise(0.15, 0.32, 1700, at, 0.5); noise(0.09, 0.16, 5200, at, 0.7); tone('triangle', [[0, 210], [1, 150]], 0.08, 0.16, at, 1200); }
-  if (s % 2 === 0) noise(s % 4 === 2 ? 0.07 : 0.028, s % 4 === 2 ? 0.085 : 0.05, 9000, at, 0.9);
-  if (BASS[s]) { const f = hz(ch[0] - 24 + (BASS[s] === 2 ? 12 : 0)); tone('sawtooth', [[0, f], [1, f]], 0.2, 0.3 * soft, at, 420); tone('sine', [[0, f], [1, f]], 0.22, 0.28 * soft, at); }
-  if (s === 3 || s === 6 || s === 11 || s === 14) for (const k of ch.slice(1)) tone('sawtooth', [[0, hz(k)], [1, hz(k)]], 0.13, 0.05 * soft, at, 1700);
-  if (s === 0) for (const k of ch) tone('triangle', [[0, hz(k)], [1, hz(k)]], 1.5, 0.028, at, 1200);
-  const m = TUNE[turn] && TUNE[turn][s]; if (m) { const f = hz(m); tone(turn === 'lui' ? 'square' : 'triangle', [[0, f], [1, f]], 0.2, turn === 'lui' ? 0.045 : 0.13, at, 2300); if (turn !== 'lui') tone('sine', [[0, f * 2], [1, f * 2]], 0.12, 0.035, at); }
-}
+/** L'orologio e l'uscita, per chi suona campioni veri (`deck.js`). */
+export const audio = () => ({ ctx, out });
 /** `pitch`: i cuccioli hanno la voce più acuta. */
 export function play(name, pitch = 1) {
   if (!sound.on || !ctx || ctx.state !== 'running') return;
@@ -85,7 +72,6 @@ export function play(name, pitch = 1) {
   else if (name === 'boom') { noise(0.7, 0.55, 260, 0, 0.6); tone('sine', [[0, 170], [0.4, 60], [1, 34]], 0.7, 0.7); noise(0.4, 0.14, 5000, 0.02, 0.5); }
   else if (name === 'versus') { for (const at of [0, 0.42]) { noise(0.18, 0.35, 900, at, 0.6); tone('sawtooth', [[0, 220], [1, 110]], 0.25, 0.18, at, 1200); } [440, 554, 659, 880].forEach((f) => tone('sawtooth', [[0, f], [1, f]], 0.8, 0.07, 0.8, 2400)); noise(0.6, 0.3, 4000, 0.8, 0.5); }
   else if (name === 'spray') noise(0.07, 0.13, 5200, 0, 1.2);
-  else if (name === 'groove') for (let i = 0; i < 24; i++) beat(i + (i > 15 ? 16 : 0), i > 7 ? 'noi' : '', i * 0.15);
   else if (name === 'hop') { tone('triangle', [[0, 240], [1, 760]], 0.24, 0.2); noise(0.25, 0.08, 1500); }
   else if (name === 'land') { noise(0.1, 0.3, 320); tone('sine', [[0, 150], [1, 60]], 0.14, 0.4); }
   else if (name === 'sneeze') { noise(0.16, 0.12, 900 * pitch, 0, 2); noise(0.2, 0.42, 2100 * pitch, 0.2, 0.9); tone('triangle', [[0, 620 * pitch], [1, 260 * pitch]], 0.16, 0.18, 0.2, 1800); }

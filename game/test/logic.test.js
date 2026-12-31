@@ -105,8 +105,15 @@ test('impara a fare la pipì fuori, e resiste sempre di più', () => {
   c.bladder = 99; c.away(1e6); assert.ok(!c.needsOut);
 });
 
+test('con i livelli più lunghi chi giocava già resta dov\'era', () => {
+  for (const [xp, level, part] of [[520, 3, 20 / 400], [9000, 13, 0], [10400, 14, 0], [10399, 13, 1399 / 1400], [150, 1, 0.75]]) {
+    const c = new Care({ xp, home: { food: {}, coins: 77 } }); assert.equal(c.level, level); assert.ok(Math.abs(c.levelProgress - part) < 0.01); assert.equal(c.home.coins, 77);
+    assert.equal(new Care(JSON.parse(JSON.stringify(c))).xp, c.xp); // la seconda volta non cambia più
+  }
+});
+
 test('il livello sale con la cura e resta cambiando cane', () => {
-  assert.deepEqual([0, 199, 200, 500, 900, 2000].map(levelOf), [1, 1, 2, 3, 4, 6]);
+  assert.deepEqual([0, 199, 200, 500, 908, 2000].map(levelOf), [1, 1, 2, 3, 4, 5]);
   const c = Care.adopt('husky', 'A', 0);
   c.needs.fame = 0; c.give('fame', 100); c.earn(120);
   assert.equal(c.level, 2); assert.ok(c.levelProgress > 0 && c.levelProgress < 1);
@@ -224,8 +231,8 @@ test('i tesori sono rari, ma prima o poi arrivano', () => {
 });
 
 test('la battaglia di ballo: a tempo si vince, fermi si perde', () => {
-  const play = (wins, late, wrong) => { const b = new Battle(wins); let t = 0; const used = new Set(); for (; t < 120 && b.at(t).turn !== 'fine'; t += 0.02) { b.step(t); const s = b.segs.find((q) => q.turn === 'noi' && t >= q.from * BEAT - 0.2 && t < (q.from + 4) * BEAT); if (!s || late === null) continue; for (let i = 0; i < 4; i++) { const id = `${s.r}.${i}`, at = (s.from + i) * BEAT + late; if (!used.has(id) && t >= at) { used.add(id); const k = b.rounds[s.r][i]; if (!b.over) { const got = b.tap(wrong ? Object.keys(MOVES).find((m) => m !== k) : k, at); if (got) assert.deepEqual([got.r, got.i], [s.r, i]); assert.equal(b.tap(k, at), null); } } } } assert.ok(b.over, 'finisce'); assert.ok(b.rounds.length <= ROUNDS); b.time = t; return b; };
-  for (const w of [0, 3, 30]) { const b = play(w, 0.05); assert.ok(b.won); assert.equal(b.his, 0); assert.ok(b.supers >= 2); assert.ok(b.time > 20 && b.time < 60, `${b.time}`); const l = play(w, 0.27); assert.ok(l.won); assert.equal(l.supers, 0); assert.ok(!play(w, null).won); assert.ok(!play(w, 0, true).won); }
+  const play = (wins, late, wrong) => { const b = new Battle(wins); let t = 0; const used = new Set(); for (; t < 120 && b.at(t).turn !== 'fine'; t += 0.02) { b.step(t); const s = b.segs.find((q) => q.turn === 'noi' && t >= q.from * BEAT - 0.2 && t < (q.from + 4) * BEAT); if (!s || late === null) continue; for (let i = 0; i < b.times[s.r].length; i++) { const id = `${s.r}.${i}`, at = (s.from + b.times[s.r][i]) * BEAT + late; if (!used.has(id) && t >= at) { used.add(id); const k = b.rounds[s.r][i]; if (!b.over) { const got = b.tap(wrong ? Object.keys(MOVES).find((m) => m !== k) : k, at); if (got) assert.deepEqual([got.r, got.i], [s.r, i]); } } } } assert.ok(b.over, 'finisce'); assert.ok(b.rounds.length <= ROUNDS); b.time = t; return b; };
+  for (const w of [0, 3, 30]) { const b = play(w, 0.05); assert.ok(b.won); assert.equal(b.his, 0); assert.ok(b.supers >= 2); assert.ok(b.time > 20 && b.time < 60, `${b.time}`); const l = play(w, 0.16); assert.ok(l.won); assert.equal(l.supers, 0); assert.ok(!play(w, null).won); assert.ok(!play(w, 0, true).won); }
   const b = new Battle(0); assert.equal(b.tap('su', 1), null); assert.equal(b.at(0).turn, 'via'); assert.equal(b.at((INTRO + 0.1) * BEAT).turn, 'lui'); assert.equal(b.at((INTRO + 4.1) * BEAT).turn, 'cambio'); assert.equal(b.at((INTRO + 4 + PAUSE + 0.1) * BEAT).turn, 'noi'); assert.equal(b.at((INTRO + 4) * BEAT + 0.01).to, 'noi');
 });
 

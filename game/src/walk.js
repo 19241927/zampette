@@ -41,7 +41,7 @@ export class Walk {
   /** `io`: say, hearts(quanti), sound(nome), ring(punto, quanto), versus(nome, razza), meet(nome, razza), found(id), battle(regole, nome), result(regole), changed() */
   constructor(care, io, hour) {
     const street = makeStreet(); Object.assign(this, { care, io, hour, street, scene: street.scene, me: V(0, 0, 0), v: 0, guests: [], grip: { x: 0, y: 0 }, down: 0, lock: false, far: 0, dist: 0, sniffs: 0, found: [], danced: 0, good: null, near: 3, name: 'via', held: null, rival: null, show: null, cheer: 0, run: 0, dt: 0, step: 0, called: 99, chat: 6, tug: 0, notice: 0, answer: null, fed: 0, nextMeet: care.home.walks ? rnd(20, 34) : 28 });
-    const d = this.dog = new Dog(care.breed, care.stage); d.wear(care.outfit); d.dirtU.value = Math.max(0, (68 - care.needs.pulito) / 68); this.scene.add(d.root); d.root.position.set(-0.1, 0, -1.3); d.root.rotation.y = AHEAD; d.joy = 0.8;
+    const d = this.dog = new Dog(care.breed, care.stage, care.coat); d.wear(care.outfit); d.dirtU.value = Math.max(0, (68 - care.needs.pulito) / 68); this.scene.add(d.root); d.root.position.set(-0.1, 0, -1.3); d.root.rotation.y = AHEAD; d.joy = 0.8;
     // La prima volta succede tutto una volta sola, in ordine: così si impara
     this.plan = care.home.walks ? [] : ['guarda', 'tira', 'fermo'];
     const tint = COLLARS[care.outfit.collar] || COLLARS.rosso; this.hand = V(0.2, 0.9, 0.5); this.rope = makeRope(this.scene, tint); this.handle = makeHandle(this.scene, tint); this.tense = 0; this.lately = 0; this.coolT = 0;
@@ -299,12 +299,15 @@ export class Walk {
     const wave = add(new THREE.RingGeometry(0.8, 1, 40), see('#fff3b8'), 0, 0.04, 0), beam = add(new THREE.CylinderGeometry(0.1, 0.52, 2.3, 28, 1, true), see('#fff0b0'), 0, 1.17, 0.1), pool = add(new THREE.CircleGeometry(0.5, 32), see('#fff3bf'), 0, 0.034, 0.1); wave.rotation.x = pool.rotation.x = -Math.PI / 2; wave.visible = false;
     // I raggi dietro alla super mossa
     const fan = []; for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, b = a + 0.2; fan.push(0, 0, 0, Math.cos(a) * 5, Math.sin(a) * 5, 0, Math.cos(b) * 5, Math.sin(b) * 5, 0); } const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute(fan, 3)); const rays = add(rg, see('#f4c04f', { fog: false }), -0.5, 0.75, -1.3); rays.visible = false; rays.frustumCulled = false;
-    return { stage, tint, T, lit, radio, globe, stars, bits, wave, beam, pool, rays };
+    // Le casse ai lati e due fari colorati che spazzano la pista
+    const boxes = [-1.06, 1.06].map((x) => { const g = group(stage, x, 0, -1.02), cones = group(g, 0, 0, 0.17); for (const y of [0.24, 0.72]) { box(g, 0.42, 0.46, 0.32, y < 0.5 ? '#43302b' : '#54403a', 0, y, 0); } melt(g, cones); for (const [y, r, c] of [[0.2, 0.15, '#f4c04f'], [0.67, 0.12, '#e8674f'], [0.88, 0.045, '#6fb8c9']]) { for (const [k, d] of [[1, c], [0.55, '#2c2020']]) { const q = cyl(cones, r * k, r * k, 0.03, 20, d, 0, y, k < 1 ? 0.012 : 0); q.rotation.x = Math.PI / 2; q.castShadow = false; } } return cones; });
+    const spots = [[-0.8, '#ff7fae'], [0.8, '#59c8ff']].map(([x, c]) => { const g = group(stage, x, 2.5, -0.7), m = mesh(g, new THREE.CylinderGeometry(0.05, 0.4, 2.7, 24, 1, true), see(c, { opacity: 0.2, blending: THREE.AdditiveBlending, fog: false }), 0, -1.35, 0); m.castShadow = m.receiveShadow = false; return g; });
+    return { boxes, spots, stage, tint, T, lit, radio, globe, stars, bits, wave, beam, pool, rays };
   }
   *dance(name) {
     const { io, care } = this, z = this.me.z - 2.3, battle = new Battle(care.home.wins || 0), floor = this.floor, { stage } = floor; stage.position.z = z; stage.visible = true;
     const gap = 0.5, mine = { dog: this.dog, x: -gap, z: z + 0.1, face: BACK + 0.25, move: null, at: 0 }, his = { dog: this.rival.dog, x: gap, z: z + 0.1, face: BACK - 0.25, move: null, at: 0 }; this.dog.look = null; for (const D of [mine, his]) { D.dog.root.position.set(D.x, 0, D.z); D.dog.root.rotation.y = D.face; } this.rival.owner.g.position.set(1.02, 0, z - 0.75); this.rival.owner.g.rotation.y = -0.3;
-    this.show = { ...floor, battle, t: 0, notes: [], mine, his, z, next: 0, beat: -1, end: 0, name, shake: 0, zoom: 0, hp: [100, 100], waveT: 9, side: 0 }; this.danced++; io.battle(battle, name);
+    this.show = { ...floor, battle, t: 0, notes: [], mine, his, z, next: 0, beat: -1, end: 0, name, shake: 0, zoom: 0, hp: [100, 100], waveT: 9, side: 0 }; io.deck.start(); this.danced++; io.battle(battle, name);
     // Alberi, scatole e cestini si fanno da parte finché si balla
     const aside = this.street.spots.filter((q) => q.z > z - 1.7 && q.z < z + 2.7); for (const q of aside) q.o.visible = false; while (this.show) yield; for (const q of aside) q.o.visible = true;
   }
@@ -313,28 +316,37 @@ export class Walk {
   /** La mossa riuscita diventa una nota che vola addosso all'altro. */
   shoot(from, to, big, land) { const s = this.show, g = group(s.stage, from.x, 0.55, 0.3), c = big ? '#f4c04f' : any(s.tint), k = big ? 1.7 : 1; ball(g, 0.055 * k, c, 0, 0, 0).scale.set(1.25, 0.9, 0.8); box(g, 0.018 * k, 0.2 * k, 0.018 * k, c, 0.05 * k, 0.1 * k, 0); box(g, 0.09 * k, 0.03 * k, 0.018 * k, c, 0.09 * k, 0.19 * k, 0); s.notes.push({ g, a: from.x, b: to.x, t: 0, land }); }
   move(k) {
-    const s = this.show; if (!s || s.end) return; const hit = s.battle.tap(k, s.t - 0.03), { mine, his } = s; if (!hit) { if (mine.move === null || s.t - mine.at > BEAT) Object.assign(mine, { move: k, at: s.t }); return; }
-    const bad = hit.how === 'sbagliato'; Object.assign(mine, { move: bad ? 'ops' : k, at: s.t }); this.io.hit(hit, -0.5); this.io.sound(bad ? 'splat' : 'zap'); if (bad) { this.struck(0, 8); return; }
+    const s = this.show; if (!s || s.end) return; const t = this.io.deck.now() ?? s.t, hit = s.battle.tap(k, t), { mine, his } = s; if (!hit) { if (mine.move === null || s.t - mine.at > BEAT) Object.assign(mine, { move: k, at: s.t }); return; }
+    const bad = hit.how === 'sbagliato'; Object.assign(mine, { move: bad ? 'ops' : k, at: s.t }); this.io.hit(hit, -0.5); if (bad) this.io.sound('splat'); else if (hit.late < 0.05) this.io.deck.hit(k, t - hit.late, 0.7); if (bad) { this.struck(0, 8); return; }
     const top = hit.how === 'perfetto'; this.burst(mine.x, 0.45, top ? 12 : 5, top ? 1 : 0.7); if (top) s.zoom = Math.max(s.zoom, 0.35); this.shoot(mine, his, false, () => this.struck(1, top ? 9 : 4));
   }
   /** Qualcuno prende il colpo: 0 noi, 1 lui. */
-  struck(who, n) { const s = this.show, D = who ? s.his : s.mine, b = s.battle; s.hp = [who ? s.hp[0] : b.mine, who ? b.his : s.hp[1]]; this.burst(D.x, 0.4, n, 0.8); s.shake = Math.min(1, s.shake + n / 22); D.ouch = 0.35; this.io.sound('hit'); }
+  struck(who, n) { const s = this.show, D = who ? s.his : s.mine, b = s.battle; s.hp = [who ? s.hp[0] : b.mine, who ? b.his : s.hp[1]]; this.burst(D.x, 0.4, n, 0.8); s.shake = Math.min(1, s.shake + n / 22); D.ouch = 0.35; }
+  /** Prenota una battuta di musica, con i suoi tamburi: prima li fa lui, poi tocca a noi rispondere uguale. */
+  play(t) {
+    const { deck } = this.io, b = this.show.battle, w = b.at(t + 0.01), hits = (vol) => b.times[w.r].forEach((q, i) => deck.hit(b.rounds[w.r][i], t + q * BEAT, vol));
+    deck.bar(t, w.turn === 'via' ? 'via' : w.turn === 'cambio' && w.to === 'noi' ? 'stacco' : w.turn === 'noi' ? 'noi' : 'giro');
+    if (w.turn === 'lui') hits(0.8); else if (w.turn === 'noi') hits(0.5); else if (w.turn === 'cambio' && w.to === 'noi') for (let i = 0; i < 4; i++) deck.hit('conta', t + i * BEAT, 0.6); else if (w.turn === 'sua') deck.hit('piatto', t, 0.5);
+  }
   party(dt) {
-    const s = this.show, b = s.battle, { io } = this; s.t += dt; const beat = Math.floor(s.t / BEAT); for (const e of b.step(s.t)) {
+    const s = this.show, b = s.battle, { io } = this; s.t += dt; const heard = s.quiet ? null : io.deck.now(); if (heard !== null) { const d = heard - s.t; s.t = Math.max(0, s.t + (Math.abs(d) > 0.12 ? d : d * Math.min(1, dt * 14))); } // comanda la musica che si sente, non i fotogrammi
+    const beat = Math.floor(s.t / BEAT); for (const e of b.step(s.t)) {
       if (e.how === 'perso') { Object.assign(s.mine, { move: 'ops', at: s.t }); io.hit(e, -0.5); this.shoot(s.his, s.mine, false, () => this.struck(0, 7)); } else if (e.how === 'super') s.super = 1;
     }
-    const w = b.at(s.t); while (!s.quiet && s.next * BEAT / 4 < s.t + 0.1) { const when = s.next * BEAT / 4; io.beat(s.next, b.at(when + 0.01).turn, Math.max(0, when - s.t)); s.next++; }
+    const w = b.at(s.t); while (!s.quiet && s.next * BEAT * 4 < s.t + 0.6) this.play(s.next++ * BEAT * 4);
     if (w.turn === 'super' && s.super === 1) { s.super = 2; Object.assign(s.mine, { move: 'super', at: s.t, trick: this.care.star }); io.super(s.mine.trick); io.sound('rise'); }
-    if (s.super === 2 && (w.u > 0.74 || w.turn !== 'super')) { s.super = 0; s.shake = 1; s.waveT = 0; s.wave.position.x = s.mine.x; this.burst(s.mine.x, 0.2, 34, 1.5); io.sound('boom'); this.shoot(s.mine, s.his, true, () => { this.struck(1, 16); s.his.ouch = 0.8; }); }
+    if (s.super === 2 && (w.u >= 0.75 || w.turn !== 'super')) { s.super = 0; s.shake = 1; s.waveT = 0; s.wave.position.x = s.mine.x; this.burst(s.mine.x, 0.2, 34, 1.5); io.sound('boom'); this.shoot(s.mine, s.his, true, () => { this.struck(1, 16); s.his.ouch = 0.8; }); }
     // Lui mostra la sua: non fa male, ma fa scena
     if (w.turn === 'sua' && s.shown !== w.r) { s.shown = w.r; s.boom = 1; Object.assign(s.his, { move: 'super', at: s.t, trick: b.tricks[w.r] }); io.super(s.his.trick); io.sound('rise'); }
-    if (s.boom && (w.u > 0.74 || w.turn !== 'sua')) { s.boom = 0; s.shake = 0.6; s.waveT = 0; s.wave.position.x = s.his.x; this.burst(s.his.x, 0.2, 24, 1.2); io.sound('boom'); }
+    if (s.boom && (w.u >= 0.75 || w.turn !== 'sua')) { s.boom = 0; s.shake = 0.6; s.waveT = 0; s.wave.position.x = s.his.x; this.burst(s.his.x, 0.2, 24, 1.2); io.sound('boom'); }
     s.mine.awe = w.turn === 'sua'; s.his.awe = w.turn === 'super';
-    if (beat !== s.beat) { s.beat = beat; if (w.turn === 'lui') { Object.assign(s.his, { move: b.rounds[w.r][w.i], at: s.t }); this.burst(s.his.x, 0.4, 3, 0.6); } for (let i = 0; i < 24; i++) s.lit.setColorAt(i, s.T[(i * 7 + beat * 5 + (i % 4) * beat) % 6]); s.lit.instanceColor.needsUpdate = true; }
+    if (w.turn === 'lui' && s.step !== `${w.r}.${w.i}`) { s.step = `${w.r}.${w.i}`; { Object.assign(s.his, { move: b.rounds[w.r][w.i], at: s.t }); this.burst(s.his.x, 0.4, 3, 0.6); } }
+    if (beat !== s.beat) { s.beat = beat; for (let i = 0; i < 24; i++) s.lit.setColorAt(i, s.T[(i * 7 + beat * 5 + (i % 4) * beat) % 6]); s.lit.instanceColor.needsUpdate = true; }
     const pulse = 1 - (s.t / BEAT % 1); s.lit.material.color.setScalar(1 + pulse * 0.55); s.radio.scale.set(1 + pulse * 0.06, 1 + pulse * 0.1, 1); s.globe.rotation.y += dt * 1.3;
+    for (const c of s.boxes) c.scale.set(1 + pulse * 0.07, 1 + pulse * 0.03, 1 + pulse * 1.4); s.spots.forEach((g, i) => { const k = i ? -1 : 1; g.rotation.z = k * (0.22 + Math.sin(s.t / BEAT * Math.PI / 4 + i) * 0.3); g.children[0].material.opacity = 0.1 + pulse * 0.13; });
     s.rays.visible = s.zoom > 0.4; if (s.rays.visible) { s.rays.rotation.z += dt * 0.5; s.rays.position.x = s.side * 0.5; s.rays.material.opacity = (s.zoom - 0.4) * 0.6; }
     s.shake = Math.max(0, s.shake - dt * 2.6); const big = w.turn === 'super' || w.turn === 'sua'; s.zoom += ((big ? 1 : 0) - s.zoom) * Math.min(1, dt * (big ? 5 : 3)); s.side += ((w.to === 'super' || w.to === 'noi' ? -1 : w.to === 'lui' ? 1 : 0) - s.side) * Math.min(1, dt * 6); // il faro sta su chi balla
-    s.beam.position.x = s.pool.position.x = s.side * 0.5; s.beam.material.opacity = Math.abs(s.side) * 0.2; s.pool.material.opacity = Math.abs(s.side) * 0.5; if (w.turn === 'cambio' && s.said !== `${w.r}${w.to}`) { s.said = `${w.r}${w.to}`; if (w.to === 'noi') io.sound('alert'); }
+    s.beam.position.x = s.pool.position.x = s.side * 0.5; s.beam.material.opacity = Math.abs(s.side) * 0.2; s.pool.material.opacity = Math.abs(s.side) * 0.5; if (w.turn === 'cambio' && s.said !== `${w.r}${w.to}`) { s.said = `${w.r}${w.to}`; }
     s.bits.forEach((q, i) => { if (q.t > 0) { q.t -= dt; q.v.y -= 4.6 * dt; q.p.addScaledVector(q.v, dt); q.a += dt * 6; } const k = q.t > 0 ? q.s * Math.min(1, q.t * 4) : 0; s.stars.setMatrixAt(i, M4.makeRotationZ(q.a).scale(S3.set(k, k, k)).setPosition(q.p)); }); s.stars.instanceMatrix.needsUpdate = true;
     s.notes = s.notes.filter((n) => { n.t += dt / 0.34; const u = Math.min(1, n.t); n.g.position.set(n.a + (n.b - n.a) * u, 0.5 + Math.sin(u * Math.PI) * 0.35, 0.35); n.g.rotation.z = -u * 5; if (u < 1) return true; s.stage.remove(n.g); n.g.traverse((o) => o.geometry && o.geometry.dispose()); n.land(); return false; });
     s.waveT += dt; s.wave.visible = s.waveT < 0.6; s.wave.scale.setScalar(0.2 + s.waveT * 4); s.wave.material.opacity = Math.max(0, 1 - s.waveT / 0.6);
@@ -344,7 +356,7 @@ export class Walk {
       D.ouch = Math.max(0, (D.ouch || 0) - dt); if (!s.end) { groove(D, s.t, dt); continue; } const d = D.dog, e = s.t - s.end;
       if (won) { const show = D === s.mine && s.prize.learned; if (s.t - D.at > (show ? BEAT * 4 : BEAT) || (show && D.trick !== show)) Object.assign(D, show ? { move: 'super', trick: show, at: s.t } : { move: 'su', at: s.t }); groove(D, s.t, dt); } else { relax(d); d.joy = 0.6; d.pant = 0; if (e < 1.1) { d.pose = 'sit'; d.tilt = Math.sin(e * 14) * 0.5; d.root.rotation.y = D.face + Math.sin(e * 9) * 0.5; } else { d.pose = 'belly'; d.root.rotation.y = D.face; } d.root.position.set(D.x, 0, D.z); d.update(dt); }
     }
-    this.rival.owner.update(dt, 0, s.t / BEAT, s.end && !b.won ? 1 : 0); io.stage(b, w, s); if (s.end && s.t - s.end > (s.prize.learned ? 4.2 : 3) && !s.told) { s.told = s.quiet = true; io.result(b, s.name, s.prize); }
+    this.rival.owner.update(dt, 0, s.t / BEAT, s.end && !b.won ? 1 : 0); io.stage(b, w, s); if (s.end && s.t - s.end > (s.prize.learned ? 4.2 : 3) && !s.told) { s.told = s.quiet = true; io.deck.stop(); io.result(b, s.name, s.prize); }
   }
   endDance() {
     const s = this.show; if (!s) return; s.stage.visible = false; for (const n of s.notes) s.stage.remove(n.g); for (const q of s.bits) q.t = 0; this.show = null; for (const D of [s.mine, s.his]) Object.assign(relax(D.dog), { pose: 'stand', pant: 0 }); this.dog.root.position.y = 0; s.his.dog.root.position.y = 0;

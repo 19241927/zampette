@@ -488,7 +488,7 @@ export class Brain {
 
   /** Una mossa speciale imparata in battaglia; `asked`: gliel'hai chiesta tu. */
   *special(id, asked) {
-    const { dog, io } = this, mid = PLACES[this.room].area; if (!asked) yield* this.go((mid.x0 + mid.x1) / 2 + rnd(-0.2, 0.2), rnd(0.5, 0.9), 0.9); yield* this.turn(this.eye().x, this.eye().z); dog.pose = 'bow'; yield* this.wait(0.4); const face = dog.root.rotation.y, x = this.pos.x, z = this.pos.z; io.sound('groove'); if (!asked) io.tell(`${ALL[id].name}!`);
+    const { dog, io } = this, mid = PLACES[this.room].area; if (!asked) yield* this.go((mid.x0 + mid.x1) / 2 + rnd(-0.2, 0.2), rnd(0.5, 0.9), 0.9); yield* this.turn(this.eye().x, this.eye().z); dog.pose = 'bow'; yield* this.wait(0.4); const face = dog.root.rotation.y, x = this.pos.x, z = this.pos.z; io.groove(); if (!asked) io.tell(`${ALL[id].name}!`);
     for (let t = 0, n = 0; t < 1; t += this.dt / 3.8) { const p = perform(id, t, 6); this.pos.x = x + (p.x || 0) * Math.cos(face); this.pos.z = z - (p.x || 0) * Math.sin(face); strike(dog, p, face, this.dt); this.run = p.run || 0; dog.pant = 1; if (id === 'idrante' && t * 24 > n) { n++; io.sound('spray'); } yield; }
     relax(dog); dog.root.rotation.y = face; io.sound(asked ? 'yip' : 'land'); if (asked) { io.hearts(2); io.care.give('gioco', 10); io.changed(); } dog.pose = 'sit'; dog.look = this.eye(); yield* this.wait(1.8);
   }
@@ -686,7 +686,7 @@ export class Brain {
       dog.look = null; dog.pant = 0; io.sound('bark'); io.say(`${name} è partito a razzo!`); for (const [x, z] of [[-1.3, 1.5], [0.1, 1.3], [-0.5, 1.9], [-1.4, 0.8], [-0.6, 1.2]]) yield* this.go(x, z, 2.5, 0.2);
       yield* this.turn(this.eye().x - 2, this.eye().z); for (let i = 0; i < 2; i++) { dog.pose = 'bow'; yield* this.wait(0.3); dog.pose = 'stand'; io.sound('hop'); for (let t = 0; t < 1; t += this.dt / 0.7) { dog.hop = Math.sin(t * Math.PI) * 0.62; dog.flip = t * t * (3 - 2 * t); yield; } dog.hop = dog.flip = 0; io.sound('land'); } yield* this.go(x0, z0, 1.6);
     } else { // balla in piedi
-      dog.pose = 'su'; io.sound('groove'); io.say(`${name} balla per te. O per il cuoco. Che poi sei tu.`); const a = dog.root.rotation.y; for (let t = 0, n = 0; t < 4.2; t += this.dt) { dog.root.rotation.y = a + Math.sin(t * 6) * 0.4 + (t > 1.6 && t < 2.5 ? (t - 1.6) / 0.9 * Math.PI * 2 : 0); if (t > n) { n += 0.9; io.hearts(2); } yield; }
+      dog.pose = 'su'; io.groove(); io.say(`${name} balla per te. O per il cuoco. Che poi sei tu.`); const a = dog.root.rotation.y; for (let t = 0, n = 0; t < 4.2; t += this.dt) { dog.root.rotation.y = a + Math.sin(t * 6) * 0.4 + (t > 1.6 && t < 2.5 ? (t - 1.6) / 0.9 * Math.PI * 2 : 0); if (t > n) { n += 0.9; io.hearts(2); } yield; }
     }
     this.party = false; dog.look = this.eye(); yield* this.turn(this.eye().x, this.eye().z);
   }

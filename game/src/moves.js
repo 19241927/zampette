@@ -2,7 +2,7 @@
 export const SPECIALS = {
   idrante: { name: 'L\'idrante', text: 'Una zampa dietro la testa, l\'altra annaffia tutto il quartiere.' },
   doggie: { name: 'Il Doggie', text: 'Ondeggia e si liscia il ciuffo. Lo stile non si insegna, o forse sì.' },
-  lunare: { name: 'Passo lunare', text: 'Va avanti, ma va indietro.' },
+  lunare: { name: 'Moonwalk', text: 'Va avanti, ma va indietro.' },
   trottola: { name: 'La trottola', text: 'Sulla schiena, a tutta velocità.' },
   verme: { name: 'Il verme', text: 'Un\'onda dal muso alla coda. Lucida anche i pavimenti.' },
   robot: { name: 'Robodog', text: 'Bip. Bop. Bau.' },

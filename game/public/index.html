@@ -6,7 +6,7 @@
 <title>Zampette</title>
 <link rel="stylesheet" href="game.css">
 </head>
-<body>
+<body class="title">
 <canvas id="scene"></canvas>
 <div id="fx"></div>
 <div id="hand" hidden></div>
@@ -51,6 +51,8 @@
   <button id="bubble" aria-label="Che cosa vuole" hidden></button>
   <svg id="trail" aria-hidden="true"><polyline/></svg>
   <svg id="demo" viewBox="-0.15 -0.15 1.3 1.3" aria-hidden="true"></svg>
+  <div id="guide" hidden><p id="gtext" aria-live="polite"></p><div><button id="gno">Salta</button><button id="gok" class="main"></button></div></div>
+  <div id="point" aria-hidden="true" hidden></div>
   <nav id="tools"></nav>
 </section>
 
@@ -66,9 +68,15 @@
   <p id="wsay" aria-live="polite"></p>
   <div id="walert" hidden>!</div>
   <button id="wbravo" hidden>Bravo!</button>
-  <div id="dance" hidden><div class="vs"><div><b></b><i id="dmine"></i></div><div><b></b><i id="dhis"></i></div></div><h2 id="dturn"></h2><div id="dslots"></div><div id="dpads"></div></div>
+  <div id="dance" hidden><div class="vs"><div><b></b><i id="dmine"></i></div><div><b></b><i id="dhis"></i></div></div><b id="dcombo"></b><h2 id="dturn"></h2><div id="dslots"></div><div id="dpads"></div></div>
   <div id="burst" hidden><b></b></div>
   <div id="versus" hidden><div class="one"><img alt=""><b></b></div><div class="two"><img alt=""><b></b></div><strong>VS</strong></div>
+</section>
+
+<section id="title" class="layer">
+  <div class="logo"><h1>Zampette</h1><p id="tname"></p></div>
+  <div id="tload"><div><i style="animation-delay:0.0s"><svg viewBox="0 0 32 32"><g fill="currentColor" stroke="none"><ellipse cx="16" cy="21" rx="7" ry="6"/><circle cx="6.500" cy="14" r="3"/><circle cx="12.500" cy="8.500" r="3"/><circle cx="19.500" cy="8.500" r="3"/><circle cx="25.500" cy="14" r="3"/></g></svg></i><i style="animation-delay:0.2s"><svg viewBox="0 0 32 32"><g fill="currentColor" stroke="none"><ellipse cx="16" cy="21" rx="7" ry="6"/><circle cx="6.500" cy="14" r="3"/><circle cx="12.500" cy="8.500" r="3"/><circle cx="19.500" cy="8.500" r="3"/><circle cx="25.500" cy="14" r="3"/></g></svg></i><i style="animation-delay:0.4s"><svg viewBox="0 0 32 32"><g fill="currentColor" stroke="none"><ellipse cx="16" cy="21" rx="7" ry="6"/><circle cx="6.500" cy="14" r="3"/><circle cx="12.500" cy="8.500" r="3"/><circle cx="19.500" cy="8.500" r="3"/><circle cx="25.500" cy="14" r="3"/></g></svg></i><i style="animation-delay:0.6s"><svg viewBox="0 0 32 32"><g fill="currentColor" stroke="none"><ellipse cx="16" cy="21" rx="7" ry="6"/><circle cx="6.500" cy="14" r="3"/><circle cx="12.500" cy="8.500" r="3"/><circle cx="19.500" cy="8.500" r="3"/><circle cx="25.500" cy="14" r="3"/></g></svg></i></div><small>Carico la partita...</small></div>
+  <div class="go"><button id="tgo" class="main">Gioca</button><button id="tback" class="pill" hidden>Torna alla mia partita</button><small id="tver"></small></div>
 </section>
 
 <div id="modal" class="layer" hidden><div class="card"></div></div>

@@ -37,8 +37,8 @@ export const BATH_LEVEL = 3;
 /** Le cose che può mordicchiare: dove sono e quanto costa ricomprarle. */
 export const RUGS = { zerbino: { name: 'lo zerbino', place: 'sotto', price: 12 }, scendiletto: { name: 'lo scendiletto', place: 'camera', price: 18 }, tappetino: { name: 'il tappetino del bagno', place: 'bagno', price: 15 } };
 const START = { manzo: 2, carota: 2 }, FOOD_MAX = 9;
-/** Monete per ogni punto: una stellina ne vale cinque. */
-const COINS = 0.5;
+/** Monete per ogni punto: una stellina ne vale due. */
+const COINS = 0.2;
 
 // Livello dell'allenatore, cioè tuo: il cane ha solo la sua età, e il livello resta anche se cambi cane.
 // Una stellina ogni dieci punti (`xp`).
@@ -65,7 +65,11 @@ export const TRAITS = {
   samoiedo: { breed: 'Samoiedo', name: 'Nuvola di pelo', does: 'Perde ciuffi ovunque, ma spazzolarlo rende tantissimo.', rate: { pulito: 1.2 }, give: { pulito: 1.5 }, habit: 'shed', loves: 'salmonepatate' },
   sanbernardo: { breed: 'San Bernardo', name: 'Gigante buono', does: 'Si sdraia vicino a te e resta lì. Mangia parecchio.', speed: 0.85, rate: { fame: 1.2 }, give: { coccole: 1.25 }, habit: 'lean', loves: 'risocarne' },
 };
-export const xpFor = (level) => 50 * (level - 1) * (level + 2);
+const oldXpFor = (level) => 50 * (level - 1) * (level + 2);
+/** I primi livelli volano, poi si allungano: il 14 arriva in due o tre settimane. */
+export const xpFor = (level) => oldXpFor(level) + 8 * Math.max(0, level - 3) ** 3;
+/** Punti di prima dei livelli più lunghi: stesso livello e stesso avanzamento. */
+const reLevel = (xp) => { let l = 1; while (xp >= oldXpFor(l + 1)) l++; const a = oldXpFor(l), b = xpFor(l); return Math.ceil(b + (xp - a) / (oldXpFor(l + 1) - a) * (xpFor(l + 1) - b)); };
 export const levelOf = (xp) => { let l = 1; while (xp >= xpFor(l + 1)) l++; return l; };
 
 /** Di notte dorme, secondo l'ora vera. I cuccioli vanno a letto prima. */
@@ -78,7 +82,7 @@ const clamp = (v) => Math.max(0, Math.min(100, v));
 
 export class Care {
   constructor(data) {
-    Object.assign(this, { breed: 'corgi', name: 'Fido', stage: 0, growth: 0, needs: {}, skills: {}, bladder: 20, toilet: 0, outing: 0, puddle: null, stairs: false, nerve: 0, leash: 0, moves: [], star: null, groove: 0, flap: 0, manners: null, outfit: { collar: 'rosso' }, pension: [], home: null, xp: null, born: 0, last: 0 }, data);
+    Object.assign(this, { breed: 'corgi', coat: null, name: 'Fido', stage: 0, growth: 0, needs: {}, skills: {}, bladder: 20, toilet: 0, outing: 0, puddle: null, stairs: false, nerve: 0, leash: 0, moves: [], star: null, groove: 0, flap: 0, manners: null, outfit: { collar: 'rosso' }, pension: [], home: null, xp: null, born: 0, last: 0 }, data);
     // La casa è tua, non del cane: ti segue quando li scambi
     const h = this.home || {}; this.home = { ready: {}, tasty: {}, day: null, shop: null, broken: {}, toys: {}, finds: {}, walks: 0, wins: 0, dry: 0, look: {}, decor: {}, bed: 'sabbia', shape: 'ciambella', bowl: 'corallo', water: 100, towel: 'azzurro', sponge: 'classica', photos: {}, plates: {}, ...h, food: { ...(h.food || START) } };
     if (!Number.isFinite(this.home.water)) this.home.water = 100; this.home.water = clamp(this.home.water);
@@ -96,6 +100,7 @@ export class Care {
     // Chi giocava prima dei livelli parte da quello che ha già fatto
     if (!Number.isFinite(this.xp)) this.xp = this.growth + STAGES.slice(0, this.stage).reduce((s, q) => s + q.grow, 0);
     // Chi giocava prima del negozietto tiene quello che aveva già sbloccato
+    if (h.food && !h.curve) this.xp = reLevel(this.xp); this.home.curve = 1;
     const H = this.home, lv = this.level;
     if (H.prova && !H.owned) Object.assign(H, { owned: Object.keys(GOODS), coins: 5000, food: Object.fromEntries(Object.keys(FOODS).map((k) => [k, FOOD_MAX])) });
     if (H.prova) H.owned = [...new Set([...H.owned, ...Object.keys(GOODS)])]; // la prova ha sempre tutto, anche le novità

@@ -36,7 +36,7 @@ export const LAND = {
 export const THINGS = {
   porta: ['porta', [-1.54, 0, B - 0.1], [-0.75, 2.06, B + 0.12]], fornelli: ['cucina', [-0.74, 0, B], [0.92, 1.4, B + 0.62]], frigo: ['cucina', [0.92, 0, B], [1.6, 1.82, B + 0.72]],
   bancone: ['cucina', [0.3, 0, -0.88], [1.6, 1.08, 0.18]], ciotola: ['ciotola', [-0.62, 0, -0.2], [0.26, 0.24, 0.24]], giochi: ['giochi', [-2.4, 0, 1.7], [-1.86, 0.62, 2.4]],
-  cuccia: ['cuccia', [-0.22, 0, 1.71], [0.86, 0.28, 2.79]], finestra: ['finestra', [WX - 0.12, 0, DOOR.z0], [WX + 0.1, DH, DOOR.z1]],
+  cuccia: [null, [-0.22, 0, 1.71], [0.86, 0.28, 2.79]], finestra: ['finestra', [WX - 0.12, 0, DOOR.z0], [WX + 0.1, DH, DOOR.z1]],
   scale: ['scale', [-2.36, 0, -3.1], [-1.56, 2.6, -0.55]],
   armadio: ['armadio', [1.08, 0, -0.1], [1.6, 2.05, 0.94], 'camera'], comodino: [null, [-0.4, 0, -2.4], [0.06, 0.88, -1.93], 'camera'], tende: [null, [-0.04, 1.05, -2.4], [1.48, 2.26, -2.2], 'camera'],
   water: [null, [0.95, 0, 0.32], [1.6, 0.88, 0.88], 'bagno'], lavandino: [null, [-1.6, 0, 0.1], [-1.1, 1.1, 0.72], 'bagno'], telo: [null, [-0.74, 0.95, -2.4], [-0.3, 1.62, -2.2], 'bagno'], lampadari: [null, [0.5, 1.8, -0.72], [1.46, 2.12, -0.28]],
