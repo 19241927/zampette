@@ -80,7 +80,9 @@ const hourNow = () => { const h = new Date(); return fakeHour ?? h.getHours() + 
 function onScreen(p) { const v = p.clone().project(camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }
 let sayTimer;
 function say(t) { const e = $('say'); e.textContent = t; e.classList.add('on'); clearTimeout(sayTimer); sayTimer = setTimeout(() => e.classList.remove('on'), 4200); }
-function modal(html, clear) { const m = $('modal'); m.classList.toggle('clear', !!clear); m.firstElementChild.innerHTML = html; m.hidden = false; return m.firstElementChild; }
+// Un doppio tocco apre un menu: il secondo tocco non deve finire su un bottone appena comparso
+let modalAt = -1e9; for (const k of ['pointerdown', 'click']) $('modal').addEventListener(k, (e) => { if (e.isTrusted && performance.now() - modalAt < 380) { e.preventDefault(); e.stopPropagation(); } }, true);
+function modal(html, clear) { const m = $('modal'); if (m.hidden) modalAt = performance.now(); m.classList.toggle('clear', !!clear); m.firstElementChild.innerHTML = html; m.hidden = false; return m.firstElementChild; }
 const closeModal = () => { $('modal').hidden = true; };
 
 // ——— canile ———
@@ -159,7 +161,9 @@ function openKennel(care, xp = 0) {
 const TOOLS = [['pappa', 'Pappa', 'fame'], ['gioca', 'Gioca', 'gioco'], ['coccole', 'Coccole', 'coccole'], ['pulisci', 'Pulisci', 'pulito'], ['vesti', 'Vesti', 'vesti']];
 const VOICE = { corgi: 1.08, beagle: 1, golden: 0.86, husky: 0.92, bassotto: 1.14, labrador: 0.84, shiba: 1.1, dalmata: 0.95, carlino: 1.02, border: 1, barboncino: 1.2, pastore: 0.8, chihuahua: 1.5, bulldog: 0.88, samoiedo: 0.92, sanbernardo: 0.66 };
 /** Icona di un piatto pronto. */
-const plateIcon = (k) => { const r = RECIPES[k]; return k === 'crocchette' ? ICON.crocchette : dishIcon(dishOf(k).broth, r ? r.sets[0].map((f) => FOODS[f].color) : ['#6d6a3f', '#8f8a58']); };
+/** Le foto dei tuoi piatti, una per ricetta. */
+let album = {};
+const plateIcon = (k) => { const r = RECIPES[k]; if (album[k]) return `<img class="snap" src="${album[k]}" alt="">`; return k === 'crocchette' ? ICON.crocchette : dishIcon(dishOf(k).broth, r ? r.sets[0].map((f) => FOODS[f].color) : ['#6d6a3f', '#8f8a58']); };
 const dayNow = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5);
 const purse = (care) => `<span class="purse">${ICON.moneta}${Math.floor(care.home.coins)}</span>`;
 /** Il disegno del segno di un comando. */
@@ -344,6 +348,7 @@ function openWalk(care) {
 }
 
 function openHome(care, first, greet) {
+  album = care.home.photos ??= {};
   const room = makeRoom(), dog = new Dog(care.breed, care.stage); let level = care.level, starsSeen = starsOf(care.xp), cheerIn = 0; dog.wear(care.outfit);
   room.scene.add(dog.root); dog.root.position.set(-0.2, 0, 0.4); dog.root.rotation.y = 0.2;
   const ray = new THREE.Raycaster(), floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -703,8 +708,8 @@ function openHome(care, first, greet) {
   }
   /** Che cosa mettere nella ciotola: a sinistra la pappa, a destra l'acqua. `thirsty`: aperto dalla goccia. */
   function openFood(thirsty) {
-    const { ready, tasty } = care.home, list = ['crocchette', ...readyList()], heart = (k) => (k === 'crocchette' ? '♥' : k === 'poltiglia' ? '' : '♥'.repeat(1 + (tasty[k] || 1)));
-    const w = Math.round(care.home.water), full = w > 96, c = modal(`<h2>Che cosa gli dai?</h2><div class="serve"><div class="recipes">${list.map((k) => `<button data-d="${k}"><span>${plateIcon(k)}</span>${k === 'crocchette' ? 'Crocchette' : dishOf(k).name}<small>${k === 'crocchette' ? 'Buone tutti i giorni' : k === 'poltiglia' ? 'Non ha un bell\'aspetto' : `Fatto da te, ne hai ${ready[k]}`} <span class="hearts">${heart(k)}</span></small></button>`).join('')}</div><div class="aqua ${thirsty === true ? 'now' : ''}"><b>Acqua</b><svg viewBox="0 0 32 34" aria-label="Acqua: ${w} su 100"><defs><clipPath id="drop"><path d="${DROP}"/></clipPath></defs><path d="${DROP}" fill="#fff"/><rect clip-path="url(#drop)" x="0" width="32" height="34" y="${(31 - w * 0.28).toFixed(1)}" fill="#4aa3cf"/><path d="${DROP}" fill="none" stroke="#4aa3cf" stroke-width="1.800"/></svg><button id="fill" ${full ? 'disabled' : ''}>${full ? 'Piena' : 'Riempi'}</button></div></div>${list.length < 2 ? '<p>Se cucini tu è molto più contento: tocca due volte la cucina.</p>' : ''}${zone === 'ciotola' ? '<button class="pill" id="recolor">Cambia ciotola</button>' : ''}<button class="pill" id="nofood">Niente</button>`);
+    const { ready, tasty } = care.home, list = readyList(), heart = (k) => (k === 'poltiglia' ? '' : '♥'.repeat(1 + (tasty[k] || 1)));
+    const w = Math.round(care.home.water), full = w > 96, c = modal(`<h2>Che cosa gli dai?</h2><div class="serve"><button class="kibble" data-d="crocchette"><span>${ICON.crocchette}</span>Crocchette<small>Buone tutti i giorni <span class="hearts">♥</span></small></button><div class="aqua ${thirsty === true ? 'now' : ''}"><b>Acqua</b><svg viewBox="0 0 32 34" aria-label="Acqua: ${w} su 100"><defs><clipPath id="drop"><path d="${DROP}"/></clipPath></defs><path d="${DROP}" fill="#fff"/><rect clip-path="url(#drop)" x="0" width="32" height="34" y="${(31 - w * 0.28).toFixed(1)}" fill="#4aa3cf"/><path d="${DROP}" fill="none" stroke="#4aa3cf" stroke-width="1.800"/></svg><button id="fill" ${full ? 'disabled' : ''}>${full ? 'Piena' : 'Riempi'}</button></div></div>${list.length ? `<h4>Cucinati da te</h4><div class="menu">${list.map((k) => `<button data-d="${k}"><span class="pic">${plateIcon(k)}</span>${dishOf(k).name}<span class="hearts">${heart(k)}</span><em>${ready[k]}</em></button>`).join('')}</div>` : ''}${list.length < 1 ? '<p>Se cucini tu è molto più contento: tocca due volte la cucina.</p>' : ''}${zone === 'ciotola' ? '<button class="pill" id="recolor">Cambia ciotola</button>' : ''}<button class="pill" id="nofood">Niente</button>`);
     c.querySelector('#fill').onclick = pourWater; c.querySelector('#nofood').onclick = () => { closeModal(); if (zone === 'ciotola') leaveZone(); ui(); };
     if (zone === 'ciotola') c.querySelector('#recolor').onclick = () => { play('tap'); closeModal(); };
     for (const b of c.querySelectorAll('[data-d]')) b.onclick = () => { closeModal(); choose('pappa', b.dataset.d); };
@@ -720,24 +725,26 @@ function openHome(care, first, greet) {
   function openStove(chosen = []) {
     play('tap'); const { food } = care.home, list = Object.keys(FOODS).filter((k) => food[k] > 0); let picked = [...chosen];
     if (list.length < 2) { const c = modal('<h2>Manca la spesa</h2><p>Per cucinare servono almeno due ingredienti diversi. Esci dalla porta di casa e fai un salto al negozietto.</p><button class="main">Ho capito</button>'); c.querySelector('.main').onclick = closeModal; return; }
-    const c = modal(`<h2>Che cosa metti in pentola?</h2><p>Scegli due o tre ingredienti.</p><div class="food pickfood">${list.map((k) => `<button data-f="${k}">${foodTile(k, food[k])}</button>`).join('')}</div><button class="main">Cuciniamo!</button><div class="row"><button class="pill">Ricettario</button><button class="pill">Non ora</button></div>`), [book, no] = c.querySelectorAll('.pill'), go = c.querySelector('.main');
-    const draw = () => { for (const b of c.querySelectorAll('[data-f]')) b.setAttribute('aria-pressed', picked.includes(b.dataset.f)); go.disabled = picked.length < 2; go.style.opacity = go.disabled ? 0.45 : 1; };
+    const c = modal(`<h2>Che cosa metti in pentola?</h2><p>Scegli due o tre ingredienti.</p><div class="food pickfood">${list.map((k) => `<button data-f="${k}">${foodTile(k, food[k])}</button>`).join('')}</div><button class="main">Cuciniamo!</button><button class="pill quick" hidden>Veloce: solo mescola e impiatta</button><div class="row"><button class="pill">Ricettario</button><button class="pill">Non ora</button></div>`), [book, no] = c.querySelectorAll('.row .pill'), go = c.querySelector('.main'), quick = c.querySelector('.quick');
+    const draw = () => { for (const b of c.querySelectorAll('[data-f]')) b.setAttribute('aria-pressed', picked.includes(b.dataset.f)); go.disabled = picked.length < 2; go.style.opacity = go.disabled ? 0.45 : 1; quick.hidden = go.disabled || !care.home.known.includes(combine(picked)); };
     for (const b of c.querySelectorAll('[data-f]')) b.onclick = () => { const k = b.dataset.f; play('tap'); picked = picked.includes(k) ? picked.filter((q) => q !== k) : [...picked, k].slice(-3); draw(); };
     book.onclick = openBook; no.onclick = closeModal; draw();
-    go.onclick = () => { closeModal(); play('tap'); pot = { keys: picked, dish: combine(picked), at: 0, good: 0, cuts: 0, turn: 0, done: 0, puff: 0, v: 0, all: 0, rough: 0 }; stepTo(0); };
+    const begin = (at) => { closeModal(); play('tap'); pot = { keys: picked, dish: combine(picked), at: 0, good: 0, cuts: 0, turn: 0, done: 0, puff: 0, v: 0, all: 0, rough: 0 }; stepTo(at); }; go.onclick = () => begin(0); quick.onclick = () => begin(picked.length);
   }
   const TELL = { chop: (n) => `${n}: affetta sui segni bianchi`, roll: (n) => `${n}: gira il dito e fai le polpette`, open: (n) => `${n}: strofina i baccelli per aprirli`, egg: (n) => `${n}: due colpetti e si rompono`, rinse: (n) => `${n}: gira il dito nell'acqua per sciacquarlo` };
   const CLEAR = { chop: 'Tutto affettato!', roll: 'Polpette fatte!', open: 'Sgranati!', egg: 'Rotte bene!', rinse: 'Pulitissimo!' }, SPOT = { roll: 4, open: 4, egg: 2, rinse: 1 };
   function stepTo(at) {
     const food = pot.keys[at], work = food ? FOODS[food].work : 'pot'; Object.assign(pot, { at, work, spots: Array(SPOT[work] || 0).fill(0), x: 0.16, chop: 0, wait: 0 });
     room.prep.show(food || null); room.cooking(food ? null : pot.dish, 0, 0, pot.keys);
-    $('stir').firstElementChild.textContent = `${at + 1} di ${pot.keys.length + 1}. ${food ? TELL[work](FOODS[food].name) : 'Mescola piano dentro la pentola'}`; bar(0); press = null; ui();
+    $('stir').firstElementChild.textContent = `${at + 1} di ${pot.keys.length + 2}. ${food ? TELL[work](FOODS[food].name) : 'Mescola piano dentro la pentola'}`; bar(0); press = null; ui();
   }
   const bar = (v) => $('stir').style.setProperty('--v', v * 100);
   const cheerAt = (x, y, t) => { float('good', x - 40, y - 60, t); };
   /** Punto del tagliere sotto il dito. */
   const boardAt = (e) => { cast(e); const q = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -room.prep.top), new THREE.Vector3()); return q && room.prep.local(q); };
-  function next() { pot.wait = 1; const mine = pot; play('heart'); cheerAt(innerWidth / 2 - 30, innerHeight * 0.38, CLEAR[pot.work]); setTimeout(() => { if (pot === mine) stepTo(pot.at + 1); }, 900); }
+  function next() { pot.wait = 1; const mine = pot; play('heart'); cheerAt(innerWidth / 2 - 30, innerHeight * 0.38, CLEAR[pot.work]); setTimeout(() => { if (pot === mine) toPot(); }, 750); }
+  /** Il tagliere si sposta sopra la pentola: con il coltello si butta giù tutto. */
+  function toPot() { const food = pot.keys[pot.at]; room.prep.slide.start(food, pot.keys.slice(0, pot.at)); Object.assign(pot, { work: 'sweep', wait: 0, dz: 0 }); $('stir').firstElementChild.textContent = `${pot.at + 1} di ${pot.keys.length + 2}. Spingi giù in pentola con il coltello`; bar(0); press = null; ui(); }
   function chop(e) {
     const q = boardAt(e); if (!q || pot.wait) return; const d = room.prep.cut(q.x); pot.x = q.x; pot.chop = 1; play('shake');
     if (d === null) return; const best = d < 0.012; pot.cuts++; if (best) pot.good++; cheerAt(e.clientX, e.clientY, best ? 'Perfetto!' : 'Bene!');
@@ -750,14 +757,16 @@ function openHome(care, first, greet) {
     pot.spots[i] += 0.5; room.prep.crack(i, pot.spots[i] * 2); play('crack'); bar((pot.spots[0] + pot.spots[1]) / 2); if (pot.spots.every((v) => v >= 1)) next();
   }
   const cookIn = {
-    down(e) { press = { sx: e.clientX, sy: e.clientY, y0: e.clientY, armed: true, far: 0 }; if (pot.work === 'chop') { const q = boardAt(e); if (q) pot.x = q.x; } },
+    down(e) { press = { sx: e.clientX, sy: e.clientY, y0: e.clientY, armed: true, far: 0 }; if (pot.work === 'chop') { const q = boardAt(e); if (q) pot.x = q.x; } else if (pot.work === 'plate') pot.spot = boardAt(e); },
     move(e) {
       const d = Math.hypot(e.clientX - press.sx, e.clientY - press.sy), dy = e.clientY - press.sy; press.sx = e.clientX; press.sy = e.clientY; press.far += d; if (pot.wait) return;
       if (pot.work === 'chop') {
         const q = boardAt(e); if (q && !pot.chop) pot.x = q.x;
         if (dy < 0) press.y0 = press.armed ? Math.min(press.y0, e.clientY) : press.y0; if (!press.armed && press.low - e.clientY > 22) { press.armed = true; press.y0 = e.clientY; }
         if (!press.armed) press.low = Math.max(press.low, e.clientY); else if (e.clientY - press.y0 > 38) { press.armed = false; press.low = e.clientY; chop(e); }
-      } else if (pot.work === 'pot') { const [x, y] = onScreen(room.potAt); if (Math.hypot(e.clientX - x, e.clientY - y) < 130) stir(Math.min(d, 60), e); }
+      } else if (pot.work === 'sweep') pot.dz += dy * 0.0015;
+      else if (pot.work === 'plate') pot.spot = boardAt(e);
+      else if (pot.work === 'pot') { const [x, y] = onScreen(room.potAt); if (Math.hypot(e.clientX - x, e.clientY - y) < 130) stir(Math.min(d, 60), e); }
       else if (pot.work !== 'egg') {
         const q = boardAt(e), rice = pot.work === 'rinse', i = q ? nearest(q, rice ? [[0, 0]] : BALLS, rice ? 0.16 : 0.085) : -1; if (i < 0 || pot.spots[i] >= 1) return;
         let p = pot.spots[i] + Math.min(d, 60) * (rice ? 0.0007 : 0.002); if (p > 0.94) p = 1; pot.spots[i] = p; pot.turn += d * 0.02;
@@ -766,19 +775,35 @@ function openHome(care, first, greet) {
         const sum = pot.spots.reduce((a, b) => a + b, 0) / pot.spots.length; bar(sum); if (sum >= 1) next();
       }
     },
-    up(e) { const p = press; press = null; if (p && p.far < 14 && e.type !== 'pointercancel') { if (pot.work === 'chop') chop(e); else if (pot.work === 'egg') tapEgg(e); } },
+    up(e) { const p = press; press = null; pot.spot = null; if (p && p.far < 14 && e.type !== 'pointercancel') { if (pot.work === 'chop') chop(e); else if (pot.work === 'egg') tapEgg(e); } },
   };
   function stir(d, e) {
+    if (pot.wait) return;
     // Troppo in fretta schizza: conta quanta strada hai fatto con calma
     const t = e.timeStamp, dt = Math.max(4, t - (pot.t || t - 16)); pot.t = t; if (dt < 200) pot.v += (d / dt * 1000 - pot.v) * 0.12; pot.all += d; if (pot.v > 1500) { pot.rough += d; if (!(now - pot.told < 1.4)) { pot.told = now; cheerAt(innerWidth / 2, innerHeight * 0.34, 'Piano!'); } }
-    pot.turn += d * 0.02; pot.done = Math.min(1, pot.done + d * 0.0004); room.cooking(pot.dish, pot.turn, pot.done, pot.keys); bar(pot.done);
+    pot.turn += d * 0.02; pot.done = Math.min(1, pot.done + d * 0.0005); room.cooking(pot.dish, pot.turn, pot.done, pot.keys); bar(pot.done);
     if (now - lastBrush > 0.22) { lastBrush = now; play('brush'); }
     if (pot.done >= 1) finish();
   }
+  /** La pentola è pronta: si versa nel piatto. */
   function finish() {
-    const calm = 1 - pot.rough / pot.all, score = pot.cuts ? 0.6 * pot.good / pot.cuts + 0.4 * calm : calm, stars = score > 0.7 ? 3 : score > 0.4 ? 2 : 1, got = care.cook(pot.keys, stars);
-    pot = null; press = null; room.cooking(null); room.prep.show(null); save(); ui(); if (!got) return; const { dish, fresh } = got, mush = dish === 'poltiglia', name = dishOf(dish).name; play(mush ? 'splat' : 'grow');
-    const c = modal(`<div class="who-card"><div style="width:96px;height:96px">${plateIcon(dish)}</div>${fresh ? '<p>Ricetta nuova!</p>' : ''}<h2>${name}</h2></div>${mush ? '<p>Questi ingredienti insieme non ci stanno proprio. Prova a cambiarne uno!</p>' : `<div class="stars">${[1, 2, 3].map((i) => `<span class="${i <= stars ? 'on' : ''}">${ICON.stella}</span>`).join('')}</div><p>${fresh ? 'L\'hai scritta nel ricettario. ' : ''}In frigo ci sono due porzioni.</p>`}<button class="main">${mush ? 'Fagliela assaggiare' : 'Dagliela subito'}</button><button class="pill">Dopo</button>`), [yes, no] = c.querySelectorAll('button');
+    const calm = 1 - pot.rough / pot.all, score = pot.cuts ? 0.6 * pot.good / pot.cuts + 0.4 * calm : calm, stars = score > 0.7 ? 3 : score > 0.4 ? 2 : 1, got = care.cook(pot.keys, stars); save(); if (!got) { leaveZone(); ui(); return; }
+    Object.assign(pot, { got, stars, wait: 1 }); play('heart'); cheerAt(innerWidth / 2 - 30, innerHeight * 0.34, 'Cotto a puntino!'); const mine = pot;
+    setTimeout(() => { if (pot !== mine) return; room.cooking(null); room.prep.plate(pot.keys, got.dish); Object.assign(pot, { work: 'plate', wait: 0, spot: null }); room.prep.plating.land = () => { if (now - lastBrush > 0.09) { lastBrush = now; play('plop'); } }; press = null; $('stir').firstElementChild.textContent = `${pot.keys.length + 2} di ${pot.keys.length + 2}. Tieni il dito sul piatto e versa come ti piace`; bar(0); ui(); }, 800);
+  }
+  /** Piatto finito: fogliolina, clic e foto. */
+  function snap() {
+    const mine = pot, { plating } = room.prep, mush = pot.got.dish === 'poltiglia', neat = plating.neat(); pot.wait = 1; if (pot.stars === 3 && !mush) { plating.garnish(); play('heart'); }
+    setTimeout(() => {
+      if (pot !== mine) return; const s = new THREE.Scene(), cam = new THREE.PerspectiveCamera(27, 1, 0.05, 5), sun = new THREE.DirectionalLight('#fff4e0', 2.5), cloth = new THREE.Mesh(new THREE.PlaneGeometry(3, 3), new THREE.MeshStandardMaterial({ color: mush ? '#c9c6a8' : '#f2c9a0', roughness: 1 })), home2 = plating.dish.parent;
+      s.background = new THREE.Color('#f2c9a0'); sun.position.set(-0.7, 1.5, 0.5); sun.castShadow = true; sun.shadow.mapSize.set(512, 512); Object.assign(sun.shadow.camera, { left: -0.3, right: 0.3, top: 0.3, bottom: -0.3, near: 0.1, far: 4 }); sun.shadow.bias = -0.001; cloth.rotation.x = -Math.PI / 2; cloth.receiveShadow = true; s.add(sun, new THREE.HemisphereLight('#fff', '#e6b78c', 1.7), cloth, plating.dish); cam.position.set(0, 0.6, 0.47); cam.lookAt(0, 0.008, 0);
+      const pr = renderer.getPixelRatio(); renderer.setPixelRatio(1); renderer.setSize(200, 200, false); renderer.render(s, cam); const url = canvas.toDataURL('image/jpeg', 0.82); renderer.setPixelRatio(pr); resize(); home2.add(plating.dish); sun.shadow.map?.dispose(); cloth.geometry.dispose();
+      care.home.photos[pot.got.dish] = url; play('photo'); const f = document.createElement('div'); f.className = 'flash'; document.body.append(f); setTimeout(() => f.remove(), 500); const { got, stars } = pot; setTimeout(() => { if (pot === mine) served(got, stars, neat); }, 420);
+    }, pot.stars === 3 && !mush ? 650 : 250);
+  }
+  function served({ dish, fresh }, stars, neat) {
+    pot = null; press = null; room.cooking(null); room.prep.show(null); save(); ui(); const mush = dish === 'poltiglia', name = dishOf(dish).name; play(mush ? 'splat' : 'grow'); const style = neat > 0.72 ? 'Impiattato da chef' : neat > 0.5 ? 'Impiattato alla buona' : 'Impiattato... con fantasia';
+    const c = modal(`<figure class="polaroid"><img src="${care.home.photos[dish]}" alt=""><figcaption>${name}</figcaption></figure>${fresh ? '<h2>Ricetta nuova!</h2>' : ''}${mush ? '<p>Questi ingredienti insieme non ci stanno proprio. Prova a cambiarne uno!</p>' : `<div class="stars">${[1, 2, 3].map((i) => `<span class="${i <= stars ? 'on' : ''}">${ICON.stella}</span>`).join('')}</div><p>${style}. In frigo ci sono tre porzioni.</p>`}<button class="main">${mush ? 'Fagliela assaggiare' : 'Dagliela subito'}</button><button class="pill">Dopo</button>`), [yes, no] = c.querySelectorAll('button');
     yes.onclick = () => { closeModal(); choose('pappa', dish); }; no.onclick = closeModal;
   }
   /** Cuccia e ciotola: colori e forme. */
@@ -978,7 +1003,7 @@ function openHome(care, first, greet) {
       else if (brain.outside && (brain.recall || p.x < DOOR.x + 0.4)) aim(new THREE.Vector3(0.3, 1.45, SPOTS.door[1] + 0.35), new THREE.Vector3(DOOR.x + 0.4, 0.55, SPOTS.door[1]), 40, dt, 3);
       else if (brain.outside) aim(new THREE.Vector3(...EYE.yard), new THREE.Vector3(Math.max(p.x, DOOR.x + 1.4), 0.4, SPOTS.door[1] + (p.z - SPOTS.door[1]) * 0.95), 42, dt, 2.2);
       else if (wash && brain.inTub) { const c = dog.neck.getWorldPosition(new THREE.Vector3()), q = dog.root.position, k = 0.72 + dog.size * 0.62; aim(new THREE.Vector3(q.x + 0.05, c.y + 0.42 * k, q.z + 1.75 * k), new THREE.Vector3(q.x * 0.6 + c.x * 0.4, q.y + dog.leg * dog.size - 0.12 * k, q.z), 34, dt, 2.6, 80); }
-      else if (zone && !close) { const [a, b, w] = ZOOM[pot ? (pot.work === 'pot' ? 'pentola' : 'tagliere') : zone]; aim(new THREE.Vector3(...a), new THREE.Vector3(...b), w, dt, 3.6, 80); if (pot && pot.work === 'chop') { pot.chop = Math.max(0, pot.chop - dt * 6); room.prep.knife(pot.x, pot.chop); } if (pot && pot.work === 'pot' && (pot.puff -= dt) < 0) { pot.puff = 0.6; const [x, y] = onScreen(room.potAt); float('vapore', x + (Math.random() - 0.5) * 50, y - 30); } }
+      else if (zone && !close) { const [a, b, w] = ZOOM[pot ? ({ pot: 'pentola', sweep: 'tuffo', plate: 'piatto' }[pot.work] || 'tagliere') : zone]; aim(new THREE.Vector3(...a), new THREE.Vector3(...b), w, dt, 3.6, 80); if (pot && pot.work === 'chop') { pot.chop = Math.max(0, pot.chop - dt * 6); room.prep.knife(pot.x, pot.chop); room.prep.tick(dt); } if (pot && pot.work === 'sweep') { const n = room.prep.slide.step(Math.min(dt, 0.04), Math.max(-0.02, Math.min(0.02, pot.dz))); pot.dz *= 0.3; if (n && now - lastBrush > 0.05) { lastBrush = now; play('plop'); } bar(room.prep.slide.done); if (room.prep.slide.done >= 1 && !pot.wait) { pot.wait = 1; const mine = pot; setTimeout(() => { if (pot === mine) stepTo(pot.at + 1); }, 450); } } if (pot && pot.work === 'plate') { const { plating } = room.prep; plating.step(Math.min(dt, 0.05), pot.wait ? null : pot.spot); bar(plating.done); if (plating.settled && !pot.wait) snap(); } if (pot && pot.work === 'pot' && (pot.puff -= dt) < 0) { pot.puff = 0.6; const [x, y] = onScreen(room.potAt); float('vapore', x + (Math.random() - 0.5) * 50, y - 30); } }
       else if (close) {
         const dir = base.clone().sub(p).setY(0).normalize(), far = 0.62 + s * 0.95 + (dog.pose === 'belly' ? 0.95 * s : tool === 'comandi' ? 0.75 * s : tool === 'vesti' ? 0.5 * s : growing ? 0.35 * s : 0);
         const low = growing ? 0.24 : tool === 'comandi' || tool === 'vesti' ? 0.2 : 0.37;

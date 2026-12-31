@@ -57,6 +57,8 @@ export function play(name, pitch = 1) {
   else if (name === 'alarm') { tone('square', [[0, 880], [1, 880]], 0.09, 0.1, 0, 2400); tone('square', [[0, 1180], [1, 1180]], 0.16, 0.1, 0.11, 2600); }
   else if (name === 'talk') { const f = 290 + Math.random() * 130; tone('triangle', [[0, f], [0.4, f * 1.25], [1, f * 0.9]], 0.075, 0.13, 0, 1500); }
   else if (name === 'coin') { tone('sine', [[0, 990], [1, 990]], 0.09, 0.2); tone('sine', [[0, 1320], [1, 1320]], 0.28, 0.2, 0.08); }
+  else if (name === 'plop') { const f = 260 + Math.random() * 160; tone('sine', [[0, f], [0.4, f * 0.55], [1, f * 1.5]], 0.13, 0.22); noise(0.08, 0.1, 1300, 0.02, 1.2); }
+  else if (name === 'photo') { noise(0.03, 0.35, 3200, 0, 2); noise(0.06, 0.28, 1900, 0.09, 2); }
   else if (name === 'splat') { noise(0.3, 0.35, 380, 0, 1.4); tone('sine', [[0, 240], [1, 70]], 0.35, 0.3); }
   else if (name === 'crack') { noise(0.05, 0.4, 2600, 0, 2); noise(0.04, 0.3, 1800, 0.05, 2); }
   else if (name === 'howl') { tone('triangle', [[0, 300 * pitch], [0.25, 560 * pitch], [0.75, 520 * pitch], [1, 330 * pitch]], 1.4, 0.26, 0, 1500); tone('sine', [[0, 302 * pitch], [0.25, 565 * pitch], [0.75, 524 * pitch], [1, 332 * pitch]], 1.4, 0.12); }

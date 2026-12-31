@@ -143,10 +143,10 @@ test('due ingredienti giusti fanno una ricetta, a caso viene poltiglia', () => {
   const seen = new Map(); for (const k in RECIPES) for (const s of RECIPES[k].sets) { assert.equal(combine([...s].reverse()), k); assert.ok(s.every((f) => FOODS[f])); const id = [...s].sort().join(); assert.ok(!seen.has(id), id); seen.set(id, k); }
   for (const b in TRAITS) assert.ok(RECIPES[TRAITS[b].loves], b);
   let c = Care.adopt('golden', 'A', 0); assert.deepEqual([c.home.coins, c.home.known.length], [60, 0]);
-  assert.deepEqual(c.cook(['manzo', 'carota'], 3), { dish: 'umido', fresh: true }); assert.equal(c.home.ready.umido, 2); assert.equal(c.home.food.manzo, 1);
+  assert.deepEqual(c.cook(['manzo', 'carota'], 3), { dish: 'umido', fresh: true }); assert.equal(c.home.ready.umido, 3); assert.equal(c.home.food.manzo, 1);
   assert.equal(c.cook(['manzo', 'carota'], 1).fresh, false); assert.equal(c.cook(['manzo', 'carota']), null);
-  c.serve('umido'); c.serve('crocchette'); assert.equal(c.home.ready.umido, 3);
-  c.home.bed = 'mare'; c = swap(c, Care.adopt('husky', 'B', 0), 5); assert.deepEqual([c.home.bed, c.home.ready.umido, c.home.known, c.pension[0].home], ['mare', 3, ['umido'], undefined]);
+  c.serve('umido'); c.serve('crocchette'); assert.equal(c.home.ready.umido, 5);
+  c.home.bed = 'mare'; c = swap(c, Care.adopt('husky', 'B', 0), 5); assert.deepEqual([c.home.bed, c.home.ready.umido, c.home.known, c.pension[0].home], ['mare', 5, ['umido'], undefined]);
 });
 
 test('al negozietto si compra solo la merce di oggi, e solo con le monete', () => {

@@ -80,7 +80,7 @@ export class Care {
   constructor(data) {
     Object.assign(this, { breed: 'corgi', name: 'Fido', stage: 0, growth: 0, needs: {}, skills: {}, bladder: 20, toilet: 0, outing: 0, puddle: null, stairs: false, leash: 0, moves: [], groove: 0, manners: null, outfit: { collar: 'rosso' }, pension: [], home: null, xp: null, born: 0, last: 0 }, data);
     // La casa è tua, non del cane: ti segue quando li scambi
-    const h = this.home || {}; this.home = { ready: {}, tasty: {}, day: null, shop: null, broken: {}, toys: {}, finds: {}, walks: 0, wins: 0, dry: 0, bed: 'sabbia', shape: 'ciambella', bowl: 'corallo', water: 100, towel: 'azzurro', sponge: 'classica', ...h, food: { ...(h.food || START) } };
+    const h = this.home || {}; this.home = { ready: {}, tasty: {}, day: null, shop: null, broken: {}, toys: {}, finds: {}, walks: 0, wins: 0, dry: 0, bed: 'sabbia', shape: 'ciambella', bowl: 'corallo', water: 100, towel: 'azzurro', sponge: 'classica', photos: {}, ...h, food: { ...(h.food || START) } };
     if (!Number.isFinite(this.home.water)) this.home.water = 100; this.home.water = clamp(this.home.water);
     const old = this.needs; this.needs = {};
     for (const k in NEEDS) this.needs[k] = Number.isFinite(old[k]) ? clamp(old[k]) : 55;
@@ -127,11 +127,11 @@ export class Care {
 
   // ——— cucina ———
   has(keys) { return keys.length > 1 && keys.every((k) => this.home.food[k] > 0); }
-  /** Usa gli ingredienti e mette in frigo due porzioni. Restituisce il piatto e se è una ricetta nuova. */
+  /** Usa gli ingredienti e mette in frigo tre porzioni. Restituisce il piatto e se è una ricetta nuova. */
   cook(keys, stars = 1) {
     if (!this.has(keys)) return null; const h = this.home, dish = combine(keys), good = dish !== 'poltiglia', fresh = good && !h.known.includes(dish);
     if (!h.prova) for (const k of keys) h.food[k]--;
-    h.ready[dish] = (h.ready[dish] || 0) + (good ? 2 : 1); h.tasty[dish] = stars; if (fresh) h.known.push(dish);
+    h.ready[dish] = (h.ready[dish] || 0) + (good ? 3 : 1); h.tasty[dish] = stars; if (fresh) h.known.push(dish);
     this.earn(good ? 4 + stars * 4 : 4); if (fresh) this.gain(40);
     return { dish, fresh };
   }
