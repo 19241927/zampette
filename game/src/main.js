@@ -42,6 +42,19 @@ const keep = {
   clear() { try { localStorage.removeItem(`${KEY}-vera`); } catch { /* niente */ } },
 };
 
+/** Due partite e basta: la mia e una di prova, sempre la stessa. Quella che si gioca sta in KEY; se è la prova, la mia aspetta in «-vera», altrimenti la prova aspetta in «-prova». */
+const slots = {
+  read(k) { try { const v = JSON.parse(localStorage.getItem(k)); return v && BREEDS[v.breed] ? v : null; } catch { return null; } },
+  put(k, v) { try { localStorage.setItem(k, v); return localStorage.getItem(k) === v; } catch { return false; } },
+  real() { return keep.get() || this.read(KEY); },
+  test() { return keep.get() ? this.read(KEY) : this.read(`${KEY}-prova`); },
+  /** Dalla prova alla mia: la prova si mette via (la copia «tutto sbloccato» no). */
+  toReal() { const mine = localStorage.getItem(`${KEY}-vera`), test = this.read(KEY); if (!keep.get()) return false; if (test && !(test.home && test.home.prova) && !this.put(`${KEY}-prova`, localStorage.getItem(KEY))) return false; if (!this.put(KEY, mine)) return false; keep.clear(); return true; },
+  toTest() { const test = localStorage.getItem(`${KEY}-prova`); if (!test || !keep.set(localStorage.getItem(KEY)) || !this.put(KEY, test)) return false; localStorage.removeItem(`${KEY}-prova`); return true; },
+  /** Prova da zero: prende il posto di quella di prima. */
+  anew() { if (!keep.get() && !keep.set(localStorage.getItem(KEY))) return false; store.save(null); localStorage.removeItem(`${KEY}-prova`); return true; },
+};
+
 const canvas = $('scene');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -70,7 +83,9 @@ function aim(eye, at, wide, dt, k = 3.2, max = 72) {
   const u = dt ? 1 - Math.exp(-k * dt) : 1;
   eyeAt.lerp(eye, u); lookAt.lerp(at, u); fov += (wide - fov) * u;
   const v = 2 * Math.atan(Math.tan(fov * Math.PI / 360) / camera.aspect) * 180 / Math.PI;
-  camera.fov = Math.max(38, Math.min(max, v)); camera.position.copy(eyeAt); camera.lookAt(lookAt); camera.updateProjectionMatrix();
+  camera.fov = Math.max(38, Math.min(max, v)); camera.position.copy(eyeAt); camera.lookAt(lookAt);
+  if (titleOn && !$('slots').hidden) { const w = camera.aspect * 1000; camera.setViewOffset(w, 1000, 0, 185, w, 1000); } else if (camera.view && camera.view.enabled) camera.clearViewOffset(); // i riquadri delle partite non coprono il cane
+  camera.updateProjectionMatrix();
 }
 
 // ——— effetti e messaggi ———
@@ -373,16 +388,27 @@ function openWalk(care) {
 }
 
 /** La schermata iniziale: il nome del gioco davanti alla scena vera, che resta ferma ad aspettare. */
+const ENTER = 'zampette-entra'; let atReady = null;
 let titleOn = !window.__test || !!window.__test.title, drawn2 = 0; const atStart = [];
 const whenPlaying = (f) => { if (titleOn) atStart.push(f); else f(); };
 function openTitle(name) {
   const t = $('title');
-  $('tname').textContent = name ? `${name} ti aspetta` : 'Il tuo primo cane ti aspetta'; $('tgo').textContent = name ? 'Gioca' : 'Inizia'; $('tver').textContent = `Versione 1.${VERSION}`;
-  $('tback').hidden = !!name || !keep.get(); $('tback').onclick = () => { play('tap'); backToReal(); };
+  const real = keep.get(), top = slots.real(), test = slots.test(); $('tname').textContent = top ? '' : 'Il tuo primo cane ti aspetta'; $('tver').textContent = `Versione 1.${VERSION}`;
+  $('tgo').hidden = !!top; $('slots').hidden = !top; $('tgo').textContent = 'Inizia';
+  if (sessionStorage.getItem(ENTER)) { sessionStorage.removeItem(ENTER); t.classList.add('dritto'); atReady = () => $('tgo').onclick(); }
+  if (top) {
+    const card = (q, head, sub, buttons) => `<div class="slot"><img alt="" src="${PORTRAITS[q.breed]}"><span><small>${head}</small><b></b><i>${sub}</i></span>${buttons}</div>`, about = (q) => { const c = new Care(JSON.parse(JSON.stringify(q))); return `${TRAITS[c.breed].breed}, livello ${c.level}`; };
+    $('slots').innerHTML = card(top, 'La mia partita', about(top), '<button class="main" data-s="mia">Gioca</button>') + (test ? card(test, test.home.prova ? 'Tutto sbloccato' : 'Partita di prova', about(test), '<div class="row"><button class="pill" data-s="prova">Continua</button><button class="pill" data-s="zero">Da zero</button></div>') : `<div class="slot vuota"><em>${ICON.zampa}</em><span><small>Partita di prova</small><b></b><i>La tua resta al sicuro</i></span><button class="pill" data-s="zero">Comincia da zero</button></div>`);
+    const [a, b] = $('slots').querySelectorAll('b'); a.textContent = top.name || 'Fido'; b.textContent = test ? test.name || 'Fido' : 'Tutto da capo';
+    const fail = () => { modal('<h2>Non ci riesco</h2><p>Non trovo spazio per mettere al sicuro la partita, quindi non ho toccato niente.</p><button class="main">Va bene</button>').querySelector('.main').onclick = closeModal; }, enter = () => $('tgo').onclick(), jump = (ok) => { if (ok) reopen(true); else fail(); };
+    const act = { mia: () => (real ? jump(slots.toReal()) : enter()), prova: () => (real ? enter() : jump(slots.toTest())), zero: () => { if (!test) { jump(slots.anew()); return; } const c = modal('<h2>Ricominci da zero?</h2><p></p><div class="row"><button class="pill">No</button><button class="main">Da zero</button></div>'), [no, yes] = c.querySelectorAll('button'); c.querySelector('p').textContent = `${test.home.prova ? 'La copia con tutto sbloccato si chiude' : `${test.name || 'Il cane'} della partita di prova se ne va`} e si riparte dal primo cucciolo. ${top.name || 'Il tuo cane'} e la tua partita non si toccano.`; no.onclick = closeModal; yes.onclick = () => jump(slots.anew()); } };
+    for (const q of $('slots').querySelectorAll('[data-s]')) q.onclick = () => { play('tap'); act[q.dataset.s](); };
+  }
   $('tgo').onclick = () => { if (!titleOn) return; unlock(); play('tap'); titleOn = false; document.body.classList.remove('title'); t.classList.add('bye'); setTimeout(() => { t.hidden = true; }, 450); for (const f of atStart.splice(0)) f(); };
 }
-/** Dalla prova «da capo» alla partita vera: si rilegge tutto da zero. */
-function backToReal() { const real = keep.get(); if (!real) return; store.save(real); keep.clear(); view = { frame() {}, down() {}, move() {}, up() {} }; location.reload(); }
+/** Si rilegge tutto da capo; con `enter` si salta la scelta e si entra subito. */
+function reopen(enter) { view = { frame() {}, down() {}, move() {}, up() {} }; if (enter) sessionStorage.setItem(ENTER, '1'); location.reload(); }
+function backToReal() { if (view && view.save) view.save(); if (slots.toReal()) reopen(true); }
 
 function openHome(care, first, greet) {
   album = care.home.photos ??= {};
@@ -1081,8 +1107,8 @@ const to = b.dataset.to, tell = (h, t) => { const k = modal('<h2></h2><p></p><bu
   function menu() {
     unlock(); play('tap');
     const prova = !!care.home.prova, finta = !!care.home.finta && !!keep.get();
-    const c = modal(`${coach()}<p>${purse(care)}</p><button class="main" id="decora">Decora la casa</button><button class="pill" id="breeds">Le razze: ${Object.values(BREED_LEVEL).filter((l) => l <= care.level).length} su ${Object.keys(BREED_LEVEL).length}</button><button class="pill" id="finds">Tesori: ${Object.keys(care.home.finds).length} su ${Object.keys(FINDS).length}</button><div class="row"><button class="pill">Suoni: ${sound.on ? 'sì' : 'no'}</button><button class="pill" id="music">Musica: ${music.on ? 'sì' : 'no'}</button></div><button class="pill" id="help">Rivedi la guida</button><div class="row"><button class="pill" id="all" aria-pressed="${prova || finta}">${finta ? 'Torna alla mia partita' : `Sblocca tutto: ${prova ? 'sì' : 'no'}`}</button>${prova || finta ? '' : '<button class="pill" id="anew">Prova da capo</button>'}</div>${finta ? '<p>Questa è una prova: la tua partita vera è al sicuro.</p>' : ''}${prova ? '<p>Stai provando su una copia: quando spegni «Sblocca tutto» torni a com\'eri prima.</p>' : ''}${prova ? '<div class="row"><button class="pill" id="tools-prova">Strumenti di prova</button></div>' : ''}<button class="main">Continua</button><small>Versione 1.${VERSION}</small>`);
-    const [album, , snd, mus] = c.querySelectorAll('.pill'), all = c.querySelector('#all'); c.querySelector('#help').onclick = () => { play('tap'); closeModal(); startGuide(); }; if (c.querySelector('#anew')) c.querySelector('#anew').onclick = askAnew; c.querySelector('#decora').onclick = () => { play('tap'); openDecora(); }; c.querySelector('#finds').onclick = () => openFinds(care); album.onclick = openAlbum; c.querySelector('.main:not(#decora)').onclick = closeModal; all.onclick = finta ? () => { play('tap'); backToReal(); } : prova ? lockAgain : unlockAll;
+    const c = modal(`${coach()}<p>${purse(care)}</p><button class="main" id="decora">Decora la casa</button><button class="pill" id="breeds">Le razze: ${Object.values(BREED_LEVEL).filter((l) => l <= care.level).length} su ${Object.keys(BREED_LEVEL).length}</button><button class="pill" id="finds">Tesori: ${Object.keys(care.home.finds).length} su ${Object.keys(FINDS).length}</button><div class="row"><button class="pill">Suoni: ${sound.on ? 'sì' : 'no'}</button><button class="pill" id="music">Musica: ${music.on ? 'sì' : 'no'}</button></div><button class="pill" id="help">Rivedi la guida</button><div class="row"><button class="pill" id="all" aria-pressed="${prova || finta}">${finta ? 'Torna alla mia partita' : `Sblocca tutto: ${prova ? 'sì' : 'no'}`}</button>${prova ? '' : '<button class="pill" id="anew">Schermata iniziale</button>'}</div>${finta ? '<p>Questa è una prova: la tua partita vera è al sicuro.</p>' : ''}${prova ? '<p>Stai provando su una copia: quando spegni «Sblocca tutto» torni a com\'eri prima.</p>' : ''}${prova ? '<div class="row"><button class="pill" id="tools-prova">Strumenti di prova</button></div>' : ''}<button class="main">Continua</button><small>Versione 1.${VERSION}</small>`);
+    const [album, , snd, mus] = c.querySelectorAll('.pill'), all = c.querySelector('#all'); c.querySelector('#help').onclick = () => { play('tap'); closeModal(); startGuide(); }; if (c.querySelector('#anew')) c.querySelector('#anew').onclick = () => { play('tap'); save(); reopen(false); }; c.querySelector('#decora').onclick = () => { play('tap'); openDecora(); }; c.querySelector('#finds').onclick = () => openFinds(care); album.onclick = openAlbum; c.querySelector('.main:not(#decora)').onclick = closeModal; all.onclick = finta ? () => { play('tap'); backToReal(); } : prova ? lockAgain : unlockAll;
     snd.onclick = () => { sound.on = !sound.on; care.mute = !sound.on; snd.textContent = `Suoni: ${sound.on ? 'sì' : 'no'}`; save(); };
     mus.onclick = () => { setMusic(!music.on); mus.textContent = `Musica: ${music.on ? 'sì' : 'no'}`; };
     if (prova) c.querySelector('#tools-prova').onclick = provaTools;
@@ -1110,12 +1136,6 @@ const to = b.dataset.to, tell = (h, t) => { const k = modal('<h2></h2><p></p><bu
     play('tap'); save();
     if (!keep.set(localStorage.getItem(KEY))) { closeModal(); say('Non riesco a mettere al sicuro la partita: meglio non provare.'); return; }
     closeModal(); dropHome(); openHome(trial(care, Date.now()), false); setTimeout(() => say('Tutto sbloccato! Ripremi il pulsante nel menu per tornare com\'eri.'), 1200);
-  }
-  /** Rivedere l'inizio come chi apre il gioco per la prima volta, senza toccare la partita vera. */
-  function askAnew() {
-    play('tap'); const c = modal(`<h2>Provi da capo?</h2><p></p><div class="row"><button class="pill">No</button><button class="main">Prova</button></div>`), [no, yes] = c.querySelectorAll('button');
-    c.querySelector('p').textContent = `Vedi l'inizio del gioco come se fosse la prima volta. ${care.name} e la tua partita restano al sicuro: per tornare apri il menu e tocca «Torna alla mia partita».`; no.onclick = closeModal;
-    yes.onclick = () => { save(); if (!keep.set(localStorage.getItem(KEY))) { closeModal(); say('Non riesco a mettere al sicuro la partita: meglio non provare.'); return; } view = { frame() {}, down() {}, move() {}, up() {} }; store.save(null); location.reload(); };
   }
   function lockAgain() {
     play('tap'); const real = keep.get(); if (!real) { closeModal(); say('Non trovo la partita vera.'); return; }
@@ -1348,4 +1368,4 @@ function adapt(ms) {
   if (avg > 21 && r > 0.95) { if (!pace.from) { pace.from = r; pace.was = avg; } set(Math.max(0.9, r * 0.82)); } else if (pace.from && avg <= 21) pace.from = 0;
 }
 // Sugli schermi a 120 Hz bastano 60 fotogrammi al secondo: scalda meno e consuma meno
-renderer.setAnimationLoop((t) => { if (t - last < 9.5 && !wiped) return; const ms = t - last, dt = Math.min(0.05, Math.max(0, ms / 1000)); last = t; now += dt; if (!view) return; adapt(ms); wiped = false; view.frame(dt); if (titleOn && ++drawn2 === 3) $('title').classList.add('ready'); music.mood = view.mood ? view.mood() : isNight(hourNow()) ? 'notte' : 'casa'; }); // prima la nitidezza, poi il disegno: cambiarla svuota lo schermo
+renderer.setAnimationLoop((t) => { if (t - last < 9.5 && !wiped) return; const ms = t - last, dt = Math.min(0.05, Math.max(0, ms / 1000)); last = t; now += dt; if (!view) return; adapt(ms); wiped = false; view.frame(dt); if (titleOn && ++drawn2 === 3) { $('title').classList.add('ready'); if (atReady) atReady(); } music.mood = view.mood ? view.mood() : isNight(hourNow()) ? 'notte' : 'casa'; }); // prima la nitidezza, poi il disegno: cambiarla svuota lo schermo

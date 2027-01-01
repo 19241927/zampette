@@ -17,6 +17,15 @@ export const WORDS = {
   uccellini: ['Tre uccellini! Volati via.', 'Gli uccellini se ne vanno offesi.'],
 };
 
+/** Una coda folta: un tubo morbido che segue i punti, largo quanto dicono i raggi, più chiaro in punta e ai bordi. */
+function brush(g, points, radii, [dark, light]) {
+  const line = new THREE.CatmullRomCurve3(points.map((q) => new THREE.Vector3(...q))), N = 30, K = 16, pos = [], col = [], idx = [], A = new THREE.Color(dark), B = new THREE.Color(light), C = new THREE.Color(), p = new THREE.Vector3(), d = new THREE.Vector3();
+  for (let i = 0; i <= N; i++) { const u = i / N, q = u * (radii.length - 1), n = Math.min(radii.length - 2, q | 0), f = q - n, e = f * f * (3 - 2 * f), r = radii[n] + (radii[n + 1] - radii[n]) * e; line.getPoint(u, p); line.getTangent(u, d); for (let k = 0; k <= K; k++) { const a = k / K * Math.PI * 2, x = Math.cos(a), y = Math.sin(a), tuft = 1 + 0.05 * Math.sin(a * 5 + i * 0.9); pos.push(p.x + x * r * 0.8 * tuft, p.y + y * r * d.z * -tuft, p.z + y * r * d.y * tuft); C.copy(A).lerp(B, Math.min(1, Math.max(0, u - 0.35) * 0.8 + x * x * 0.35)); col.push(C.r, C.g, C.b); } }
+  for (let i = 0; i < N; i++) for (let k = 0; k < K; k++) { const a = i * (K + 1) + k, b = a + K + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.setIndex(idx); geo.computeVertexNormals(); return mesh(g, geo, fur);
+}
+const fur = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide });
+
 const MAKE = {
   topo(g) {
     const c = soft('#a39a98'), p = soft('#f0b3b0'), b = pearl(g, 0.055, c, 0, 0.05, 0); b.scale.set(0.8, 0.8, 1.25); const h = group(g, 0, 0.062, 0.065); pearl(h, 0.036, c, 0, 0, 0).scale.z = 1.2; pearl(h, 0.009, p, 0, -0.004, 0.045);
@@ -38,10 +47,14 @@ const MAKE = {
     for (let i = 0; i < 70; i++) { const y = 1 - i / 70 * 1.15, a = i * 2.4, r = Math.sqrt(1 - y * y); v.set(Math.cos(a) * r, y, Math.sin(a) * r - 0.25).normalize(); q.setFromUnitVectors(up, v); m.compose(new THREE.Vector3(v.x * 0.085, 0.07 + v.y * 0.073, v.z * 0.095 - 0.01), q, new THREE.Vector3(1, 1, 1)); one.setMatrixAt(i, m); } g.add(one); return { h };
   },
   scoiattolo(g) {
-    const c = soft('#cf5f2c'), l = soft('#f6e2c6'), a = group(g), b = pearl(a, 0.06, c, 0, 0.075, 0); b.scale.set(0.82, 1.05, 1.1); pearl(a, 0.045, l, 0, 0.07, 0.022).scale.set(0.8, 1.05, 1.05); const h = group(a, 0, 0.15, 0.05); pearl(h, 0.043, c, 0, 0, 0).scale.z = 1.12; pearl(h, 0.026, l, 0, -0.012, 0.027); pearl(h, 0.008, soft('#43302b'), 0, -0.002, 0.052);
-    for (const s of [-1, 1]) { const e = pearl(h, 0.017, c, s * 0.024, 0.042, -0.006); e.scale.set(0.6, 1.5, 0.5); eye(h, s * 0.026, 0.01, 0.032, 0.009); const q = pearl(a, 0.032, c, s * 0.045, 0.035, -0.012); q.scale.set(0.65, 0.95, 1.2); pearl(a, 0.013, c, s * 0.035, 0.012, 0.045).scale.z = 1.7; const p = pearl(a, 0.013, c, s * 0.024, 0.09, 0.06); p.scale.z = 1.6; }
-    const nut = group(a, 0, 0.095, 0.088); pearl(nut, 0.015, soft('#c98a4a'), 0, 0, 0).scale.y = 1.2; pearl(nut, 0.013, soft('#6b4630'), 0, 0.012, 0).scale.y = 0.6; const t = group(a, 0, 0.05, -0.055);
-    [[0, 0.01, -0.02, 0.028], [0, 0.05, -0.045, 0.037], [0, 0.1, -0.05, 0.044], [0, 0.15, -0.035, 0.043], [0, 0.185, -0.005, 0.032]].forEach(([x, y, z, r], i) => pearl(t, r, i > 2 ? soft('#ea8f56') : c, x, y, z)); a.scale.setScalar(1.35); return { a, t, h };
+    const c = soft('#c4622f'), l = soft('#f8e9d2'), d = soft('#8f4320'), a = group(g), b = pearl(a, 0.05, c, 0, 0.058, -0.004); b.scale.set(0.84, 1, 1.02); pearl(a, 0.038, c, 0, 0.1, 0.014).scale.set(0.84, 1.1, 0.9); pearl(a, 0.034, l, 0, 0.085, 0.024).scale.set(0.74, 1.35, 0.85);
+    const h = group(a, 0, 0.15, 0.03); pearl(h, 0.036, c, 0, 0, 0).scale.set(0.95, 0.95, 1.08); pearl(h, 0.02, l, 0, -0.011, 0.026).scale.set(1.1, 0.85, 1.25); pearl(h, 0.0062, soft('#43302b'), 0, -0.003, 0.0505);
+    for (const s of [-1, 1]) {
+      const e = pearl(h, 0.0135, c, s * 0.021, 0.036, -0.004); e.scale.set(0.75, 1.75, 0.5); e.rotation.z = -s * 0.2; const u = mesh(h, new THREE.ConeGeometry(0.0055, 0.026, 8), d, s * 0.0255, 0.064, -0.005); u.rotation.z = -s * 0.2; pearl(h, 0.0085, l, s * 0.021, 0.034, 0.002).scale.set(0.6, 1.5, 0.4);
+      eye(h, s * 0.0235, 0.007, 0.023, 0.0088); pearl(h, 0.0026, soft('#fff'), s * 0.0255, 0.0105, 0.0305); const q = pearl(a, 0.029, c, s * 0.034, 0.034, 0.004); q.scale.set(0.6, 1, 1.15); pearl(a, 0.0105, d, s * 0.03, 0.009, 0.036).scale.set(1, 0.75, 1.9); const p = pearl(a, 0.0095, c, s * 0.019, 0.096, 0.048); p.scale.set(0.9, 0.9, 1.9); p.rotation.x = 0.35;
+    }
+    const nut = group(a, 0, 0.097, 0.072); pearl(nut, 0.0125, soft('#c98a4a'), 0, 0, 0).scale.y = 1.2; pearl(nut, 0.0115, soft('#6b4630'), 0, 0.01, 0).scale.y = 0.6;
+    const t = group(a, 0, 0.03, -0.042); brush(t, [[0, -0.004, 0.006], [0, 0.004, -0.032], [0, 0.05, -0.056], [0, 0.105, -0.046], [0, 0.15, -0.036], [0, 0.178, -0.062], [0, 0.168, -0.092]], [0.01, 0.022, 0.036, 0.041, 0.038, 0.027, 0.006], ['#c4622f', '#f0b27e']); a.scale.setScalar(1.15); return { a, t, h };
   },
   uccellini(g) {
     return { birds: [0, 1, 2].map((i) => {
@@ -56,7 +69,7 @@ const MAKE = {
  * `on` riceve 'nose' quando la farfalla si posa sul naso.
  */
 export function spawn(scene, kind, x, z, on, yard) {
-  const g = group(scene, x, 0, z), k = MAKE[kind](g), home = Math.sign(x) || 1; if (yard) g.scale.setScalar(1.7); let t = 0, done = false, sat = 0; g.traverse((o) => { if (o.isMesh) o.castShadow = kind !== 'farfalla'; });
+  const g = group(scene, x, 0, z), k = MAKE[kind](g), home = Math.sign(x) || 1; if (yard) g.scale.setScalar(1.15); let t = 0, done = false, sat = 0; g.traverse((o) => { if (o.isMesh) o.castShadow = kind !== 'farfalla'; });
   const go = {
     topo(dt) { // attraversa di corsa la strada, si ferma un attimo sul bordo del marciapiede
       const stop = t > 0.55 && t < 1.15, v = stop ? 0 : 1.9; g.rotation.y = Math.PI / 2 + (stop ? Math.sin(t * 16) * 0.5 : Math.sin(t * 9) * 0.12); g.position.x += v * dt; g.position.y = (g.position.x > 1.36 ? -0.11 : 0) + (stop ? 0 : Math.abs(Math.sin(t * 30)) * 0.012); return g.position.x < 5.5;
