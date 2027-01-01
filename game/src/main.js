@@ -32,7 +32,8 @@ const $ = (id) => document.getElementById(id);
 const KEY = 'zampette';
 const store = {
   load() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } },
-  save(v) { try { v ? localStorage.setItem(KEY, JSON.stringify(v)) : localStorage.removeItem(KEY); } catch { /* senza memoria si gioca lo stesso */ } },
+  live: new Set(), dead: new WeakSet(), // dopo un cambio di partita, i timer rimasti di quella vecchia non possono più scrivere
+  save(v) { if (v && this.dead.has(v)) return; try { v ? localStorage.setItem(KEY, JSON.stringify(v)) : localStorage.removeItem(KEY); } catch { /* senza memoria si gioca lo stesso */ } },
 };
 
 /** La partita vera, messa da parte durante la modalità prova. */
@@ -128,7 +129,7 @@ const closeModal = () => { $('modal').hidden = true; };
 const dyes = (now, colors = COLLARS, what = 'Collare', lock = () => 0) => `<div class="dye">${Object.entries(colors).map(([k, c]) => `<button data-c="${k}" style="--c:${c}" aria-label="${what} ${k}${lock(k) ? ', al negozietto' : ''}" aria-disabled="${!!lock(k)}" aria-pressed="${k === now}">${lock(k) ? ICON.lucchetto : ''}</button>`).join('')}</div>`;
 
 /** Libera la memoria della scena che si lascia. */
-const drop = (scene) => scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+const drop = (scene) => scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.isLight && o.shadow && o.shadow.map) { o.shadow.map.dispose(); o.shadow.map = null; } });
 
 const today = () => { const now = Date.now(); return Math.floor((now - new Date().getTimezoneOffset() * 6e4) / 864e5); };
 /** I cuccioli che oggi si possono adottare: solo razze che non hai ancora. */
@@ -165,6 +166,7 @@ function openKennel(care, xp = 0) {
     input.onkeydown = (e) => { if (e.key === 'Enter') ok.click(); }; no.onclick = () => { closeModal(); $('kennel').hidden = false; };
   };
   view = {
+    drop: () => drop(scene),
     down: (e) => { down = e.clientX; }, move() {},
     up: (e) => { if (down !== null && Math.abs(e.clientX - down) > 40) show(at + (e.clientX < down ? 1 : -1)); down = null; },
     frame(dt) {
@@ -388,29 +390,34 @@ function openWalk(care) {
 }
 
 /** La schermata iniziale: il nome del gioco davanti alla scena vera, che resta ferma ad aspettare. */
-const ENTER = 'zampette-entra'; let atReady = null;
+let atReady = null, byeTimer = 0;
 let titleOn = !window.__test || !!window.__test.title, drawn2 = 0; const atStart = [];
 const whenPlaying = (f) => { if (titleOn) atStart.push(f); else f(); };
-function openTitle(name) {
-  const t = $('title');
+function openTitle(enter) {
+  const t = $('title'); clearTimeout(byeTimer); t.hidden = false; t.classList.remove('ready', 'bye'); t.classList.toggle('dritto', !!enter); document.body.classList.add('title'); atReady = enter ? () => $('tgo').onclick() : null;
   const real = keep.get(), top = slots.real(), test = slots.test(); $('tname').textContent = top ? '' : 'Il tuo primo cane ti aspetta'; $('tver').textContent = `Versione 1.${VERSION}`;
   $('tgo').hidden = !!top; $('slots').hidden = !top; $('tgo').textContent = 'Inizia';
-  if (sessionStorage.getItem(ENTER)) { sessionStorage.removeItem(ENTER); t.classList.add('dritto'); atReady = () => $('tgo').onclick(); }
   if (top) {
     const card = (q, head, sub, buttons) => `<div class="slot"><img alt="" src="${PORTRAITS[q.breed]}"><span><small>${head}</small><b></b><i>${sub}</i></span>${buttons}</div>`, about = (q) => { const c = new Care(JSON.parse(JSON.stringify(q))); return `${TRAITS[c.breed].breed}, livello ${c.level}`; };
     $('slots').innerHTML = card(top, 'La mia partita', about(top), '<button class="main" data-s="mia">Gioca</button>') + (test ? card(test, test.home.prova ? 'Tutto sbloccato' : 'Partita di prova', about(test), '<div class="row"><button class="pill" data-s="prova">Continua</button><button class="pill" data-s="zero">Da zero</button></div>') : `<div class="slot vuota"><em>${ICON.zampa}</em><span><small>Partita di prova</small><b></b><i>La tua resta al sicuro</i></span><button class="pill" data-s="zero">Comincia da zero</button></div>`);
     const [a, b] = $('slots').querySelectorAll('b'); a.textContent = top.name || 'Fido'; b.textContent = test ? test.name || 'Fido' : 'Tutto da capo';
-    const fail = () => { modal('<h2>Non ci riesco</h2><p>Non trovo spazio per mettere al sicuro la partita, quindi non ho toccato niente.</p><button class="main">Va bene</button>').querySelector('.main').onclick = closeModal; }, enter = () => $('tgo').onclick(), jump = (ok) => { if (ok) reopen(true); else fail(); };
-    const act = { mia: () => (real ? jump(slots.toReal()) : enter()), prova: () => (real ? enter() : jump(slots.toTest())), zero: () => { if (!test) { jump(slots.anew()); return; } const c = modal('<h2>Ricominci da zero?</h2><p></p><div class="row"><button class="pill">No</button><button class="main">Da zero</button></div>'), [no, yes] = c.querySelectorAll('button'); c.querySelector('p').textContent = `${test.home.prova ? 'La copia con tutto sbloccato si chiude' : `${test.name || 'Il cane'} della partita di prova se ne va`} e si riparte dal primo cucciolo. ${top.name || 'Il tuo cane'} e la tua partita non si toccano.`; no.onclick = closeModal; yes.onclick = () => jump(slots.anew()); } };
+    const fail = () => { modal('<h2>Non ci riesco</h2><p>Non trovo spazio per mettere al sicuro la partita, quindi non ho toccato niente.</p><button class="main">Va bene</button>').querySelector('.main').onclick = closeModal; }, go = () => $('tgo').onclick(), jump = (ok) => { if (ok) reopen(true); else fail(); };
+    const act = { mia: () => (real ? jump(slots.toReal()) : go()), prova: () => (real ? go() : jump(slots.toTest())), zero: () => { if (!test) { jump(slots.anew()); return; } const c = modal('<h2>Ricominci da zero?</h2><p></p><div class="row"><button class="pill">No</button><button class="main">Da zero</button></div>'), [no, yes] = c.querySelectorAll('button'); c.querySelector('p').textContent = `${test.home.prova ? 'La copia con tutto sbloccato si chiude' : `${test.name || 'Il cane'} della partita di prova se ne va`} e si riparte dal primo cucciolo. ${top.name || 'Il tuo cane'} e la tua partita non si toccano.`; no.onclick = closeModal; yes.onclick = () => jump(slots.anew()); } };
     for (const q of $('slots').querySelectorAll('[data-s]')) q.onclick = () => { play('tap'); act[q.dataset.s](); };
   }
-  $('tgo').onclick = () => { if (!titleOn) return; unlock(); play('tap'); titleOn = false; document.body.classList.remove('title'); t.classList.add('bye'); setTimeout(() => { t.hidden = true; }, 450); for (const f of atStart.splice(0)) f(); };
+  $('tgo').onclick = () => { if (!titleOn) return; unlock(); play('tap'); titleOn = false; document.body.classList.remove('title'); t.classList.add('bye'); byeTimer = setTimeout(() => { t.hidden = true; }, 450); for (const f of atStart.splice(0)) f(); };
 }
-/** Si rilegge tutto da capo; con `enter` si salta la scelta e si entra subito. */
-function reopen(enter) { view = { frame() {}, down() {}, move() {}, up() {} }; if (enter) sessionStorage.setItem(ENTER, '1'); location.reload(); }
+/** Si costruisce la partita salvata; `show`: davanti c'è la schermata iniziale, che con `enter` si toglie da sola. */
+function begin() { const saved = store.load(); if (saved && BREEDS[saved.breed]) openHome(new Care(saved), false); else openKennel(null, (saved && saved.xp) || 0); }
+function start(enter) { openTitle(enter); requestAnimationFrame(() => setTimeout(begin, 60)); }
+/** Cambia partita senza ricaricare la pagina: su certi telefoni ricaricarla chiude l'app. */
+function reopen(enter) {
+  const old = view; for (const c of store.live) store.dead.add(c); store.live.clear(); view = { frame() {}, down() {}, move() {}, up() {}, back: () => true }; if (old && old.drop) old.drop();
+  atStart.length = 0; fakeHour = null; drawn2 = 0; titleOn = true; closeModal(); $('fx').innerHTML = ''; start(enter);
+}
 function backToReal() { if (view && view.save) view.save(); if (slots.toReal()) reopen(true); }
 
-function openHome(care, first, greet) {
+function openHome(care, first, greet) { store.live.add(care);
   album = care.home.photos ??= {};
   const room = makeRoom(), dog = new Dog(care.breed, care.stage, care.coat); let level = care.level, starsSeen = starsOf(care.xp), cheerIn = 0; dog.wear(care.outfit);
   room.scene.add(dog.root); dog.root.position.set(-0.2, 0, 0.4); dog.root.rotation.y = 0.2;
@@ -1226,6 +1233,7 @@ const to = b.dataset.to, tell = (h, t) => { const k = modal('<h2></h2><p></p><bu
     if (here === 'sotto' && (Math.hypot(e.clientX - bx, e.clientY - by) < innerWidth * 0.2 || Math.hypot(p.x - SPOTS.crate[0], p.z - SPOTS.crate[1]) < 0.5)) stash(t); else { const by0 = t.by; setToy(t, here, p.x, p.z); t.by = by0; play('bounce'); save(); }
   }
   view = {
+    drop: dropHome,
     down(e) {
       if (moving) return; if (wash || lesson || brain.flap) { press = { wash: 1, lx: e.clientX, ly: e.clientY }; return; }
       if (brain.pour) { press = { ly: e.clientY, px: e.clientX }; return; }
@@ -1354,10 +1362,8 @@ addEventListener('pagehide', () => view.save && view.save());
 window.onAndroidBack = () => (view.back ? view.back() : !$('modal').hidden && (closeModal(), true));
 window.canReload = () => false; // un gioco scaricato si apre al prossimo avvio
 
-const saved = store.load();
-const known = saved && BREEDS[saved.breed], begin = () => { if (known) openHome(new Care(saved), false); else openKennel(null, (saved && saved.xp) || 0); };
 // Prima si vede la schermata iniziale, poi si costruisce la partita: intanto le zampette camminano
-if (titleOn) { openTitle(known ? saved.name || 'Fido' : ''); requestAnimationFrame(() => setTimeout(begin, 60)); } else { $('title').hidden = true; document.body.classList.remove('title'); begin(); }
+if (titleOn) start(false); else { $('title').hidden = true; document.body.classList.remove('title'); begin(); }
 let last = performance.now();
 /** Se il telefono fatica abbassa un po' la nitidezza; se non serve a niente la rimette com'era. */
 const pace = { n: 0, sum: 0, from: 0, was: 0, tries: 0, off: false };
@@ -1368,4 +1374,4 @@ function adapt(ms) {
   if (avg > 21 && r > 0.95) { if (!pace.from) { pace.from = r; pace.was = avg; } set(Math.max(0.9, r * 0.82)); } else if (pace.from && avg <= 21) pace.from = 0;
 }
 // Sugli schermi a 120 Hz bastano 60 fotogrammi al secondo: scalda meno e consuma meno
-renderer.setAnimationLoop((t) => { if (t - last < 9.5 && !wiped) return; const ms = t - last, dt = Math.min(0.05, Math.max(0, ms / 1000)); last = t; now += dt; if (!view) return; adapt(ms); wiped = false; view.frame(dt); if (titleOn && ++drawn2 === 3) { $('title').classList.add('ready'); if (atReady) atReady(); } music.mood = view.mood ? view.mood() : isNight(hourNow()) ? 'notte' : 'casa'; }); // prima la nitidezza, poi il disegno: cambiarla svuota lo schermo
+renderer.setAnimationLoop((t) => { if (t - last < 9.5 && !wiped) return; const ms = t - last, dt = Math.min(0.05, Math.max(0, ms / 1000)); last = t; now += dt; if (!view) return; adapt(ms); wiped = false; view.frame(dt); if (titleOn && view.drop && ++drawn2 === 3) { $('title').classList.add('ready'); if (atReady) atReady(); } music.mood = view.mood ? view.mood() : isNight(hourNow()) ? 'notte' : 'casa'; }); // prima la nitidezza, poi il disegno: cambiarla svuota lo schermo
